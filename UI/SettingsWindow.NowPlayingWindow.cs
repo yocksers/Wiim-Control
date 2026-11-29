@@ -145,8 +145,12 @@ sealed partial class WiimController
             window.PropertyChanged += (_, e) =>
             {
                 if (e.Property != WindowStateProperty || window.WindowState == WindowState.FullScreen || _npRestoreState == null) return;
-                _npRestoreState = null;
-                ApplyFullScreenButton();
+                AfterStateSettles(window, () =>
+                {
+                    if (_npWindow != window || _npRestoreState == null) return;
+                    _npRestoreState = null;
+                    ApplyFullScreenButton();
+                });
             };
             window.Closing += (_, _) =>
             {

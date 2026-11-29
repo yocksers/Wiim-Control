@@ -107,7 +107,7 @@ sealed partial class WiimController
             _npIdleTimer.Stop();
             _npTopBar.Opacity = 0;
             if (ambient) _npAmbientControls.Opacity = 0;
-            if (ambient || NpStyle == NowPlayingStyle.Lyrics) _npOverlay.Cursor = new Cursor(StandardCursorType.None);
+            if (ambient || NpStyle == NowPlayingStyle.Lyrics || NowPlayingHost.WindowState == WindowState.FullScreen) _npOverlay.Cursor = new Cursor(StandardCursorType.None);
         }
 
         private void PlaceNowPlayingControls()

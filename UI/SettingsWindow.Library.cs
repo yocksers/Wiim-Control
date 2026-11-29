@@ -147,7 +147,7 @@ sealed partial class WiimController
                 body.Children.Add(window._libraryPlayer);
 
                 HookRoonStatus();
-                var page = window.Page("Library", _lblLibraryStatus, [btnFind, btnAddShare, btnAddEmby, _btnRemoveShare], body,
+                var page = window.Page("Library", _lblLibraryStatus, [window.AppFullScreenButton(), btnFind, btnAddShare, btnAddEmby, _btnRemoveShare], body,
                     scroll: false, subtitleBelow: true, secondRow: [_cboLibraryAmp, _cboLibraryServer]);
                 page.PropertyChanged += async (_, e) =>
                 {

@@ -152,13 +152,13 @@ sealed partial class WiimController
                 Grid.SetRow(_browser, 1);
                 body.Children.Add(_browser);
                 ShowState();
-                var (bigPlayer, _) = IconPill(Icons.FullScreen, "Open the big player");
+                var (bigPlayer, _) = IconPill(Icons.Display, "Open the big player");
                 bigPlayer.Click += (_, _) =>
                 {
                     if (window.BigPlayerDevice() is { } ip) window.ShowNowPlayingView(ip);
                 };
                 window._idlePlayerDevice = () => _pageShown && AmpOf(_cboAmp) is { } ip && ip != ThisComputer ? ip : null;
-                var page = window.Page("Spotify", _status, [bigPlayer, window.IdleBigPlayerButton(), _cboAmp], body, scroll: false);
+                var page = window.Page("Spotify", _status, [window.AppFullScreenButton(), bigPlayer, window.IdleBigPlayerButton(), _cboAmp], body, scroll: false);
                 page.PropertyChanged += (_, e) =>
                 {
                     if (e.Property != IsVisibleProperty) return;

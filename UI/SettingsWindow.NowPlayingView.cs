@@ -165,8 +165,12 @@ sealed partial class WiimController
             PropertyChanged += (_, e) =>
             {
                 if (e.Property != WindowStateProperty || _npWindow != null || WindowState == WindowState.FullScreen || _npRestoreState == null) return;
-                _npRestoreState = null;
-                ApplyFullScreenButton();
+                AfterStateSettles(this, () =>
+                {
+                    if (_npWindow != null || _npRestoreState == null) return;
+                    _npRestoreState = null;
+                    ApplyFullScreenButton();
+                });
             };
             var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(10, 3), Children = { close, _npArtworkNotice } };
             _npTopBar.Children.Add(left);
@@ -480,7 +484,8 @@ sealed partial class WiimController
 
         private void HideNowPlayingView()
         {
-            SetNowPlayingFullScreen(false);
+            if (_npWindow == null) KeepFullScreenAfterBigPlayer();
+            else SetNowPlayingFullScreen(false);
             _npOverlay.IsVisible = false;
             _npIp = null;
             CloseNowPlayingWindow();
