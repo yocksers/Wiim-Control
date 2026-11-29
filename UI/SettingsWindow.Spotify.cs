@@ -158,7 +158,7 @@ sealed partial class WiimController
                     if (window.BigPlayerDevice() is { } ip) window.ShowNowPlayingView(ip);
                 };
                 window._idlePlayerDevice = () => _pageShown && AmpOf(_cboAmp) is { } ip && ip != ThisComputer ? ip : null;
-                var page = window.Page("Spotify", _status, [], body, scroll: false, subtitleBelow: true, secondRow: [bigPlayer, window.IdleBigPlayerButton(), _cboAmp]);
+                var page = window.Page("Spotify", _status, [bigPlayer, window.IdleBigPlayerButton(), _cboAmp], body, scroll: false);
                 page.PropertyChanged += (_, e) =>
                 {
                     if (e.Property != IsVisibleProperty) return;
