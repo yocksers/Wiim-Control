@@ -85,6 +85,7 @@ sealed class SleepWarningWindow : Window
         Tick();
         _clock.Start();
         Opened += (_, _) => { WindowChrome.MakeToolWindow(this); Reposition(); };
+        OverlayPlacement.FollowTaskbar(this, Reposition);
         SizeChanged += (_, _) => Reposition();
         Closed += (_, _) => _clock.Stop();
     }
@@ -123,18 +124,19 @@ sealed class SleepWarningWindow : Window
     {
         var screen = Screens.Primary;
         if (screen == null) return;
-        var area = screen.WorkingArea;
+        var area = OverlayPlacement.FreeArea(screen);
         double scaling = screen.Scaling;
         int width = (int)Math.Ceiling(Bounds.Width * scaling);
         int height = (int)Math.Ceiling(Bounds.Height * scaling);
         int margin = (int)(24 * scaling);
         int shift = _slot * (height + (int)(StackGap * scaling)) + (int)(_room * scaling);
-        Position = _corner switch
+        var place = _corner switch
         {
             OsdCorner.TopLeft    => new PixelPoint(area.X + margin, area.Y + margin + shift),
             OsdCorner.TopRight   => new PixelPoint(area.Right - width - margin, area.Y + margin + shift),
             OsdCorner.BottomLeft => new PixelPoint(area.X + margin, area.Bottom - height - margin - shift),
             _                    => new PixelPoint(area.Right - width - margin, area.Bottom - height - margin - shift)
         };
+        if (Position != place) Position = place;
     }
 }

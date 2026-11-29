@@ -115,6 +115,7 @@ sealed partial class WiimController
                     }
                 }
                 if (rows.Count == 0) rows.Add(Muted("This device has no streaming services that can be switched on or off."));
+                else rows.Insert(0, Muted("Enable services available for the WiiM device to play."));
                 _body.Children.Add(Card("Streaming services", rows.ToArray()));
                 if (castTask.Result is bool cast)
                     _body.Children.Add(Card("Google Cast",

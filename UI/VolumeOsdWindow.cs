@@ -59,6 +59,7 @@ sealed class VolumeOsdWindow : Window
 
         _hideTimer.Tick += (_, _) => { _hideTimer.Stop(); Hide(); };
         Opened += (_, _) => { WindowChrome.MakeToolWindow(this); Reposition(); };
+        OverlayPlacement.FollowTaskbar(this, Reposition);
         SizeChanged += (_, _) => Reposition();
     }
 
@@ -126,17 +127,18 @@ sealed class VolumeOsdWindow : Window
         if (_warming) return;
         var screen = Screens.Primary;
         if (screen == null) return;
-        var area = screen.WorkingArea;
+        var area = OverlayPlacement.FreeArea(screen);
         double scaling = screen.Scaling;
         int width = (int)Math.Ceiling(Bounds.Width * scaling);
         int height = (int)Math.Ceiling(Bounds.Height * scaling);
         int margin = (int)(24 * scaling);
-        Position = _corner switch
+        var place = _corner switch
         {
             OsdCorner.TopLeft    => new PixelPoint(area.X + margin, area.Y + margin),
             OsdCorner.TopRight   => new PixelPoint(area.Right - width - margin, area.Y + margin),
             OsdCorner.BottomLeft => new PixelPoint(area.X + margin, area.Bottom - height - margin),
             _                    => new PixelPoint(area.Right - width - margin, area.Bottom - height - margin)
         };
+        if (Position != place) Position = place;
     }
 }
