@@ -105,6 +105,12 @@ sealed partial class WiimController
         Text("spotifyProduct", () => _spotifyProduct, value => _spotifyProduct = value),
         Text("spotifyUserId", () => _spotifyUserId, value => _spotifyUserId = value),
         Text("spotifyScopes", () => _spotifyScopes, value => _spotifyScopes = value),
+        Flag("tidal", () => _tidalEnabled, value => _tidalEnabled = value),
+        Text("tidalClientId", () => _tidalClientId, value => _tidalClientId = value),
+        Text("tidalToken", SaveTidalToken, LoadTidalToken),
+        Text("tidalUser", () => _tidalUser, value => _tidalUser = value),
+        Text("tidalCountry", () => _tidalCountry, value => _tidalCountry = value),
+        Text("tidalScopes", () => _tidalScopes, value => _tidalScopes = value),
         Text("libraryServer", () => _libraryServer, value => _libraryServer = value),
         Text("radioFavorites", SerializeRadioFavorites, value => _radioFavorites = ParseRadioFavorites(value)),
         Text("recent", SerializeRecent, value => _recent = ParseRecent(value)),
@@ -115,6 +121,7 @@ sealed partial class WiimController
         Flag("tabletMode", () => _tabletMode, value => _tabletMode = value),
         Number("idleBigPlayer", () => _idleBigPlayerSeconds, value => _idleBigPlayerSeconds = IdleBigPlayerChoices.Contains(value) ? value : 0),
         Flag("startMinimized", () => _startMinimized, value => _startMinimized = value),
+        Flag("startFullScreen", () => _startFullScreen, value => _startFullScreen = value),
         Legacy("compactDevices", value => { if (IsWord(value, "true")) _deviceLayout = DeviceLayout.Compact; }),
         Choice("deviceLayout", () => _deviceLayout, value => _deviceLayout = value),
         Legacy("nowPlayingVinyl", value => { if (IsWord(value, "true")) _nowPlayingStyle = NowPlayingStyle.Vinyl; }),
@@ -240,6 +247,7 @@ sealed partial class WiimController
         UpdateVolumeKeyRegistration();
     }
     private void SetStartMinimized(bool value) { _startMinimized = value; SaveConfig(); }
+    private void SetStartFullScreen(bool value) { _startFullScreen = value; SaveConfig(); }
     private DeviceLayout _deviceLayout;
     internal bool CompactDevices => _deviceLayout == DeviceLayout.Compact;
     internal DeviceLayout DeviceLayout

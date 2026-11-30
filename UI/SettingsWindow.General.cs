@@ -15,6 +15,7 @@ sealed partial class WiimController
             private readonly ToggleSwitch _chkSuppress = new();
             private readonly ToggleSwitch _chkAutoStart = new();
             private readonly ToggleSwitch _chkStartMinimized = new();
+            private readonly ToggleSwitch _chkStartFullScreen = new();
             private readonly ToggleSwitch _chkForwardMedia = new();
             private readonly ToggleSwitch _chkMediaControls = new();
             private readonly ToggleSwitch _chkPortal = new();
@@ -80,6 +81,7 @@ sealed partial class WiimController
                 ApplyVolumeKeysState(window._owner._volumeKeys);
                 _chkAutoStart.IsChecked = IsAutoStartEnabled();
                 _chkStartMinimized.IsChecked = window._owner._startMinimized;
+                _chkStartFullScreen.IsChecked = window._owner._startFullScreen;
                 _chkForwardMedia.IsChecked = window._owner._forwardMediaKeys;
                 _chkMediaControls.IsChecked = window._owner._mediaControls;
                 _chkPortal.IsChecked = window._owner._linuxPortalShortcuts;
@@ -95,6 +97,9 @@ sealed partial class WiimController
                     ? "Start in the menu bar without opening this window. Starting Wiim Control again while it runs opens the window."
                     : "Start in the tray without opening this window. Starting Wiim Control again while it runs opens the window.");
                 string startMinimizedLabel = OperatingSystem.IsMacOS() ? "Start minimized (in the menu bar)" : "Start minimized (in the tray)";
+                _chkStartFullScreen.IsCheckedChanged += (_, _) => { if (window._loading) return; window._owner.SetStartFullScreen(_chkStartFullScreen.IsChecked == true); };
+                ToolTip.SetTip(_chkStartFullScreen, "Open the Wiim Control window in full screen, without borders. Press Esc or F11 to leave full screen.");
+                var startFullScreenRow = ToggleRow("Open in full screen (borderless window)", _chkStartFullScreen);
                 _chkMediaControls.IsCheckedChanged += (_, _) => { if (window._loading) return; window._owner.SetMediaControls(_chkMediaControls.IsChecked == true); };
                 ToolTip.SetTip(_chkMediaControls, (OperatingSystem.IsWindows()
                     ? "Shows the track in the media pop-up next to the Windows volume, with play/pause, next and previous for the device."
@@ -118,18 +123,19 @@ sealed partial class WiimController
                         ToggleRow("Suppress Windows volume OSD", _chkSuppress),
                         ToggleRow(AutoStart.Label, _chkAutoStart),
                         ToggleRow(startMinimizedLabel, _chkStartMinimized),
+                        startFullScreenRow,
                         mediaControlsRow));
                 }
                 else if (OperatingSystem.IsLinux())
                 {
                     cards.Children.Add(Card("Behavior", ToggleRow(AutoStart.Label, _chkAutoStart), ToggleRow(startMinimizedLabel, _chkStartMinimized),
-                        mediaControlsRow));
+                        startFullScreenRow, mediaControlsRow));
                     cards.Children.Add(BuildLinuxShortcutsCard());
                 }
                 else
                 {
                     cards.Children.Add(Card("Behavior", ToggleRow(AutoStart.Label, _chkAutoStart), ToggleRow(startMinimizedLabel, _chkStartMinimized),
-                        mediaControlsRow));
+                        startFullScreenRow, mediaControlsRow));
                     cards.Children.Add(Card("Volume and media keys",
                         Muted("macOS doesn't let apps take over the volume keys. Set your own shortcuts on the Media keys page, " +
                               "or run these commands from the Shortcuts app or Automator:"),

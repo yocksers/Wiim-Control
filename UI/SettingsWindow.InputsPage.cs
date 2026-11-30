@@ -1,5 +1,6 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Layout;
 
 namespace WiimControl;
 
@@ -42,8 +43,10 @@ sealed partial class WiimController
                 }
                 if (!quiet) _lblInputsStatus.Text = "Loading…";
                 var scenesTask = window._owner.GetInputScenesAsync(ip);
+                var namesTask = window._owner.ReadInputNamesAsync(ip);
                 var page = await window._owner.GetInputsPageAsync(ip);
                 var scenes = await scenesTask;
+                var names = await namesTask;
                 if (version != _inputsVersion) return;
                 _lblInputsStatus.Text = page.Reachable ? string.Empty : "Not reachable";
                 var cards = new List<Control>();
@@ -51,6 +54,7 @@ sealed partial class WiimController
                 else
                 {
                     if (page.Inputs is { Count: > 0 } inputs) cards.Add(BuildInputsCard(ip, inputs));
+                    if (names != null && page.Inputs is { Count: > 0 } namedInputs) cards.Add(BuildInputNamesCard(ip, namedInputs));
                     if (scenes != null && page.Inputs is { Count: > 0 } sceneInputs) cards.Add(BuildInputScenesCard(ip, scenes, sceneInputs));
                     if (page.Options is { } options && BuildInputSettingsCard(ip, options, page.Inputs) is { } settingsCard) cards.Add(settingsCard);
                     if (cards.Count == 0) cards.Add(Muted("This device has no input settings."));
@@ -77,6 +81,40 @@ sealed partial class WiimController
                     }));
                 }
                 return Card("Inputs", rows.ToArray());
+            }
+
+            private Border BuildInputNamesCard(string ip, List<InputVisibility> inputs)
+            {
+                var rows = new List<Control>
+                {
+                    Muted("Rename source inputs")
+                };
+                foreach (var input in inputs)
+                {
+                    string mode = input.Mode;
+                    string original = InputLabel(mode);
+                    string current = window._owner.InputName(ip, mode);
+                    bool renamed = !current.Equals(original, StringComparison.CurrentCultureIgnoreCase) && !(mode == "wifi" && current == "Ethernet");
+                    var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { new TextBlock { Text = current } } };
+                    if (renamed) words.Children.Add(new TextBlock { Text = original, Classes = { "muted", "small" } });
+                    var rename = Pill("Rename");
+                    rename.VerticalAlignment = VerticalAlignment.Center;
+                    ToolTip.SetTip(rename, $"Give {original} a name of your own");
+                    rename.Click += async (_, _) =>
+                    {
+                        string? name = await Dialogs.PromptAsync(window, $"New name for {original}. Leave it empty to go back to “{original}”.",
+                            renamed ? current : string.Empty, window._scale);
+                        if (name == null) return;
+                        await ChangeInputsAsync(() => window._owner.RenameInputAsync(ip, mode, name));
+                        _ = window.RefreshDeviceStatusesAsync();
+                    };
+                    var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 4) };
+                    row.Children.Add(words);
+                    Grid.SetColumn(rename, 1);
+                    row.Children.Add(rename);
+                    rows.Add(row);
+                }
+                return Card("Input names", rows.ToArray());
             }
 
             private async Task ChangeInputsAsync(Func<Task<bool>> change)

@@ -106,6 +106,7 @@ sealed partial class WiimController
             Content = _scaler;
             LoadFromOwner();
             HookIdleBigPlayer();
+            Opened += (_, _) => { if (_owner._startFullScreen) SetAppFullScreen(true); };
 
             KeyDown += (_, e) =>
             {
@@ -126,7 +127,7 @@ sealed partial class WiimController
             _positionTimer.Tick += (_, _) => AdvancePositions();
             _volumePollTimer.Tick += async (_, _) =>
             {
-                if (!PlayerWindowShowing && (_devicesPage is not { IsVisible: true } && _libraryPage is not { IsVisible: true } || WindowState == WindowState.Minimized)) return;
+                if (!PlayerWindowShowing && (_devicesPage is not { IsVisible: true } && _libraryPage is not { IsVisible: true } && _tidalPage is not { IsVisible: true } || WindowState == WindowState.Minimized)) return;
                 bool instant = _owner._knownDevices.Count > 0 && _owner._knownDevices.All(d => _owner.HasInstantUpdates(d.Ip));
                 if (instant)
                 {
@@ -362,6 +363,12 @@ sealed partial class WiimController
             var spotifyPage = new LazyPage(spotify.Build);
             _spotifyNav = Nav("Spotify", Icons.Spotify, spotifyPage);
             _spotifyNav.IsVisible = _owner.SpotifyEnabled;
+            var tidal = new TidalPage(this);
+            Reloaded += tidal.FillDevices;
+            var tidalPage = new LazyPage(tidal.Build);
+            _tidalPage = tidalPage;
+            _tidalNav = Nav("TIDAL", Icons.Tidal, tidalPage);
+            _tidalNav.IsVisible = _owner.TidalEnabled;
             var radio = new RadioPage(this);
             Reloaded += radio.FillDevices;
             var radioPage = new LazyPage(radio.Build);
@@ -423,7 +430,7 @@ sealed partial class WiimController
             sidebarItems.Children.Add(NavSection("Devices", NavGroup(Nav("Devices", Icons.Speaker, devicesPage), Nav("Multiroom", Icons.Link, multiroomPage),
                 Nav("Presets", Icons.Star, presetsPage))));
             sidebarItems.Children.Add(NavSection("Music", NavGroup(
-                Nav("Library", Icons.Library, libraryPage), _spotifyNav, Nav("Radio", Icons.Radio, radioPage), Nav("Queue", Icons.Queue, queuePage),
+                Nav("Library", Icons.Library, libraryPage), _spotifyNav, _tidalNav, Nav("Radio", Icons.Radio, radioPage), Nav("Queue", Icons.Queue, queuePage),
                 Nav("Recent", Icons.History, recentPage), Nav("Services", Icons.Cast, streamingPage))));
             sidebarItems.Children.Add(NavSection("Audio", NavGroup(
                 Nav("Equalizer", Icons.Equalizer, eqPage), Nav("RoomFit", Icons.Room, roomFitPage), Nav("Output", Icons.Output, outputPage), Nav("Inputs", Icons.Input, inputsPage),
@@ -629,6 +636,17 @@ sealed partial class WiimController
             bool on = _owner.SpotifyEnabled;
             _spotifyNav.IsVisible = on;
             if (!on && _pages.FirstOrDefault(p => p.Item == _spotifyNav).Page is { IsVisible: true } && _libraryPage != null) ShowPage(_libraryPage);
+        }
+
+        private Button? _tidalNav;
+        private Control? _tidalPage;
+
+        internal void OnTidalEnabledChanged()
+        {
+            if (_tidalNav == null) return;
+            bool on = _owner.TidalEnabled;
+            _tidalNav.IsVisible = on;
+            if (!on && _tidalPage is { IsVisible: true } && _libraryPage != null) ShowPage(_libraryPage);
         }
 
         private void UpdateDisplayNav()

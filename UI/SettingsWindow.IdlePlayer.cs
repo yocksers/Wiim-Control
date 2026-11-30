@@ -12,7 +12,7 @@ sealed partial class WiimController
     {
         private readonly DispatcherTimer _idleTimer = new() { Interval = TimeSpan.FromSeconds(1) };
         private DateTime _lastInput = DateTime.UtcNow;
-        private Func<string?>? _idlePlayerDevice;
+        private readonly List<Func<string?>> _idlePlayerDevices = [];
 
         private void HookIdleBigPlayer()
         {
@@ -51,7 +51,7 @@ sealed partial class WiimController
         }
 
         private string? BigPlayerDevice() =>
-            _idlePlayerDevice?.Invoke() ?? (_owner._knownDevices.Any(d => d.Ip == _owner._deviceIp) ? _owner._deviceIp : null);
+            _idlePlayerDevices.Select(f => f()).FirstOrDefault(ip => ip != null) ?? (_owner._knownDevices.Any(d => d.Ip == _owner._deviceIp) ? _owner._deviceIp : null);
 
         private static string IdleChoiceName(int seconds) => seconds switch
         {

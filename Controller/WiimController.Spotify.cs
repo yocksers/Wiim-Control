@@ -28,8 +28,8 @@ sealed partial class WiimController
     private const string SpotifyAccounts = "https://accounts.spotify.com";
     private const string SpotifyScopes = "user-read-private user-read-playback-state user-modify-playback-state user-read-currently-playing " +
                                          "playlist-read-private playlist-read-collaborative user-library-read user-library-modify " +
-                                         "playlist-modify-private playlist-modify-public";
-    private const string SpotifyNeededScope = "user-library-modify";
+                                         "playlist-modify-private playlist-modify-public user-read-recently-played user-top-read";
+    private static readonly string[] SpotifyNeededScopes = ["user-library-modify", "user-read-recently-played", "user-top-read"];
     private const string SpotifySecretId = "spotify";
     internal const int SpotifyPageSize = 10;
     private static readonly TimeSpan SpotifyLinkTimeout = TimeSpan.FromMinutes(5);
@@ -73,7 +73,7 @@ sealed partial class WiimController
     internal bool SpotifyLinked => _spotifyRefreshToken.Length > 0;
     internal string SpotifyUser => _spotifyUser;
     internal bool SpotifyPremium => _spotifyProduct.Length == 0 || _spotifyProduct == "premium";
-    internal bool SpotifyNeedsRelink => SpotifyLinked && !_spotifyScopes.Split(' ').Contains(SpotifyNeededScope);
+    internal bool SpotifyNeedsRelink => SpotifyLinked && SpotifyNeededScopes.Except(_spotifyScopes.Split(' ')).Any();
 
     private string SaveSpotifyToken() => SecretStore.Protect(_spotifyRefreshToken, SpotifySecretId, "Wiim Control Spotify access");
 

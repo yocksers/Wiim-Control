@@ -53,6 +53,48 @@ sealed partial class WiimController
                 return _spotifyCard;
             }
 
+            private Border? _tidalCard;
+            private readonly Grid _tidalLinkedRow = new() { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 4, 0, 4) };
+            private readonly TextBlock _tidalLinkedText = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+
+            private Border TidalCard()
+            {
+                if (_tidalCard == null)
+                {
+                    var toggle = new ToggleSwitch { IsChecked = window._owner.TidalEnabled };
+                    toggle.IsCheckedChanged += (_, _) =>
+                    {
+                        window._owner.TidalEnabled = toggle.IsChecked == true;
+                        ApplyTidalLink();
+                    };
+                    var unlink = Pill("Unlink");
+                    ToolTip.SetTip(unlink, "Remove the link to your TIDAL account from Wiim Control");
+                    unlink.Click += async (_, _) =>
+                    {
+                        if (!await Dialogs.ConfirmAsync(window, "Unlink your TIDAL account from Wiim Control? You can link it again on the TIDAL page.", window._scale)) return;
+                        window._owner.UnlinkTidal();
+                        ApplyTidalLink();
+                    };
+                    _tidalLinkedRow.Children.Add(_tidalLinkedText);
+                    Grid.SetColumn(unlink, 1);
+                    _tidalLinkedRow.Children.Add(unlink);
+                    _tidalCard = Card("Wiim Control - TIDAL",
+                        ToggleRow("Use TIDAL in Wiim Control", toggle),
+                        _tidalLinkedRow,
+                        Muted("Adds a TIDAL page under Library in the menu. There you link your own TIDAL developer app, then search, browse " +
+                              "and play TIDAL on your WiiM devices. The device plays with the TIDAL account signed in on it in the WiiM Home app."));
+                }
+                ApplyTidalLink();
+                return _tidalCard;
+            }
+
+            private void ApplyTidalLink()
+            {
+                var owner = window._owner;
+                _tidalLinkedRow.IsVisible = owner.TidalEnabled && owner.TidalLinked;
+                _tidalLinkedText.Text = owner.TidalUser.Length > 0 ? $"Linked to TIDAL as {owner.TidalUser}" : "Linked to TIDAL";
+            }
+
             private void ApplySpotifyLink()
             {
                 var owner = window._owner;
@@ -82,6 +124,7 @@ sealed partial class WiimController
                     _body.Children.Clear();
                     _body.Children.Add(Muted("Add a WiiM device on the Devices page first."));
                     _body.Children.Add(SpotifyCard());
+                    _body.Children.Add(TidalCard());
                     return;
                 }
                 _status.Text = "Loading…";
@@ -98,6 +141,7 @@ sealed partial class WiimController
                 {
                     _body.Children.Add(Muted("The device didn't answer. Check that it's switched on and reachable."));
                     _body.Children.Add(SpotifyCard());
+                    _body.Children.Add(TidalCard());
                     return;
                 }
                 var rows = new List<Control>();
@@ -129,6 +173,7 @@ sealed partial class WiimController
                     _body.Children.Add(copy);
                 }
                 _body.Children.Add(SpotifyCard());
+                _body.Children.Add(TidalCard());
             }
 
             private Grid SettingToggle(string text, bool value, Func<bool, Task<bool>> apply, Func<Task<bool?>> read, bool reload = false)

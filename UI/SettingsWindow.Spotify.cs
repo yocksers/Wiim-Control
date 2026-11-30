@@ -35,8 +35,8 @@ sealed partial class WiimController
             private readonly TextBox _clientId = new() { Watermark = "Paste your Client ID here", Width = 340 };
             private readonly Button _link = Pill("Link Spotify account", accent: true);
             private readonly StackPanel _steps = new();
-            private readonly TextBlock _relinkNote = Muted("Spotify needs more permissions before you can add songs to Liked Songs and playlists. " +
-                                                           "Unlink Spotify on the Services page, then link it again here.");
+            private readonly TextBlock _relinkNote = Muted("Spotify needs more permissions for Liked Songs, adding to playlists, Recently played and your top tracks " +
+                                                           "and artists. Unlink Spotify on the Services page, then link it again here.");
             private Border? _setup;
             private readonly TextBlock _premiumNote = Muted("This Spotify account doesn't have Premium. You can search, but Spotify only lets Premium accounts play from other programs.");
             private readonly Grid _browser = new() { RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto"), IsVisible = false, Margin = new Thickness(0, 16, 0, 0) };
@@ -157,7 +157,7 @@ sealed partial class WiimController
                 {
                     if (window.BigPlayerDevice() is { } ip) window.ShowNowPlayingView(ip);
                 };
-                window._idlePlayerDevice = () => _pageShown && AmpOf(_cboAmp) is { } ip && ip != ThisComputer ? ip : null;
+                window._idlePlayerDevices.Add(() => _pageShown && AmpOf(_cboAmp) is { } ip && ip != ThisComputer ? ip : null);
                 var page = window.Page("Spotify", _status, [window.AppFullScreenButton(), bigPlayer, window.IdleBigPlayerButton(), _cboAmp], body, scroll: false);
                 page.PropertyChanged += (_, e) =>
                 {
@@ -325,22 +325,44 @@ sealed partial class WiimController
 
             private async Task ShowHomeAsync(int version)
             {
-                _status.Text = "Loading your playlists…";
-                var playlists = await window._owner.SpotifyMyPlaylistsAsync();
+                _status.Text = "Loading…";
+                var playlistsTask = window._owner.SpotifyMyPlaylistsAsync();
+                var homeTask = window._owner.SpotifyHomeAsync();
+                await Task.WhenAll(playlistsTask, homeTask);
                 if (version != _version) return;
                 _status.Text = string.Empty;
-                if (playlists == null)
+                var playlists = playlistsTask.Result;
+                var home = homeTask.Result;
+                if (playlists == null && home.Recent == null && home.TopTracks == null && home.TopArtists == null && home.Albums == null)
                 {
                     ShowProblem("Spotify didn't answer. Check your internet connection and try again.");
                     return;
                 }
-                if (playlists.Count == 0)
+                bool any = false;
+                void Tracks(string heading, List<SpotifyItem>? tracks)
                 {
-                    _results.Children.Add(Muted("Search for songs, artists, albums, playlists and podcasts."));
-                    return;
+                    if (tracks is not { Count: > 0 }) return;
+                    any = true;
+                    _results.Children.Add(Heading(heading));
+                    var uris = tracks.Select(t => t.Uri).ToList();
+                    var rows = new StackPanel { Margin = new Thickness(0, 0, 0, 24) };
+                    for (int i = 0; i < tracks.Count; i++)
+                        rows.Children.Add(TrackRow(tracks[i], i + 1, showArt: true, showAlbum: true, new SpotifyPlayback(null, uris, tracks[i].Uri), version));
+                    _results.Children.Add(rows);
                 }
-                _results.Children.Add(Heading("Your playlists"));
-                _results.Children.Add(CardGrid(playlists));
+                void Cards(string heading, List<SpotifyItem>? items)
+                {
+                    if (items is not { Count: > 0 }) return;
+                    any = true;
+                    _results.Children.Add(Heading(heading));
+                    _results.Children.Add(CardGrid(items));
+                }
+                Tracks("Recently played", home.Recent);
+                Cards("Your playlists", playlists);
+                Tracks("Your top tracks", home.TopTracks);
+                Cards("Your top artists", home.TopArtists);
+                Cards("Saved albums", home.Albums);
+                if (!any) _results.Children.Add(Muted("Search for songs, artists, albums, playlists and podcasts."));
             }
 
             private static SpotifyItem? TopResult(Dictionary<string, SpotifyResults> results, string query)

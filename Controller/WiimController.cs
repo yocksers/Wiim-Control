@@ -23,6 +23,7 @@ sealed partial class WiimController : IDisposable
     private SettingsWindow?  _settingsWindow;
     private bool             _openingSettings;
     private bool             _startMinimized;
+    private bool             _startFullScreen;
     private NowPlayingStyle  _nowPlayingStyle;
     private readonly Dictionary<NowPlayingStyle, int> _nowPlayingBrightness = new();
     private int              _consecutiveFailures;

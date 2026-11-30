@@ -21,6 +21,14 @@ sealed partial class WiimController
         private NowPlayingControls? _libraryPlayerControls;
         private VolumeControls? _libraryVolume;
 
+        private void HostLibraryPlayer(Panel host, int row)
+        {
+            if (_libraryPlayer.Parent == host) return;
+            (_libraryPlayer.Parent as Panel)?.Children.Remove(_libraryPlayer);
+            Grid.SetRow(_libraryPlayer, row);
+            host.Children.Add(_libraryPlayer);
+        }
+
         private void ShowLibraryPlayer(string? ip, bool local = false)
         {
             string? key = local ? LocalPlayerKey : ip == null ? null : $"{ip}|{_owner.IsDeviceLocked(ip)}";
