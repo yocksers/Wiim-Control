@@ -384,8 +384,18 @@ sealed partial class WiimController
                 if (shown.Kind == "album" && shown.ArtistId.Length > 0)
                     choices.Add(DropdownAction("Go to artist", () => OpenAsync(new TidalItem("artist", shown.ArtistId, shown.ArtistName, "Artist", string.Empty))));
                 if (shown.Kind != TidalMyTracks) choices.Add(DropdownAction("Copy link", () => CopyLinkAsync(shown)));
+                if (shown.Kind is "album" or "playlist") choices.Add(DropdownAction("Save as preset…", () => SavePresetAsync(shown, detail)));
                 if (detail.Mine && shown.Kind == "playlist") choices.Add(DropdownAction("Delete playlist…", () => DeletePlaylistAsync(shown)));
                 if (choices.Count > 0) window.ShowDropdown(anchor, choices);
+            }
+
+            private async Task SavePresetAsync(TidalItem shown, TidalDetail detail)
+            {
+                if (await window.PickPresetSlotAsync(shown.Name, OnComputer ? null : AmpOf(_cboAmp), null) is not { } slot) return;
+                string picture = shown.ImageUrl.Length > 0 ? shown.ImageUrl : detail.Tracks.FirstOrDefault(t => t.ImageUrl.Length > 0)?.ImageUrl ?? string.Empty;
+                _status.Text = $"Saving {shown.Name} as preset {slot.Number}…";
+                string? problem = await window._owner.SaveTidalPresetAsync(slot.Ip, slot.Number, shown, picture);
+                await window.FinishPresetSaveAsync(slot, shown.Name, problem, _status);
             }
 
             private async Task CommandAsync(Func<Task<string?>> command, string done)

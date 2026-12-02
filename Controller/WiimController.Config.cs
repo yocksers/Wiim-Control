@@ -106,6 +106,7 @@ sealed partial class WiimController
         Text("spotifyUserId", () => _spotifyUserId, value => _spotifyUserId = value),
         Text("spotifyScopes", () => _spotifyScopes, value => _spotifyScopes = value),
         Flag("tidal", () => _tidalEnabled, value => _tidalEnabled = value),
+        Flag("deezer", () => _deezerEnabled, value => _deezerEnabled = value),
         Text("tidalClientId", () => _tidalClientId, value => _tidalClientId = value),
         Text("tidalToken", SaveTidalToken, LoadTidalToken),
         Text("tidalUser", () => _tidalUser, value => _tidalUser = value),
@@ -246,8 +247,19 @@ sealed partial class WiimController
         SaveConfig();
         UpdateVolumeKeyRegistration();
     }
-    private void SetStartMinimized(bool value) { _startMinimized = value; SaveConfig(); }
-    private void SetStartFullScreen(bool value) { _startFullScreen = value; SaveConfig(); }
+    private void SetStartMinimized(bool value)
+    {
+        _startMinimized = value;
+        if (value) _startFullScreen = false;
+        SaveConfig();
+    }
+
+    private void SetStartFullScreen(bool value)
+    {
+        _startFullScreen = value;
+        if (value) _startMinimized = false;
+        SaveConfig();
+    }
     private DeviceLayout _deviceLayout;
     internal bool CompactDevices => _deviceLayout == DeviceLayout.Compact;
     internal DeviceLayout DeviceLayout

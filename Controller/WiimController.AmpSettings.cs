@@ -28,6 +28,7 @@ sealed partial class WiimController
         await Task.WhenAll(statusEx, led, volumeLight, buttons, screen, screenUi, wallpapers, alarms,
             network, prompts, autoUpdate, experimentalTask, formatsTask, remoteTask, remoteStepTask, tvStepTask).ConfigureAwait(false);
         if (statusEx.Result == null) return null;
+        NoteFirmwareStatus(ip, statusEx.Result);
         var promptLanguage = ParsePromptLanguageChoice(statusEx.Result);
 
         return new AmpSettings(

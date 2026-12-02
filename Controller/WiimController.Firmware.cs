@@ -103,21 +103,31 @@ sealed partial class WiimController
         var replies = await Task.WhenAll(devices.Select(d => SendToDeviceAsync(d.Ip, "getStatusEx")));
         bool changed = false;
         for (int i = 0; i < devices.Count; i++)
-        {
-            if (replies[i] == null) continue;
-            var update = ParseFirmwareUpdate(replies[i]);
-            var ip = devices[i].Ip;
-            if (update == null)
-            {
-                changed |= _firmwareUpdates.Remove(ip);
-                continue;
-            }
-            changed |= !_firmwareUpdates.TryGetValue(ip, out var old) || old != update;
-            _firmwareUpdates[ip] = update;
-            string key = $"{devices[i].Uuid}|{ip}|{update.Available}|{update.RemoteAvailable}";
-            if (_firmwareNotified.Add(key))
-                Notify($"{devices[i].Name}: {update.Summary}. {FirmwareUpdateAdvice}");
-        }
+            changed |= StoreFirmwareState(devices[i], replies[i], force);
         if (changed) _settingsWindow?.OnFirmwareChecked();
+    }
+
+    private void NoteFirmwareStatus(string ip, string? statusEx)
+    {
+        if (statusEx == null) return;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_knownDevices.FirstOrDefault(d => d.Ip == ip) is not { Ip: not null } device) return;
+            if (StoreFirmwareState(device, statusEx, false)) _settingsWindow?.OnFirmwareChecked();
+        });
+    }
+
+    private bool StoreFirmwareState(KnownDevice device, string? statusEx, bool force)
+    {
+        if (statusEx == null) return false;
+        var update = ParseFirmwareUpdate(statusEx);
+        if (update == null) return _firmwareUpdates.Remove(device.Ip);
+        if (!force && !_firmwareChecks) return false;
+        bool changed = !_firmwareUpdates.TryGetValue(device.Ip, out var old) || old != update;
+        _firmwareUpdates[device.Ip] = update;
+        string key = $"{device.Uuid}|{device.Ip}|{update.Available}|{update.RemoteAvailable}";
+        if (_firmwareNotified.Add(key))
+            Notify($"{device.Name}: {update.Summary}. {FirmwareUpdateAdvice}");
+        return changed;
     }
 }

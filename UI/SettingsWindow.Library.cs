@@ -146,7 +146,7 @@ sealed partial class WiimController
                 window.HostLibraryPlayer(body, 3);
 
                 HookRoonStatus();
-                var page = window.Page("Library", _lblLibraryStatus, [window.AppFullScreenButton(), btnFind, btnAddShare, btnAddEmby, _btnRemoveShare], body,
+                var page = window.Page("Library", _lblLibraryStatus, [window.AppFullScreenButton(), window.IdleBigPlayerButton(), btnFind, btnAddShare, btnAddEmby, _btnRemoveShare], body,
                     scroll: false, subtitleBelow: true, secondRow: [_cboLibraryAmp, _cboLibraryServer]);
                 page.PropertyChanged += async (_, e) =>
                 {
@@ -159,6 +159,7 @@ sealed partial class WiimController
                         await LoadLibraryFolderAsync();
                 };
                 window.Closed += (_, _) => ClearLibraryRows();
+                window._idlePlayerDevices.Add(() => page.IsVisible && !OnComputer ? AmpOf(_cboLibraryAmp) : null);
                 return page;
             }
 

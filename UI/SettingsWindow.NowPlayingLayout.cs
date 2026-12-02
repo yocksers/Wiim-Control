@@ -72,6 +72,7 @@ sealed partial class WiimController
                 }
             };
             ArrangeNowPlayingParts();
+            ApplyStageFade();
             _npBackdropLevel = _owner.NowPlayingBrightness(style) / 100.0;
             BlendBackdrops(0);
             PlaceNowPlayingControls();

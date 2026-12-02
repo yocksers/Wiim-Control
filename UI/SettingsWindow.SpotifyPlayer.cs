@@ -289,7 +289,25 @@ sealed partial class WiimController
                 if (shown.Kind == "album" && shown.ArtistId.Length > 0)
                     choices.Add(DropdownAction("Go to artist", () => OpenAsync(new SpotifyItem("artist", shown.ArtistId, $"spotify:artist:{shown.ArtistId}", shown.ArtistName, "Artist", string.Empty))));
                 choices.Add(DropdownAction("Copy link", () => CopyLinkAsync(shown)));
+                if (shown.Kind is "album" or "playlist") choices.Add(DropdownAction("Save as preset…", () => SavePresetAsync(shown)));
                 window.ShowDropdown(anchor, choices);
+            }
+
+            private async Task SavePresetAsync(SpotifyItem shown)
+            {
+                string? preferred = AmpOf(_cboAmp) is { } amp && amp != ThisComputer ? amp : null;
+                const string note = "A Spotify preset can only be saved while it plays, so this starts the music on the device first. " +
+                                    "The device has to be in your Spotify devices.";
+                if (await window.PickPresetSlotAsync(shown.Name, preferred, note) is not { } slot) return;
+                string name = window.DeviceName(slot.Ip);
+                var playback = new SpotifyPlayback(shown.Uri, null, null);
+                _status.Text = $"Starting {shown.Name} on {name} to save it as preset {slot.Number}…";
+                string? problem = await window._owner.SaveSpotifyPresetAsync(slot.Ip, slot.Number, shown, shown.ImageUrl,
+                    () => _spotifyIds?.GetValueOrDefault(slot.Ip) is { } deviceId
+                        ? window._owner.SpotifyPlayOnAsync(deviceId, name, playback)
+                        : window._owner.SpotifyPlayAsync(name, playback));
+                if (problem != null) _ = RefreshSpotifyDevicesAsync();
+                await window.FinishPresetSaveAsync(slot, shown.Name, problem, _status);
             }
 
             private async Task ShowPlaylistPickerAsync(Control anchor, IReadOnlyList<string> uris, string what)

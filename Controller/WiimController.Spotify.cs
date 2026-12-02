@@ -448,9 +448,7 @@ sealed partial class WiimController
     {
         var (devices, problem) = await SpotifyDevicesAsync().ConfigureAwait(false);
         if (devices == null) return problem;
-        if (MatchSpotifyDevice(devices.Select(d => (d.Id, d.Name)), deviceName) is not { } deviceId)
-            return $"{deviceName} isn't in your Spotify devices right now. Open Spotify on your phone or computer, play something on {deviceName} " +
-                   "with Spotify Connect once, then try again.";
+        if (MatchSpotifyDevice(devices.Select(d => (d.Id, d.Name)), deviceName) is not { } deviceId) return SpotifyNotListed(deviceName);
         return await SpotifyStartAsync(deviceId, deviceName, playback).ConfigureAwait(false);
     }
 

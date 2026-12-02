@@ -13,7 +13,7 @@ sealed partial class WiimController
 
         private sealed record LocalPlayerControls(TextBlock Title, TextBlock Artist, PathIcon PlayPauseIcon, Button Shuffle, PathIcon ShuffleIcon,
             Button Repeat, PathIcon RepeatIcon, Button Previous, Button PlayPause, Button Next, Grid PositionRow, LevelSlider Position,
-            TextBlock Elapsed, TextBlock Total, VolumeControls Volume);
+            TextBlock Elapsed, TextBlock Total, VolumeControls Volume, ArtworkView Art);
 
         private LocalPlayerControls? _localControls;
         private bool _localHooked;
@@ -116,9 +116,22 @@ sealed partial class WiimController
             Grid.SetColumn(volumeRow, 1);
             sliders.Children.Add(volumeRow);
 
+            var art = new ArtworkView { PlaceholderIcon = Icons.Music };
             _localControls = new LocalPlayerControls(title, artist, playPauseIcon, shuffle, shuffleIcon, repeat, repeatIcon, previous, playPause, next,
-                positionRow, position, elapsed, total, volume);
-            return new StackPanel { MaxWidth = LibraryPlayerWidth + LibraryVolumeWidth, Children = { top, sliders } };
+                positionRow, position, elapsed, total, volume, art);
+            return WithArt(art, new StackPanel { Children = { top, sliders } });
+        }
+
+        private async Task LoadLocalArtAsync(ArtworkView view, string url)
+        {
+            var bitmap = await _owner.LoadThumbnailAsync(url, (int)(LibraryArtSize * 2), () => view.ImageUrl == url);
+            if (bitmap == null) return;
+            if (view.ImageUrl != url || _localControls?.Art != view)
+            {
+                bitmap.Dispose();
+                return;
+            }
+            view.Bitmap = bitmap;
         }
 
         private void ApplyLocalPlayer()
@@ -127,6 +140,15 @@ sealed partial class WiimController
             var track = _owner.LocalNowPlaying;
             var shown = _owner.LocalStatus();
             c.Title.Text = track == null ? "Nothing playing" : shown.Title;
+            string artUrl = track == null ? string.Empty : shown.ArtUrl;
+            if (artUrl != c.Art.ImageUrl)
+            {
+                c.Art.ImageUrl = artUrl;
+                var old = c.Art.Bitmap;
+                c.Art.Bitmap = null;
+                old?.Dispose();
+                if (artUrl.Length > 0) _ = LoadLocalArtAsync(c.Art, artUrl);
+            }
             c.Artist.Text = track == null ? "Pick music above to play it on this computer"
                 : string.Join("  ·  ", new[] { shown.Artist, shown.Album }.Where(t => t.Length > 0));
             ToolTip.SetTip(c.Title, track == null ? null : shown.Title);

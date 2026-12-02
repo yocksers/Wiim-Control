@@ -38,7 +38,7 @@ sealed partial class WiimController
                 _ = _eq.RefreshEqAsync();
                 _ = RefreshMultiroomAsync();
             };
-            var page = Page("Devices", _lblDeviceCount, [LayoutButton(), AppFullScreenButton(), GroupsButton(_devicesGroupMenuLabel, () => GroupMenuText(_owner._deviceIp)), btnDiscover, btnAdd], BuildDevicesBody(), scroll: false);
+            var page = Page("Devices", _lblDeviceCount, [LayoutButton(), AppFullScreenButton(), IdleBigPlayerButton(), GroupsButton(_devicesGroupMenuLabel, () => GroupMenuText(_owner._deviceIp)), btnDiscover, btnAdd], BuildDevicesBody(), scroll: false);
             page.PropertyChanged += (_, e) =>
             {
                 if (e.Property == IsVisibleProperty && page.IsVisible) _ = RefreshDashboardPresetsAsync();
@@ -602,6 +602,8 @@ sealed partial class WiimController
         internal bool IsShowingArtwork(Avalonia.Media.Imaging.Bitmap bitmap) =>
             _nowPlayingControls.Values.Any(c => ReferenceEquals(c.Art.Bitmap, bitmap)) ||
             (_npControls != null && ReferenceEquals(_npControls.Art.Bitmap, bitmap)) ||
+            (_barControls != null && ReferenceEquals(_barControls.Art.Bitmap, bitmap)) ||
+            (_libraryPlayerControls != null && ReferenceEquals(_libraryPlayerControls.Art.Bitmap, bitmap)) ||
             ReferenceEquals(_npCover.Source, bitmap) || ReferenceEquals(_npCoverOld.Source, bitmap) || ReferenceEquals(_npPendingArt, bitmap) ||
             IsBackdrop(bitmap) ||
             _presets.ShowsImage(bitmap);

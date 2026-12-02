@@ -106,7 +106,12 @@ sealed partial class WiimController
             Content = _scaler;
             LoadFromOwner();
             HookIdleBigPlayer();
-            Opened += (_, _) => { if (_owner._startFullScreen) SetAppFullScreen(true); };
+            Opened += (_, _) =>
+            {
+                if (!_owner._startFullScreen) return;
+                SetAppFullScreen(true);
+                Activate();
+            };
 
             KeyDown += (_, e) =>
             {
@@ -127,7 +132,7 @@ sealed partial class WiimController
             _positionTimer.Tick += (_, _) => AdvancePositions();
             _volumePollTimer.Tick += async (_, _) =>
             {
-                if (!PlayerWindowShowing && (_devicesPage is not { IsVisible: true } && _libraryPage is not { IsVisible: true } && _tidalPage is not { IsVisible: true } || WindowState == WindowState.Minimized)) return;
+                if (!PlayerWindowShowing && (_devicesPage is not { IsVisible: true } && _libraryPage is not { IsVisible: true } && _tidalPage is not { IsVisible: true } && _deezerPage is not { IsVisible: true } || WindowState == WindowState.Minimized)) return;
                 bool instant = _owner._knownDevices.Count > 0 && _owner._knownDevices.All(d => _owner.HasInstantUpdates(d.Ip));
                 if (instant)
                 {
@@ -369,6 +374,12 @@ sealed partial class WiimController
             _tidalPage = tidalPage;
             _tidalNav = Nav("TIDAL", Icons.Tidal, tidalPage);
             _tidalNav.IsVisible = _owner.TidalEnabled;
+            var deezer = new DeezerPage(this);
+            Reloaded += deezer.FillDevices;
+            var deezerPage = new LazyPage(deezer.Build);
+            _deezerPage = deezerPage;
+            _deezerNav = Nav("Deezer", Icons.Deezer, deezerPage);
+            _deezerNav.IsVisible = _owner.DeezerEnabled;
             var radio = new RadioPage(this);
             Reloaded += radio.FillDevices;
             var radioPage = new LazyPage(radio.Build);
@@ -430,7 +441,7 @@ sealed partial class WiimController
             sidebarItems.Children.Add(NavSection("Devices", NavGroup(Nav("Devices", Icons.Speaker, devicesPage), Nav("Multiroom", Icons.Link, multiroomPage),
                 Nav("Presets", Icons.Star, presetsPage))));
             sidebarItems.Children.Add(NavSection("Music", NavGroup(
-                Nav("Library", Icons.Library, libraryPage), _spotifyNav, _tidalNav, Nav("Radio", Icons.Radio, radioPage), Nav("Queue", Icons.Queue, queuePage),
+                Nav("Library", Icons.Library, libraryPage), _spotifyNav, _tidalNav, _deezerNav, Nav("Radio", Icons.Radio, radioPage), Nav("Queue", Icons.Queue, queuePage),
                 Nav("Recent", Icons.History, recentPage), Nav("Services", Icons.Cast, streamingPage))));
             sidebarItems.Children.Add(NavSection("Audio", NavGroup(
                 Nav("Equalizer", Icons.Equalizer, eqPage), Nav("RoomFit", Icons.Room, roomFitPage), Nav("Output", Icons.Output, outputPage), Nav("Inputs", Icons.Input, inputsPage),
@@ -640,6 +651,16 @@ sealed partial class WiimController
 
         private Button? _tidalNav;
         private Control? _tidalPage;
+        private Button? _deezerNav;
+        private Control? _deezerPage;
+
+        internal void OnDeezerEnabledChanged()
+        {
+            if (_deezerNav == null) return;
+            bool on = _owner.DeezerEnabled;
+            _deezerNav.IsVisible = on;
+            if (!on && _deezerPage is { IsVisible: true } && _libraryPage != null) ShowPage(_libraryPage);
+        }
 
         internal void OnTidalEnabledChanged()
         {

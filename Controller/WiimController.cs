@@ -143,7 +143,7 @@ sealed partial class WiimController : IDisposable
         Dispatcher.UIThread.Post(WarmUpVolumeOsd, DispatcherPriority.Background);
         _ = FillMissingDeviceIdsAsync();
         if (_roonTokens.Count > 0) _ = GetRoonAsync();
-        if (!_startMinimized && _lifetime.Args?.Contains(AutoStart.MinimizedArgument) != true) ShowSettingsWindow();
+        if (_startFullScreen || (!_startMinimized && _lifetime.Args?.Contains(AutoStart.MinimizedArgument) != true)) ShowSettingsWindow();
     }
 
     private void UpdateVolumeKeyRegistration()

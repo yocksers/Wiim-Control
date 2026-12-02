@@ -62,17 +62,45 @@ sealed partial class WiimController
 
             private const string ThisComputer = "computer";
 
+            private Dictionary<string, string>? _spotifyIds;
+            private int _deviceListVersion;
+
             public void FillDevices()
             {
                 bool here = AmpOf(_cboAmp) == ThisComputer;
                 window.FillAmpCombo(_cboAmp);
                 _cboAmp.Items.Add(ComboItem(ThisComputer, "This computer"));
                 if (here || _cboAmp.SelectedIndex < 0) _cboAmp.SelectedIndex = _cboAmp.Items.Count - 1;
+                MarkSpotifyDevices();
+            }
+
+            private void MarkSpotifyDevices()
+            {
+                foreach (var item in _cboAmp.Items.OfType<ComboBoxItem>())
+                {
+                    if (item.Tag is not string ip || ip == ThisComputer) continue;
+                    string name = window.DeviceName(ip);
+                    item.Content = _spotifyIds == null || _spotifyIds.ContainsKey(ip) ? name : $"{name} (not in Spotify)";
+                }
+            }
+
+            private async Task RefreshSpotifyDevicesAsync()
+            {
+                if (!window._owner.SpotifyEnabled || !window._owner.SpotifyLinked) return;
+                int version = ++_deviceListVersion;
+                var listed = await window._owner.SpotifyDeviceListAsync();
+                if (version != _deviceListVersion || listed == null) return;
+                var ids = new Dictionary<string, string>();
+                foreach (var device in window._owner._knownDevices)
+                    if (MatchSpotifyDevice(listed, device.Name) is { } id) ids[device.Ip] = id;
+                _spotifyIds = ids;
+                MarkSpotifyDevices();
             }
 
             public Control Build()
             {
                 ToolTip.SetTip(_cboAmp, "Where to play: a WiiM device, or the Spotify app on this computer");
+                _cboAmp.DropDownOpened += async (_, _) => await RefreshSpotifyDevicesAsync();
                 _clientId.Text = window._owner.SpotifyClientId;
                 _clientId.LostFocus += (_, _) => window._owner.SpotifyClientId = _clientId.Text ?? string.Empty;
                 _link.Click += async (_, _) => await LinkAsync();
@@ -162,7 +190,11 @@ sealed partial class WiimController
                 page.PropertyChanged += (_, e) =>
                 {
                     if (e.Property != IsVisibleProperty) return;
-                    if (page.IsVisible) ShowState();
+                    if (page.IsVisible)
+                    {
+                        ShowState();
+                        _ = RefreshSpotifyDevicesAsync();
+                    }
                     UpdatePolling(page.IsVisible);
                 };
                 window.Closed += (_, _) =>
@@ -865,7 +897,11 @@ sealed partial class WiimController
                 bool here = ip == ThisComputer;
                 string name = here ? "this computer" : window.DeviceName(window.TargetOf(ip));
                 _status.Text = $"Starting {what} on {name}…";
-                string? problem = here ? await window._owner.SpotifyPlayHereAsync(playback) : await window._owner.SpotifyPlayAsync(name, playback);
+                string target = here ? ThisComputer : window.TargetOf(ip);
+                string? problem = here ? await window._owner.SpotifyPlayHereAsync(playback)
+                    : _spotifyIds?.GetValueOrDefault(target) is { } deviceId ? await window._owner.SpotifyPlayOnAsync(deviceId, name, playback)
+                    : await window._owner.SpotifyPlayAsync(name, playback);
+                if (problem != null && !here) _ = RefreshSpotifyDevicesAsync();
                 if (problem != null)
                 {
                     _status.Text = string.Empty;

@@ -188,7 +188,9 @@ sealed partial class WiimController
             _npBackdropLayer.Children.Add(_npBackdrop);
             _npBackdropLayer.Children.Add(_npBackdropOld);
             _npOverlay.Children.Add(_npBackdropLayer);
-            _npOverlay.Children.Add(_npStageBox);
+            _npStageFade.Children.Add(_npStageBox);
+            _npOverlay.Children.Add(_npStageFade);
+            _npOverlay.Children.Add(_snowLayer);
             _npOverlay.Children.Add(_npAmbient);
             _npOverlay.Children.Add(BuildLyricsPanel());
             _npOverlay.Children.Add(_npTopBar);
@@ -487,6 +489,7 @@ sealed partial class WiimController
             if (_npWindow == null) KeepFullScreenAfterBigPlayer();
             else SetNowPlayingFullScreen(false);
             _npOverlay.IsVisible = false;
+            _npFromIdle = false;
             _npIp = null;
             CloseNowPlayingWindow();
             _npControls = null;

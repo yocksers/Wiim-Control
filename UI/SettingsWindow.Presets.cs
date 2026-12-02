@@ -44,7 +44,12 @@ sealed partial class WiimController
                               "a preset to save what's playing to it, rename it, make or edit a routine, or clear it.")
                     }
                 };
-                return window.Page("Presets", _lblPresetStatus, [_cboPresetAmp, btnRefresh], body);
+                var page = window.Page("Presets", _lblPresetStatus, [_cboPresetAmp, btnRefresh], body);
+                page.PropertyChanged += async (_, e) =>
+                {
+                    if (e.Property == Visual.IsVisibleProperty && page.IsVisible && _presetTiles.IsEnabled) await RefreshPresetsAsync();
+                };
+                return page;
             }
 
             public void LoadPresetAmps()

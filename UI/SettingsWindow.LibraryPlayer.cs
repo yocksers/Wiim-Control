@@ -13,6 +13,20 @@ sealed partial class WiimController
         private const double LibraryPlayButtonSize = 44;
         private const double LibrarySideButtonSlot = 44;
         private const double LibraryVolumeWidth = 210;
+        private const double LibraryArtSize = 64;
+
+        private static Control WithArt(ArtworkView art, Control player)
+        {
+            art.Width = art.Height = LibraryArtSize;
+            art.PlaceholderSize = 26;
+            art.VerticalAlignment = VerticalAlignment.Center;
+            art.Margin = new Thickness(0, 0, 16, 0);
+            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), MaxWidth = LibraryPlayerWidth + LibraryVolumeWidth + LibraryArtSize + 16 };
+            grid.Children.Add(art);
+            Grid.SetColumn(player, 1);
+            grid.Children.Add(player);
+            return grid;
+        }
 
         private readonly Border _libraryPlayer = new() { IsVisible = false, Margin = new Thickness(0, 12, 12, 0), Padding = new Thickness(16, 10, 16, 12) };
         private Control? _libraryPage;
@@ -37,6 +51,12 @@ sealed partial class WiimController
             _libraryPlayerIp = local ? null : ip;
             _libraryPlayerControls = null;
             _libraryVolume = null;
+            if (_localControls?.Art is { } oldArt)
+            {
+                var oldBitmap = oldArt.Bitmap;
+                oldArt.Bitmap = null;
+                oldBitmap?.Dispose();
+            }
             _localControls = null;
             if (local)
             {
@@ -104,7 +124,8 @@ sealed partial class WiimController
             Grid.SetColumn(volumeRow, 1);
             sliders.Children.Add(volumeRow);
 
-            var art = new ArtworkView { IsVisible = false };
+            var art = new ArtworkView();
+            HookCoverOpen(art, ip);
             var title = new TextBlock { FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
             var artist = new TextBlock { Classes = { "muted", "small" }, TextTrimming = TextTrimming.CharacterEllipsis };
             var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 16, 0), Children = { title, artist } };
@@ -117,7 +138,7 @@ sealed partial class WiimController
             _libraryPlayerControls = new NowPlayingControls(art, title, artist, detail, playing, playPause, playPauseIcon, previous, next,
                 shuffle, shuffleIcon, repeat, repeatIcon, positionRow, position, elapsed, total);
             buttons.IsEnabled = positionRow.IsEnabled = volumeRow.IsEnabled = !_owner.IsDeviceLocked(ip);
-            return new StackPanel { MaxWidth = LibraryPlayerWidth + LibraryVolumeWidth, Children = { top, sliders } };
+            return WithArt(art, new StackPanel { Children = { top, sliders } });
         }
 
         private void ApplyLibraryPlayer(string ip)

@@ -80,8 +80,8 @@ sealed partial class WiimController
                 _chkSuppress.IsChecked = window._owner._suppress;
                 ApplyVolumeKeysState(window._owner._volumeKeys);
                 _chkAutoStart.IsChecked = IsAutoStartEnabled();
-                _chkStartMinimized.IsChecked = window._owner._startMinimized;
                 _chkStartFullScreen.IsChecked = window._owner._startFullScreen;
+                _chkStartMinimized.IsChecked = window._owner._startMinimized && !window._owner._startFullScreen;
                 _chkForwardMedia.IsChecked = window._owner._forwardMediaKeys;
                 _chkMediaControls.IsChecked = window._owner._mediaControls;
                 _chkPortal.IsChecked = window._owner._linuxPortalShortcuts;
@@ -92,12 +92,22 @@ sealed partial class WiimController
             {
                 _chkSuppress.IsCheckedChanged += (_, _) => { if (window._loading) return; window._owner.SetSuppress(_chkSuppress.IsChecked == true); };
                 _chkAutoStart.IsCheckedChanged += (_, _) => { if (window._loading) return; window._owner.SetAutoStartSetting(_chkAutoStart.IsChecked == true); };
-                _chkStartMinimized.IsCheckedChanged += (_, _) => { if (window._loading) return; window._owner.SetStartMinimized(_chkStartMinimized.IsChecked == true); };
+                _chkStartMinimized.IsCheckedChanged += (_, _) =>
+                {
+                    if (window._loading) return;
+                    window._owner.SetStartMinimized(_chkStartMinimized.IsChecked == true);
+                    if (_chkStartMinimized.IsChecked == true) _chkStartFullScreen.IsChecked = false;
+                };
                 ToolTip.SetTip(_chkStartMinimized, OperatingSystem.IsMacOS()
                     ? "Start in the menu bar without opening this window. Starting Wiim Control again while it runs opens the window."
                     : "Start in the tray without opening this window. Starting Wiim Control again while it runs opens the window.");
                 string startMinimizedLabel = OperatingSystem.IsMacOS() ? "Start minimized (in the menu bar)" : "Start minimized (in the tray)";
-                _chkStartFullScreen.IsCheckedChanged += (_, _) => { if (window._loading) return; window._owner.SetStartFullScreen(_chkStartFullScreen.IsChecked == true); };
+                _chkStartFullScreen.IsCheckedChanged += (_, _) =>
+                {
+                    if (window._loading) return;
+                    window._owner.SetStartFullScreen(_chkStartFullScreen.IsChecked == true);
+                    if (_chkStartFullScreen.IsChecked == true) _chkStartMinimized.IsChecked = false;
+                };
                 ToolTip.SetTip(_chkStartFullScreen, "Open the Wiim Control window in full screen, without borders. Press Esc or F11 to leave full screen.");
                 var startFullScreenRow = ToggleRow("Open in full screen (borderless window)", _chkStartFullScreen);
                 _chkMediaControls.IsCheckedChanged += (_, _) => { if (window._loading) return; window._owner.SetMediaControls(_chkMediaControls.IsChecked == true); };

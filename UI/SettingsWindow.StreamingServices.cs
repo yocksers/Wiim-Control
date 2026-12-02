@@ -88,6 +88,23 @@ sealed partial class WiimController
                 return _tidalCard;
             }
 
+            private Border? _deezerCard;
+
+            private Border DeezerCard()
+            {
+                if (_deezerCard == null)
+                {
+                    var toggle = new ToggleSwitch { IsChecked = window._owner.DeezerEnabled };
+                    toggle.IsCheckedChanged += (_, _) => window._owner.DeezerEnabled = toggle.IsChecked == true;
+                    _deezerCard = Card("Wiim Control - Deezer",
+                        ToggleRow("Use Deezer in Wiim Control", toggle),
+                        Muted("Adds a Deezer page under Library in the menu, where you search and browse Deezer and play it on your WiiM devices. " +
+                              "Nothing needs linking: the device plays with the Deezer account signed in on it in the WiiM Home app, and full songs need a paid Deezer plan. " +
+                              "Your own Deezer favorites and playlists can't be shown, because Deezer doesn't give other programs access to them."));
+                }
+                return _deezerCard;
+            }
+
             private void ApplyTidalLink()
             {
                 var owner = window._owner;
@@ -125,6 +142,7 @@ sealed partial class WiimController
                     _body.Children.Add(Muted("Add a WiiM device on the Devices page first."));
                     _body.Children.Add(SpotifyCard());
                     _body.Children.Add(TidalCard());
+                    _body.Children.Add(DeezerCard());
                     return;
                 }
                 _status.Text = "Loading…";
@@ -142,6 +160,7 @@ sealed partial class WiimController
                     _body.Children.Add(Muted("The device didn't answer. Check that it's switched on and reachable."));
                     _body.Children.Add(SpotifyCard());
                     _body.Children.Add(TidalCard());
+                    _body.Children.Add(DeezerCard());
                     return;
                 }
                 var rows = new List<Control>();
@@ -174,6 +193,7 @@ sealed partial class WiimController
                 }
                 _body.Children.Add(SpotifyCard());
                 _body.Children.Add(TidalCard());
+                _body.Children.Add(DeezerCard());
             }
 
             private Grid SettingToggle(string text, bool value, Func<bool, Task<bool>> apply, Func<Task<bool?>> read, bool reload = false)

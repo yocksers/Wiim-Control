@@ -70,6 +70,7 @@ sealed partial class WiimController
         {
             if (r.Status == null && r.Slaves == null) continue;
             online.Add(r.Device.Ip);
+            NoteFirmwareStatus(r.Device.Ip, r.Status);
             if (JsonField(r.Status, "project") is { Length: > 0 } project)
             {
                 _deviceModels[r.Device.Ip] = ModelName(project);
