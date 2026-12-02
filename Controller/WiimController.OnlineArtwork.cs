@@ -24,12 +24,12 @@ sealed partial class WiimController
         RegexOptions.IgnoreCase);
     private static readonly Regex DashTag = new(
         @"\s+-\s+.*\b(version|edit|mix|remix|live|remaster|remastered|deluxe|instrumental|acoustic|radio|mono|stereo|demo|bonus)\b.*$", RegexOptions.IgnoreCase);
-    private static readonly Regex FeatTail = new(@"\s+(feat\.?|ft\.?|featuring)\s+.*$", RegexOptions.IgnoreCase);
+    private static readonly Regex FeatTail = new(@"\s+(feat\.?|fea\.|ft\.?|featuring)\s+.*$", RegexOptions.IgnoreCase);
     private static readonly Regex UnwantedVersion = new(@"\b(live|karaoke|instrumental|acoustic|unplugged)\b", RegexOptions.IgnoreCase);
     private static readonly Regex Brackets = new(@"\s*[\(\[\{][^\)\]\}]*[\)\]\}]");
     private static readonly Regex DashEnding = new(@"\s+-\s+.*$");
     private static readonly Regex LeadingArticle = new(@"^\s*(the|a|an)\s+", RegexOptions.IgnoreCase);
-    private static readonly Regex ArtistSeparators = new(@"\s*(?:,|;|&|/|\bfeat\.?|\bft\.?|\bfeaturing\b|\bx\b)\s*", RegexOptions.IgnoreCase);
+    private static readonly Regex ArtistSeparators = new(@"\s*(?:,|;|&|/|\bfeat\.?|\bfea\.|\bft\.?|\bfeaturing\b|\bx\b)\s*", RegexOptions.IgnoreCase);
     private static readonly Regex SoundtrackAlbum = new(
         @"\b(soundtrack|o\.?s\.?t|original (motion picture|cast|score|london|broadway|series)|cast recording|motion picture|music from|score|musical)\b",
         RegexOptions.IgnoreCase);
@@ -130,6 +130,9 @@ sealed partial class WiimController
             if (plain.Length > 0 && plain != cleaned) tries.Add(new LookupTry(first, plain, tryArtist, tryTitle, tryAlbum, false));
             if (names.Count > 1) tries.Add(new LookupTry(names[1], plain.Length > 0 ? plain : cleaned, tryArtist, tryTitle, tryAlbum, false));
         }
+        if (bothOrders)
+            foreach (var (splitArtist, splitTitle, splitAlbum) in RadioCandidates(title, artist))
+                Add(splitArtist, splitTitle, splitAlbum);
         Add(artist, title, album);
         if (bothOrders) Add(title, artist, album);
         tries.AddRange(VideoCandidates(artist, title).Select(c => new LookupTry(FirstArtist(c.Artist), SearchTitle(c.Title), c.Artist, c.Title, string.Empty, false)));
@@ -160,6 +163,15 @@ sealed partial class WiimController
             }
             if (url.Length > 0) break;
         }
+        if (url.Length == 0 && _onlineArtwork && bothOrders)
+            foreach (var (splitArtist, _, splitAlbum) in RadioCandidates(title, artist).Where(c => c.Album.Length > 0).Take(MaxHyphenAlbumLookups))
+            {
+                var albumArt = await FindAlbumArtworkAsync(splitAlbum, splitArtist).ConfigureAwait(false);
+                unanswered |= albumArt.Url == null;
+                limited |= albumArt.Limited;
+                url = albumArt.Url ?? string.Empty;
+                if (url.Length > 0 || !_onlineArtwork) break;
+            }
         if (url.Length == 0 && _onlineArtwork)
         {
             var musicBrainz = await FindMusicBrainzArtworkAsync(title, artist, bothOrders).ConfigureAwait(false);
