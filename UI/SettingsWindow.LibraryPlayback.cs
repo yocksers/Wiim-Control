@@ -155,7 +155,7 @@ sealed partial class WiimController
                 window._owner.AddRecent(new RecentItem(source.FolderTitle, string.Join(" · ", detail),
                     first.ArtUrl.Length > 0 ? first.ArtUrl : source.FolderArt, DateTime.Now, null,
                     new RecentLibrary(server.Name, server.Udn, server.ContentDirectoryUrl, server.IsLyrion, source.FolderId, source.FolderIndex,
-                        IsShare: server.IsShare, IsEmbyJellyfin: server.IsEmbyJellyfin)));
+                        IsShare: server.IsShare, IsEmbyJellyfin: server.IsEmbyJellyfin, IsPlex: server.IsPlex)));
             }
 
             public async Task<(List<MediaEntry> Tracks, int Start)?> CollectFolderTracksAsync(MediaServer server, string folderId, int index)

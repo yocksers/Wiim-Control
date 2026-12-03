@@ -98,6 +98,7 @@ sealed partial class WiimController
             _legacyEnabledOutputIds = null;
         }),
         Flag("onlineArtwork", () => _onlineArtwork, value => _onlineArtwork = value),
+        Flag("artistPhotoFallback", () => _artistPhotoFallback, value => _artistPhotoFallback = value, onUnlessFalse: true),
         Flag("spotify", () => _spotifyEnabled, value => _spotifyEnabled = value),
         Text("spotifyClientId", () => _spotifyClientId, value => _spotifyClientId = value),
         Text("spotifyToken", SaveSpotifyToken, LoadSpotifyToken),
@@ -158,6 +159,9 @@ sealed partial class WiimController
             value => _miniPlayerCompactIps.UnionWith(value.Split('|', StringSplitOptions.RemoveEmptyEntries))),
         Flag("trackToasts", () => _trackToasts, value => _trackToasts = value),
         Flag("artworkBackground", () => _artworkBackground, value => _artworkBackground = value, onUnlessFalse: true),
+        Text("loudness", SerializeLoudnessSettings, ParseLoudnessSettings),
+        Flag("loudnessShown", () => _loudnessShown, value => _loudnessShown = value),
+        Flag("loudnessAccepted", () => _loudnessAccepted, value => _loudnessAccepted = value),
         Names("hiddenEqPresets", _hiddenEqPresets),
         Names("hiddenPeqPresets", _hiddenPeqPresets),
         Names("lockedDevices", _lockedDevices),
@@ -167,6 +171,8 @@ sealed partial class WiimController
         Text("sharedFolders", SerializeSharedFolders, value => _sharedFolders = ParseSharedFolders(value)),
         Text("embyServers", SerializeEmbyServers, value => _embyServers = ParseEmbyServers(value)),
         Text("embyDeviceId", () => _embyDeviceId, value => _embyDeviceId = value),
+        Text("plexServers", SerializePlexServers, value => _plexServers = ParsePlexServers(value)),
+        Text("plexClientId", () => _plexClientId, value => _plexClientId = value),
         Text("knownDevices", () => string.Join('\u0002', _knownDevices.Select(d => string.Join('\u0001', d.Name, d.Ip, d.Uuid))), value =>
         {
             if (value.Length == 0) return;

@@ -34,8 +34,8 @@ sealed partial class WiimController
             private readonly Image _barArt = new() { Stretch = Stretch.UniformToFill };
             private string _barArtUrl = string.Empty;
             private Bitmap? _barBitmap;
-            private readonly TextBlock _barTitle = new() { FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
-            private readonly TextBlock _barArtist = new() { Classes = { "muted", "small" }, TextTrimming = TextTrimming.CharacterEllipsis };
+            private readonly TextBlock _barTitle = new ScrollingText { FontWeight = FontWeight.SemiBold };
+            private readonly TextBlock _barArtist = new ScrollingText { Classes = { "muted", "small" } };
             private PathIcon _barPlay = new();
             private PathIcon _barShuffle = new();
             private PathIcon _barRepeat = new();

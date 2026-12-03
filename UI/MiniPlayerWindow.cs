@@ -47,18 +47,18 @@ sealed partial class WiimController
             ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto"), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(10), Opacity = 0,
             Transitions = Fade()
         };
-        private readonly TextBlock _title = new()
+        private readonly TextBlock _title = new ScrollingText
         {
-            FontSize = 20, FontWeight = FontWeight.Bold, Foreground = Brushes.White, TextTrimming = TextTrimming.CharacterEllipsis
+            FontSize = 20, FontWeight = FontWeight.Bold, Foreground = Brushes.White
         };
-        private readonly TextBlock _artist = new()
+        private readonly TextBlock _artist = new ScrollingText
         {
-            FontSize = 14, Foreground = new SolidColorBrush(Color.Parse("#E0FFFFFF")), TextTrimming = TextTrimming.CharacterEllipsis,
+            FontSize = 14, Foreground = new SolidColorBrush(Color.Parse("#E0FFFFFF")),
             Margin = new Thickness(0, 2, 0, 0)
         };
-        private readonly TextBlock _detail = new()
+        private readonly TextBlock _detail = new ScrollingText
         {
-            FontSize = 11, Foreground = new SolidColorBrush(Color.Parse("#A0FFFFFF")), TextTrimming = TextTrimming.CharacterEllipsis,
+            FontSize = 11, Foreground = new SolidColorBrush(Color.Parse("#A0FFFFFF")),
             VerticalAlignment = VerticalAlignment.Center
         };
         private readonly PlayingIndicator _playing = new()

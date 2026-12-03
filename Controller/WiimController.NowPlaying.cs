@@ -64,7 +64,7 @@ sealed partial class WiimController
         string serviceQuality = infoArrived && IsNetworkMode(mode)
             ? ServiceQualityOf(infoTask.Result, Clean(JsonField(status, "vendor")) ?? string.Empty)
             : string.Empty;
-        string fileFormat = infoArrived && IsNetworkMode(mode) ? EmbyFormatOf(Child(infoTask.Result, "TrackURI")) : string.Empty;
+        string fileFormat = infoArrived && IsNetworkMode(mode) ? LibraryFormatOf(Child(infoTask.Result, "TrackURI")) : string.Empty;
         if (infoArrived && IsNetworkMode(mode) && TransportTimes(infoTask.Result) is { } times)
         {
             duration = times.DurationMs;

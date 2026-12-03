@@ -55,6 +55,11 @@ sealed partial class WiimController
                         Muted("These settings are highly experimental and used for testing only, only use if you know what you are doing!"),
                         ToggleRow("Allow changes", allow))
                 };
+                var loudness = new ToggleSwitch { IsChecked = window._owner.LoudnessShown };
+                loudness.IsCheckedChanged += (_, _) => window._owner.LoudnessShown = loudness.IsChecked == true;
+                cards.Add(Card("Wiim Control features",
+                    Muted("Features that aren't finished yet. Turning one off hides it again and stops it on every device."),
+                    ToggleRow("Loudness", loudness)));
                 if (x == null)
                 {
                     cards.Add(Muted("Loading…"));

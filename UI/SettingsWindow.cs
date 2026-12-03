@@ -416,6 +416,7 @@ sealed partial class WiimController
             var audioSettings = new AudioSettingsPage(this);
             Reloaded += audioSettings.FillDevices;
             var audioSettingsPage = new LazyPage(audioSettings.Build);
+            var loudnessPage = new LazyPage(new LoudnessPage(this).Build);
             Reloaded += _amp.FillDevices;
             var ampPage = new LazyPage(_amp.Build);
             _ampPageRef = ampPage;
@@ -445,8 +446,10 @@ sealed partial class WiimController
                 Nav("Recent", Icons.History, recentPage), Nav("Services", Icons.Cast, streamingPage))));
             sidebarItems.Children.Add(NavSection("Audio", NavGroup(
                 Nav("Equalizer", Icons.Equalizer, eqPage), Nav("RoomFit", Icons.Room, roomFitPage), Nav("Output", Icons.Output, outputPage), Nav("Inputs", Icons.Input, inputsPage),
-                Nav(SubwooferPage.SectionHighPass, Icons.HighPass, subwooferPage, SubwooferPage.SectionHighPass), Nav("Audio settings", Icons.AudioSettings, audioSettingsPage),
+                Nav(SubwooferPage.SectionHighPass, Icons.HighPass, subwooferPage, SubwooferPage.SectionHighPass), _loudnessNav = Nav("Loudness", Icons.Volume, loudnessPage),
+                Nav("Audio settings", Icons.AudioSettings, audioSettingsPage),
                 Nav(SubwooferPage.SectionSubOut, Icons.Speaker, subwooferPage, SubwooferPage.SectionSubOut))));
+            _loudnessNav.IsVisible = _owner.LoudnessShown;
             var deviceInfoNav = Nav(AmpPage.SectionDeviceInfo, Icons.Info, ampPage, AmpPage.SectionDeviceInfo);
             deviceInfoNav.Click += (_, _) => _amp.CountDeviceInfoClick(ampPage);
             var general = NavGroup(
@@ -668,6 +671,16 @@ sealed partial class WiimController
             bool on = _owner.TidalEnabled;
             _tidalNav.IsVisible = on;
             if (!on && _tidalPage is { IsVisible: true } && _libraryPage != null) ShowPage(_libraryPage);
+        }
+
+        private Button? _loudnessNav;
+
+        internal void OnLoudnessShownChanged()
+        {
+            if (_loudnessNav == null) return;
+            bool on = _owner.LoudnessShown;
+            _loudnessNav.IsVisible = on;
+            if (!on && _pages.FirstOrDefault(p => p.Item == _loudnessNav).Page is { IsVisible: true } && _libraryPage != null) ShowPage(_libraryPage);
         }
 
         private void UpdateDisplayNav()

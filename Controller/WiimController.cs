@@ -99,6 +99,7 @@ sealed partial class WiimController : IDisposable
         StartInstantUpdates();
         UpdateMediaSession();
         StartFirmwareChecks();
+        StartLoudnessWatch();
         StartUpdateChecks();
         StartComputerPlayback();
         CommandChannel.StartServer(cmd => Dispatcher.UIThread.Post(() => HandleCommand(cmd)), _shutdown.Token);
@@ -193,6 +194,8 @@ sealed partial class WiimController : IDisposable
         _settingsWindow?.Close();
         CloseMiniPlayers();
         StopPcAudio();
+        try { ResetLoudnessOnExitAsync().Wait(LoudnessExitWait); }
+        catch (AggregateException) { }
         try { StopInstantUpdatesAsync().Wait(TimeSpan.FromSeconds(2)); }
         catch (AggregateException) { }
         _lifetime.Shutdown();

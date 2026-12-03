@@ -25,7 +25,9 @@ sealed partial class WiimController
     private static readonly Regex DashTag = new(
         @"\s+-\s+.*\b(version|edit|mix|remix|live|remaster|remastered|deluxe|instrumental|acoustic|radio|mono|stereo|demo|bonus)\b.*$", RegexOptions.IgnoreCase);
     private static readonly Regex FeatTail = new(@"\s+(feat\.?|fea\.|ft\.?|featuring)\s+.*$", RegexOptions.IgnoreCase);
-    private static readonly Regex UnwantedVersion = new(@"\b(live|karaoke|instrumental|acoustic|unplugged)\b", RegexOptions.IgnoreCase);
+    private static readonly Regex UnwantedVersion = new(
+        @"\b(live|karaoke|instrumental|acoustic|unplugged|en vivo|recorded at)\b|\b(deezer|itunes|apple music|spotify|vevo|bbc|youtube|mtv)\s+sessions?\b",
+        RegexOptions.IgnoreCase);
     private static readonly Regex Brackets = new(@"\s*[\(\[\{][^\)\]\}]*[\)\]\}]");
     private static readonly Regex DashEnding = new(@"\s+-\s+.*$");
     private static readonly Regex LeadingArticle = new(@"^\s*(the|a|an)\s+", RegexOptions.IgnoreCase);
@@ -47,7 +49,8 @@ sealed partial class WiimController
     private sealed record LookupTry(string QueryArtist, string QueryTitle, string Artist, string Title, string Album, bool Soundtrack);
 
     private static readonly Regex Compilation = new(
-        @"\b(greatest hits|best of|the very best|hits of|now that's what|collection|anthology|essential|gold|hit parade|original album classics|itunes originals|karaoke)\b",
+        @"\b(greatest hits|best of|the very best|hits of|now that's what|collection|anthology|essential|gold|hit parade|original album classics|itunes originals|karaoke|" +
+        @"the archives?|\d+\s+originals|greatest moments|top hits|number ones|recordings)\b",
         RegexOptions.IgnoreCase);
 
     private bool _onlineArtwork;
@@ -130,6 +133,8 @@ sealed partial class WiimController
             if (plain.Length > 0 && plain != cleaned) tries.Add(new LookupTry(first, plain, tryArtist, tryTitle, tryAlbum, false));
             if (names.Count > 1) tries.Add(new LookupTry(names[1], plain.Length > 0 ? plain : cleaned, tryArtist, tryTitle, tryAlbum, false));
         }
+        var dashed = TitleDash.Split(NormalizePunctuation(title), 2);
+        if (bothOrders && dashed.Length == 2 && dashed[0].Trim().Length > 0 && dashed[1].Trim().Length > 0) Add(dashed[0].Trim(), dashed[1].Trim(), album);
         if (bothOrders)
             foreach (var (splitArtist, splitTitle, splitAlbum) in RadioCandidates(title, artist))
                 Add(splitArtist, splitTitle, splitAlbum);
@@ -178,6 +183,13 @@ sealed partial class WiimController
             unanswered |= musicBrainz.Url == null;
             limited |= musicBrainz.Busy;
             url = musicBrainz.Url ?? string.Empty;
+        }
+        if (url.Length == 0 && _onlineArtwork && _artistPhotoFallback)
+        {
+            var photo = await FindArtistPhotoAsync(LookupTries(title, artist, album, bothOrders).Select(t => t.QueryArtist)).ConfigureAwait(false);
+            unanswered |= photo.Url == null;
+            limited |= photo.Limited;
+            url = photo.Url ?? string.Empty;
         }
         Dispatcher.UIThread.Post(() =>
         {
@@ -282,7 +294,7 @@ sealed partial class WiimController
         var wantedArtists = ArtistForms(attempt.Artist);
         string wantedAlbum = Comparable(attempt.Album);
         bool wantsUnusual = UnwantedVersion.IsMatch(attempt.Title) || UnwantedVersion.IsMatch(attempt.Album);
-        string fallback = string.Empty;
+        string fallback = string.Empty, compilation = string.Empty;
         foreach (var result in results)
         {
             if (result.Art.Length == 0) continue;
@@ -296,9 +308,13 @@ sealed partial class WiimController
             if (!wantsUnusual && (UnwantedVersion.IsMatch(result.Title) || UnwantedVersion.IsMatch(result.Album))) continue;
             if (attempt.Soundtrack && OriginalRecording.IsMatch(result.Album)) return result.Art;
             if (!attempt.Soundtrack && wantedAlbum.Length > 0 && SameText(Comparable(result.Album), wantedAlbum)) return result.Art;
-            if (fallback.Length == 0 && !Compilation.IsMatch(result.Album)) fallback = result.Art;
+            if (Compilation.IsMatch(result.Album))
+            {
+                if (compilation.Length == 0) compilation = result.Art;
+            }
+            else if (fallback.Length == 0) fallback = result.Art;
         }
-        return fallback;
+        return fallback.Length > 0 ? fallback : compilation;
     }
 
     private static string ArtistText(string artist) => TrailingArticle.Replace(NormalizePunctuation(artist), "$2 $1").Trim();

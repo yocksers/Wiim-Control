@@ -14,6 +14,7 @@ sealed partial class WiimController
         volume = Math.Clamp(volume, 0, 100);
         bool ok = CommandSucceeded(await SendToDeviceAsync(ip, $"setPlayerCmd:vol:{volume}").ConfigureAwait(false));
         if (ok && ip == _cachedIp && _cachedVolume != null) _cachedVolume = volume;
+        if (ok) NoteVolumeForLoudness(ip, volume);
         return ok;
     }
 

@@ -107,6 +107,7 @@ sealed partial class WiimController
             if (await GetVolumeStateAsync(ip).ConfigureAwait(false) is not { } state) return;
             int newVol = ApplyVolumeStep(state.Volume, direction);
             if (!await SendPlayerCommandAsync(ip, $"setPlayerCmd:vol:{newVol}").ConfigureAwait(false)) return;
+            NoteVolumeForLoudness(ip, newVol);
             if (ip != _deviceIp) return;
             StoreVolumeState(ip, newVol, state.Muted);
             ShowVolumeOsd(newVol, state.Muted);

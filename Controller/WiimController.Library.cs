@@ -54,7 +54,7 @@ sealed partial class WiimController
     }
 
     private string LibrarySourceName(MediaServer server) =>
-        server.IsShare ? ShareSourceName : server.IsEmbyJellyfin ? EmbyProductOf(server.Udn) : "UPnPServer";
+        server.IsShare ? ShareSourceName : server.IsEmbyJellyfin ? EmbyProductOf(server.Udn) : server.IsPlex ? "Plex" : "UPnPServer";
 
     internal async Task<bool> PlayStationAsync(string ip, RadioStation station)
     {

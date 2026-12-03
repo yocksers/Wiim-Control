@@ -296,6 +296,7 @@ sealed partial class WiimController
                 (muted ?? (_cachedIp == ip ? _cachedMuted : null)) is bool knownMuted)
                 StoreVolumeState(ip, known, knownMuted);
             _settingsWindow?.OnVolumeEvent(ip, volume, muted);
+            if (volume is int changed) LoudnessVolumeEvent(ip, changed);
         }
         string pendingKey = $"{ip}|{key}";
         if (!_eventRefreshPending.Add(pendingKey)) return;

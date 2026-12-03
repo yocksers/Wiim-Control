@@ -34,13 +34,21 @@ sealed partial class WiimController
             private Border BuildArtworkCard()
             {
                 var onlineArtwork = new ToggleSwitch { IsChecked = window._owner.OnlineArtwork };
-                onlineArtwork.IsCheckedChanged += (_, _) => window._owner.OnlineArtwork = onlineArtwork.IsChecked == true;
+                var artistPhoto = new ToggleSwitch { IsChecked = window._owner.ArtistPhotoFallback, IsEnabled = window._owner.OnlineArtwork };
+                onlineArtwork.IsCheckedChanged += (_, _) =>
+                {
+                    window._owner.OnlineArtwork = onlineArtwork.IsChecked == true;
+                    artistPhoto.IsEnabled = window._owner.OnlineArtwork;
+                };
+                artistPhoto.IsCheckedChanged += (_, _) => window._owner.ArtistPhotoFallback = artistPhoto.IsChecked == true;
                 UpdateComputerProblem();
                 return Card("Artwork",
                     ToggleRow("Look up artwork online", onlineArtwork),
-                    Muted("Finds a cover for any track that comes without one: internet radio, Library music, what this computer plays and " +
-                          "anything else a WiiM plays. Warning: when this is on, the artist, title and album of those tracks, or the channel and " +
-                          "title of a video, are sent to Deezer and Apple to find the cover, and to MusicBrainz when those two have none."),
+                    Muted("Finds a cover for any track that comes without one, and for internet radio, including stations started in WiiM Home, " +
+                          "it replaces the station logo with the song's cover. Warning: when this is on, the artist, title and album of those tracks, " +
+                          "or the channel and title of a video, are sent to Deezer and Apple to find the cover, and to MusicBrainz when those two have none."),
+                    ToggleRow("Use the artist's photo when no cover is found", artistPhoto),
+                    Muted("Shows a photo of the artist from Deezer when no album cover can be found."),
                     _computerProblem);
             }
 

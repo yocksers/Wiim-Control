@@ -81,8 +81,8 @@ sealed partial class WiimController
                 Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center,
                 Children = { Slot(shuffle), Slot(previous), playPause, Slot(next), Slot(repeat) }
             };
-            var title = new TextBlock { FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
-            var artist = new TextBlock { Classes = { "muted", "small" }, TextTrimming = TextTrimming.CharacterEllipsis };
+            var title = new ScrollingText { FontWeight = FontWeight.SemiBold };
+            var artist = new ScrollingText { Classes = { "muted", "small" } };
             var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 16, 0), Children = { title, artist } };
             var top = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,*") };
             top.Children.Add(info);

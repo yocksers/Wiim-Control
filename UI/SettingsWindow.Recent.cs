@@ -95,7 +95,7 @@ sealed partial class WiimController
                     Child = new Panel { Children = { icon, art } }
                 };
                 string kind = radio ? "Radio" : item.Library!.IsLyrion ? "Lyrion" : item.Library.IsShare ? "Shared folder"
-                    : item.Library.IsEmbyJellyfin ? window._owner.EmbyProductOf(item.Library.ServerUdn) : "Library";
+                    : item.Library.IsEmbyJellyfin ? window._owner.EmbyProductOf(item.Library.ServerUdn) : item.Library.IsPlex ? "Plex" : "Library";
                 var text = new StackPanel
                 {
                     VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0),
@@ -188,13 +188,15 @@ sealed partial class WiimController
             {
                 _lblRecentStatus.Text = $"Loading {item.Title}…";
                 var server = new MediaServer(library.ServerName, library.ServerUdn, library.ServerUrl, string.Empty, IsLyrion: library.IsLyrion,
-                    IsShare: library.IsShare, IsEmbyJellyfin: library.IsEmbyJellyfin);
+                    IsShare: library.IsShare, IsEmbyJellyfin: library.IsEmbyJellyfin, IsPlex: library.IsPlex);
                 var collected = await window._library.CollectFolderTracksAsync(server, library.FolderId, library.FolderIndex);
                 if (collected == null && library.IsShare && await window._library.AskSharedFolderLoginAsync(server))
                     collected = await window._library.CollectFolderTracksAsync(server, library.FolderId, library.FolderIndex);
                 if (collected == null && library.IsEmbyJellyfin && await window._library.AskEmbySignInAsync(server))
                     collected = await window._library.CollectFolderTracksAsync(server, library.FolderId, library.FolderIndex);
-                if (collected == null && !library.IsShare && !library.IsEmbyJellyfin)
+                if (collected == null && library.IsPlex && await window._owner.ReconnectPlexAsync(server))
+                    collected = await window._library.CollectFolderTracksAsync(server, library.FolderId, library.FolderIndex);
+                if (collected == null && !library.IsShare && !library.IsEmbyJellyfin && !library.IsPlex)
                 {
                     _lblRecentStatus.Text = $"Looking for {library.ServerName}…";
                     var upnp = Upnp.DiscoverMediaServersAsync(TimeSpan.FromSeconds(3));

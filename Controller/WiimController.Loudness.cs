@@ -1,0 +1,360 @@
+using System.Globalization;
+using Avalonia.Threading;
+
+namespace WiimControl;
+
+sealed record LoudnessSettings(bool On, int Reference, int Strength, int BassBand, int TrebleBand)
+{
+    public static readonly LoudnessSettings Default = new(false, 50, 100, 9, 10);
+}
+
+sealed partial class WiimController
+{
+    private sealed record LoudnessTarget(string Source, bool Split, PeqBand Low, PeqBand High, DateTime Checked);
+
+    internal const double LoudnessBassFrequency = 180;
+    internal const double LoudnessTrebleFrequency = 10000;
+    private const double LoudnessBassQ = 0.5;
+    private const double LoudnessTrebleQ = 0.7;
+    private const double LoudnessDbPerStep = 0.75;
+    private const double LoudnessBassPerDb = 0.3;
+    private const double LoudnessTreblePerDb = 0.1;
+    private const double LoudnessMaxBass = 12;
+    private const double LoudnessMaxTreble = 6;
+    internal const int LoudnessMinReference = 5;
+    internal const int LoudnessMinStrength = 25;
+    internal const int LoudnessMaxStrength = 200;
+    private static readonly TimeSpan LoudnessMinGap = TimeSpan.FromSeconds(1.5);
+    private static readonly TimeSpan LoudnessSettle = TimeSpan.FromMilliseconds(350);
+    private static readonly TimeSpan LoudnessTargetLife = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan LoudnessOwnEcho = TimeSpan.FromSeconds(1.5);
+    private static readonly TimeSpan LoudnessExitWait = TimeSpan.FromSeconds(4);
+    private static readonly TimeSpan LoudnessWatchInterval = TimeSpan.FromSeconds(4);
+
+    private readonly Dictionary<string, LoudnessSettings> _loudness = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, int> _loudnessWanted = new();
+    private readonly Dictionary<string, int> _loudnessVersion = new();
+    private readonly Dictionary<string, int> _loudnessLastVolume = new();
+    private readonly Dictionary<string, DateTime> _loudnessLastWrite = new();
+    private readonly Dictionary<string, DateTime> _loudnessOwnChange = new();
+    private readonly Dictionary<string, LoudnessTarget> _loudnessTargets = new();
+    private readonly HashSet<string> _loudnessRunning = [];
+    private readonly HashSet<string> _loudnessAgain = [];
+    private readonly Dictionary<string, HashSet<string>> _loudnessSources = new();
+    private readonly Dictionary<string, (int Volume, int Mode)> _loudnessSeen = new();
+    private readonly Dictionary<string, string> _loudnessStatus = new();
+    private readonly DispatcherTimer _loudnessWatch = new() { Interval = LoudnessWatchInterval };
+    private bool _loudnessWatchHooked;
+
+    private string LoudnessKey(string ip) =>
+        _knownDevices.FirstOrDefault(d => d.Ip == ip) is { Uuid.Length: > 0 } device ? device.Uuid : ip;
+
+    internal LoudnessSettings LoudnessFor(string ip) => _loudness.GetValueOrDefault(LoudnessKey(ip)) ?? LoudnessSettings.Default;
+
+    private bool _loudnessAccepted;
+
+    private bool _loudnessShown;
+
+    private bool LoudnessActive(string ip) => _loudnessShown && _loudnessAccepted && LoudnessFor(ip).On;
+
+    internal bool LoudnessShown
+    {
+        get => _loudnessShown;
+        set
+        {
+            if (_loudnessShown == value) return;
+            var active = _knownDevices.Where(d => LoudnessActive(d.Ip)).ToList();
+            _loudnessShown = value;
+            SaveConfig();
+            if (value)
+            {
+                StartLoudnessWatch();
+                foreach (var device in _knownDevices.Where(d => LoudnessActive(d.Ip)).ToList()) RequestLoudness(device.Ip, null);
+            }
+            else
+            {
+                StartLoudnessWatch();
+                foreach (var device in active) _ = ClearLoudnessAsync(device.Ip, LoudnessFor(device.Ip));
+            }
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => _settingsWindow?.OnLoudnessShownChanged());
+        }
+    }
+
+    internal bool LoudnessAccepted
+    {
+        get => _loudnessAccepted;
+        set
+        {
+            if (_loudnessAccepted == value) return;
+            _loudnessAccepted = value;
+            SaveConfig();
+            StartLoudnessWatch();
+            foreach (var device in _knownDevices.Where(d => LoudnessActive(d.Ip)).ToList()) RequestLoudness(device.Ip, null);
+        }
+    }
+
+    internal string LoudnessStatus(string ip) => _loudnessStatus.GetValueOrDefault(ip) ?? string.Empty;
+
+    internal static (double Bass, double Treble) LoudnessGains(int volume, LoudnessSettings settings)
+    {
+        double below = Math.Max(0, settings.Reference - volume) * LoudnessDbPerStep;
+        double scale = settings.Strength / 100.0;
+        static double Half(double value) => Math.Round(value * 2, MidpointRounding.AwayFromZero) / 2;
+        return (Half(Math.Min(LoudnessMaxBass, below * LoudnessBassPerDb * scale)), Half(Math.Min(LoudnessMaxTreble, below * LoudnessTreblePerDb * scale)));
+    }
+
+    internal void SetLoudness(string ip, LoudnessSettings settings)
+    {
+        var old = LoudnessFor(ip);
+        _loudness[LoudnessKey(ip)] = settings;
+        SaveConfig();
+        StartLoudnessWatch();
+        if (!settings.On)
+        {
+            if (old.On) _ = ClearLoudnessAsync(ip, old);
+            return;
+        }
+        if (old.On && (old.BassBand != settings.BassBand || old.TrebleBand != settings.TrebleBand)) _ = ClearLoudnessAsync(ip, old, settings);
+        else if (old.On && _loudnessLastVolume.TryGetValue(ip, out int volume)) RequestLoudness(ip, volume, settle: true);
+        else
+        {
+            _loudnessTargets.Remove(ip);
+            RequestLoudness(ip, null);
+        }
+    }
+
+    private void StartLoudnessWatch()
+    {
+        if (!_loudnessWatchHooked)
+        {
+            _loudnessWatchHooked = true;
+            _loudnessWatch.Tick += async (_, _) => await WatchLoudnessAsync();
+        }
+        bool any = _knownDevices.Any(d => LoudnessActive(d.Ip));
+        if (any && !_loudnessWatch.IsEnabled) _loudnessWatch.Start();
+        else if (!any) _loudnessWatch.Stop();
+    }
+
+    private async Task WatchLoudnessAsync()
+    {
+        foreach (var device in _knownDevices.Where(d => LoudnessActive(d.Ip)).ToList())
+        {
+            string? status = await SendToDeviceAsync(device.Ip, "getPlayerStatus");
+            if (!int.TryParse(JsonField(status, "vol"), out int volume) || !int.TryParse(JsonField(status, "mode"), out int mode)) continue;
+            bool known = _loudnessSeen.TryGetValue(device.Ip, out var seen);
+            _loudnessSeen[device.Ip] = (volume, mode);
+            if (_loudnessTargets.TryGetValue(device.Ip, out var target) && DateTime.UtcNow - target.Checked > LoudnessTargetLife)
+                _loudnessTargets.Remove(device.Ip);
+            if (known && seen.Mode != mode) _loudnessTargets.Remove(device.Ip);
+            if (!known || seen != (volume, mode) || !_loudnessTargets.ContainsKey(device.Ip)) RequestLoudness(device.Ip, volume);
+        }
+    }
+
+    internal void NoteVolumeForLoudness(string ip, int volume) => Dispatcher.UIThread.Post(() =>
+    {
+        _loudnessOwnChange[ip] = DateTime.UtcNow;
+        RequestLoudness(ip, volume, settle: true);
+    });
+
+    private void LoudnessVolumeEvent(string ip, int volume)
+    {
+        if (_loudnessOwnChange.TryGetValue(ip, out var own) && DateTime.UtcNow - own < LoudnessOwnEcho) return;
+        RequestLoudness(ip, volume, settle: true);
+    }
+
+    private void RequestLoudness(string ip, int? volume, bool settle = false)
+    {
+        if (!LoudnessActive(ip)) return;
+        if (volume is int known) _loudnessWanted[ip] = known;
+        else _loudnessWanted.Remove(ip);
+        int version = _loudnessVersion[ip] = _loudnessVersion.GetValueOrDefault(ip) + 1;
+        if (settle)
+        {
+            DispatcherTimer.RunOnce(() => { if (_loudnessVersion.GetValueOrDefault(ip) == version) StartLoudness(ip); }, LoudnessSettle);
+            return;
+        }
+        StartLoudness(ip);
+    }
+
+    private void StartLoudness(string ip)
+    {
+        if (_loudnessRunning.Contains(ip))
+        {
+            _loudnessAgain.Add(ip);
+            return;
+        }
+        _ = ApplyLoudnessAsync(ip);
+    }
+
+    private void SetLoudnessStatus(string ip, string text)
+    {
+        if (_loudnessStatus.GetValueOrDefault(ip) == text) return;
+        _loudnessStatus[ip] = text;
+        _settingsWindow?.OnLoudnessChanged(ip);
+    }
+
+    private async Task<(string Source, PeqState Peq)?> LoudnessTargetAsync(string ip)
+    {
+        var eq = await GetEqStateAsync(ip);
+        string source = eq?.Source ?? string.Empty;
+        if (source.Length == 0)
+        {
+            SetLoudnessStatus(ip, "This device doesn't report which input is playing, so loudness can't be applied.");
+            return null;
+        }
+        var modes = await GetEqSourceModesAsync(ip);
+        var mode = modes?.FirstOrDefault(m => m.Source == source);
+        if ((mode is not { Enabled: true } || mode.PluginUri != PeqPlugin) && !await SetEqTypeAsync(ip, source, PeqPlugin))
+        {
+            SetLoudnessStatus(ip, $"The device didn't turn on PEQ for {InputName(ip, source)}, which loudness needs.");
+            return null;
+        }
+        if (await GetPeqStateAsync(ip, source) is not { } peq)
+        {
+            SetLoudnessStatus(ip, "The device didn't answer. Check that it's switched on and reachable.");
+            return null;
+        }
+        return (source, peq);
+    }
+
+    private async Task<LoudnessTarget?> CachedLoudnessTargetAsync(string ip, LoudnessSettings settings)
+    {
+        if (_loudnessTargets.TryGetValue(ip, out var cached) && DateTime.UtcNow - cached.Checked < LoudnessTargetLife) return cached;
+        if (await LoudnessTargetAsync(ip) is not { } found)
+        {
+            _loudnessTargets.Remove(ip);
+            return null;
+        }
+        var bands = found.Peq.Split ? found.Peq.Left : found.Peq.Stereo;
+        int bass = settings.BassBand - 1, treble = settings.TrebleBand - 1;
+        if (bands.Length <= Math.Max(bass, treble)) return null;
+        var target = new LoudnessTarget(found.Source, found.Peq.Split, bands[bass], bands[treble], DateTime.UtcNow);
+        _loudnessTargets[ip] = target;
+        return target;
+    }
+
+    private static bool SameBand(PeqBand a, PeqBand b) =>
+        a.Filter == b.Filter && Math.Abs(a.Frequency - b.Frequency) < 0.5 && Math.Abs(a.Q - b.Q) < 0.01 && Math.Abs(a.Gain - b.Gain) < 0.05;
+
+    private async Task<bool> WriteLoudnessBandsAsync(string ip, string source, bool split, LoudnessSettings settings, PeqBand low, PeqBand high)
+    {
+        bool ok = true;
+        foreach (int channel in split ? new[] { 1, 2 } : [0])
+            ok &= await SetPeqBandsAsync(ip, source, split, channel, [(settings.BassBand - 1, low), (settings.TrebleBand - 1, high)]).ConfigureAwait(false);
+        return ok;
+    }
+
+    private async Task ApplyLoudnessAsync(string ip)
+    {
+        if (!_loudnessRunning.Add(ip))
+        {
+            _loudnessAgain.Add(ip);
+            return;
+        }
+        try
+        {
+            do
+            {
+                _loudnessAgain.Remove(ip);
+                var settings = LoudnessFor(ip);
+                if (!LoudnessActive(ip)) return;
+                if (_loudnessLastWrite.TryGetValue(ip, out var lastWrite) && DateTime.UtcNow - lastWrite < LoudnessMinGap)
+                    await Task.Delay(LoudnessMinGap - (DateTime.UtcNow - lastWrite));
+                int volume;
+                if (_loudnessWanted.Remove(ip, out int wanted)) volume = wanted;
+                else if (await GetDeviceVolumeAsync(ip) is { } read) volume = read.Volume;
+                else
+                {
+                    SetLoudnessStatus(ip, "The device didn't answer. Check that it's switched on and reachable.");
+                    continue;
+                }
+                _loudnessLastVolume[ip] = volume;
+                if (await CachedLoudnessTargetAsync(ip, settings) is not { } target) continue;
+                var (bass, treble) = LoudnessGains(volume, settings);
+                var low = new PeqBand(PeqFilter.LowShelf, LoudnessBassFrequency, LoudnessBassQ, bass);
+                var high = new PeqBand(PeqFilter.HighShelf, LoudnessTrebleFrequency, LoudnessTrebleQ, treble);
+                if (!_loudnessSources.TryGetValue(ip, out var sources)) _loudnessSources[ip] = sources = [];
+                sources.Add(target.Source);
+                bool ok = true;
+                if (!SameBand(target.Low, low) || !SameBand(target.High, high))
+                {
+                    _loudnessLastWrite[ip] = DateTime.UtcNow;
+                    ok = await WriteLoudnessBandsAsync(ip, target.Source, target.Split, settings, low, high);
+                    if (ok) _loudnessTargets[ip] = target with { Low = low, High = high };
+                    else _loudnessTargets.Remove(ip);
+                }
+                SetLoudnessStatus(ip, ok
+                    ? $"Volume {volume} on {InputName(ip, target.Source)}: bass {Signed(bass)} dB, treble {Signed(treble)} dB"
+                    : "The device didn't accept the loudness bands.");
+            } while (_loudnessAgain.Contains(ip));
+        }
+        finally
+        {
+            _loudnessRunning.Remove(ip);
+        }
+    }
+
+    private static string Signed(double value) => (value > 0 ? "+" : "") + value.ToString("0.#", CultureInfo.InvariantCulture);
+
+    private async Task ClearLoudnessAsync(string ip, LoudnessSettings old, LoudnessSettings? next = null)
+    {
+        _loudnessTargets.Remove(ip);
+        var sources = _loudnessSources.GetValueOrDefault(ip)?.ToList() ?? [];
+        if ((await GetEqStateAsync(ip))?.Source is { Length: > 0 } playing && !sources.Contains(playing)) sources.Add(playing);
+        var modes = next == null ? await GetEqSourceModesAsync(ip) : null;
+        foreach (string source in sources)
+        {
+            if (await GetPeqStateAsync(ip, source) is not { } peq) continue;
+            var low = new PeqBand(PeqFilter.LowShelf, LoudnessBassFrequency, LoudnessBassQ, 0);
+            var high = new PeqBand(PeqFilter.HighShelf, LoudnessTrebleFrequency, LoudnessTrebleQ, 0);
+            await WriteLoudnessBandsAsync(ip, source, peq.Split, old, low, high);
+            if (next == null && modes?.FirstOrDefault(m => m.Source == source) is { Enabled: true, PluginUri: PeqPlugin })
+                await TurnEqOffAsync(ip, source, PeqPlugin);
+        }
+        _loudnessSources.Remove(ip);
+        _loudnessTargets.Remove(ip);
+        if (next == null)
+        {
+            SetLoudnessStatus(ip, string.Empty);
+            StartLoudnessWatch();
+        }
+        else RequestLoudness(ip, null);
+    }
+
+    private Task ResetLoudnessOnExitAsync() =>
+        Task.WhenAll(_knownDevices.Where(d => LoudnessActive(d.Ip)).Select(d => ResetLoudnessBandsAsync(d.Ip, LoudnessFor(d.Ip),
+            _loudnessSources.GetValueOrDefault(d.Ip)?.ToList() ?? [], _loudnessTargets.GetValueOrDefault(d.Ip))).ToList());
+
+    private async Task ResetLoudnessBandsAsync(string ip, LoudnessSettings settings, List<string> sources, LoudnessTarget? target)
+    {
+        if (target != null && !sources.Contains(target.Source)) sources.Add(target.Source);
+        if (sources.Count == 0 && (await GetEqStateAsync(ip).ConfigureAwait(false))?.Source is { Length: > 0 } playing) sources.Add(playing);
+        var low = new PeqBand(PeqFilter.LowShelf, LoudnessBassFrequency, LoudnessBassQ, 0);
+        var high = new PeqBand(PeqFilter.HighShelf, LoudnessTrebleFrequency, LoudnessTrebleQ, 0);
+        foreach (string source in sources)
+        {
+            bool split = target?.Source == source ? target.Split : (await GetPeqStateAsync(ip, source).ConfigureAwait(false))?.Split ?? false;
+            await WriteLoudnessBandsAsync(ip, source, split, settings, low, high).ConfigureAwait(false);
+        }
+    }
+
+    private string SerializeLoudnessSettings() => string.Join('\u0002', _loudness.Select(entry => string.Join('\u0001', entry.Key,
+        entry.Value.On ? "1" : "0", entry.Value.Reference, entry.Value.Strength, entry.Value.BassBand, entry.Value.TrebleBand)));
+
+    private void ParseLoudnessSettings(string value)
+    {
+        _loudness.Clear();
+        foreach (string entry in value.Split('\u0002', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = entry.Split('\u0001');
+            if (parts.Length != 6 || parts[0].Length == 0) continue;
+            int Part(int index, int fallback, int min, int max) =>
+                int.TryParse(parts[index], NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) ? Math.Clamp(n, min, max) : fallback;
+            var d = LoudnessSettings.Default;
+            var settings = new LoudnessSettings(parts[1] == "1", Part(2, d.Reference, LoudnessMinReference, 100),
+                Part(3, d.Strength, LoudnessMinStrength, LoudnessMaxStrength), Part(4, d.BassBand, 1, PeqBandCount), Part(5, d.TrebleBand, 1, PeqBandCount));
+            if (settings.BassBand == settings.TrebleBand) settings = settings with { BassBand = d.BassBand, TrebleBand = d.TrebleBand };
+            _loudness[parts[0]] = settings;
+        }
+    }
+}

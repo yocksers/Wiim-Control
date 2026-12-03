@@ -91,12 +91,14 @@ sealed partial class WiimController
                 var btnAddEmby = Pill("Add Emby/Jellyfin");
                 ToolTip.SetTip(btnAddEmby, "Play music from an Emby or Jellyfin server, at home or on the internet");
                 btnAddEmby.Click += async (_, _) => await AddEmbyServerAsync();
+                ToolTip.SetTip(_btnAddPlex, "Sign in with your Plex account and play music from your Plex Media Server");
+                _btnAddPlex.Click += async (_, _) => await AddPlexAsync();
                 ToolTip.SetTip(_btnRemoveShare, "Remove this server or shared folder from the list");
                 _btnRemoveShare.Click += async (_, _) => await RemoveLibraryServerAsync();
                 _btnRemoveShare.IsVisible = false;
                 _cboLibraryServer.SelectionChanged += async (_, _) =>
                 {
-                    _btnRemoveShare.IsVisible = SelectedLibraryServer is { IsShare: true } or { IsEmbyJellyfin: true };
+                    _btnRemoveShare.IsVisible = RemovableServer;
                     if (_libraryFilling || SelectedLibraryServer is not { } server) return;
                     window._owner.SetLibraryServer(server.Udn);
                     await OpenLibraryRootAsync(server);
@@ -146,7 +148,7 @@ sealed partial class WiimController
                 window.HostLibraryPlayer(body, 3);
 
                 HookRoonStatus();
-                var page = window.Page("Library", _lblLibraryStatus, [window.AppFullScreenButton(), window.IdleBigPlayerButton(), btnFind, btnAddShare, btnAddEmby, _btnRemoveShare], body,
+                var page = window.Page("Library", _lblLibraryStatus, [window.AppFullScreenButton(), window.IdleBigPlayerButton(), btnFind, btnAddShare, btnAddEmby, _btnAddPlex, _btnRemoveShare], body,
                     scroll: false, subtitleBelow: true, secondRow: [_cboLibraryAmp, _cboLibraryServer]);
                 page.PropertyChanged += async (_, e) =>
                 {
@@ -156,6 +158,8 @@ sealed partial class WiimController
                     _ = window.RefreshDeviceStatusesAsync();
                     if (!_librarySearched) await FindLibraryServersAsync(force: false);
                     else if (SelectedLibraryServer is { IsEmbyJellyfin: true } server && (_libraryLoadFailed || !await window._owner.EmbyServerAnswersAsync(server)))
+                        await LoadLibraryFolderAsync();
+                    else if (SelectedLibraryServer is { IsPlex: true } plex && (_libraryLoadFailed || !await window._owner.PlexServerAnswersAsync(plex)))
                         await LoadLibraryFolderAsync();
                 };
                 window.Closed += (_, _) => ClearLibraryRows();
@@ -170,6 +174,7 @@ sealed partial class WiimController
                 : server.IsRoon ? window._owner.RoonBrowseAsync(RoonPath, start, count)
                 : server.IsShare ? window._owner.BrowseShareAsync(server, id, start, count, fresh)
                 : server.IsEmbyJellyfin ? window._owner.BrowseEmbyAsync(server, id, start, count)
+                : server.IsPlex ? window._owner.BrowsePlexAsync(server, id, start, count)
                 : server.IsLyrion ? Lms.BrowseAsync(server, id, start, count)
                 : Upnp.BrowseAsync(server, id, start, count);
 
@@ -192,7 +197,7 @@ sealed partial class WiimController
                         .ToList();
                     window._owner._mediaServers = servers;
                 }
-                servers = window._owner.ShareServers.Concat(window._owner.EmbyServers).Concat(servers).ToList();
+                servers = window._owner.ShareServers.Concat(window._owner.EmbyServers).Concat(window._owner.PlexServers).Concat(servers).ToList();
                 string selected = SelectedLibraryServer?.Udn ?? window._owner.LibraryServer;
                 _libraryFilling = true;
                 _cboLibraryServer.Items.Clear();
@@ -200,7 +205,7 @@ sealed partial class WiimController
                 int index = servers.FindIndex(s => s.Udn == selected);
                 _cboLibraryServer.SelectedIndex = index >= 0 ? index : servers.Count > 0 ? 0 : -1;
                 _libraryFilling = false;
-                _btnRemoveShare.IsVisible = SelectedLibraryServer is { IsShare: true } or { IsEmbyJellyfin: true };
+                _btnRemoveShare.IsVisible = RemovableServer;
 
                 if (SelectedLibraryServer is not { } server)
                 {
@@ -213,7 +218,8 @@ sealed partial class WiimController
                     _libraryRows.Children.Add(Muted(
                         "No music servers were found on your network. Start a DLNA/UPnP media server, for example Windows Media Player " +
                         "media streaming, MinimServer, Plex, Jellyfin or a NAS media server, a Lyrion Music Server or Roon, and click Find servers. " +
-                        "You can also click Add shared folder to play music from a shared network folder, or Add Emby/Jellyfin to sign in to an Emby or Jellyfin server."));
+                        "You can also click Add shared folder to play music from a shared network folder, Add Emby/Jellyfin to sign in to an Emby or Jellyfin server, " +
+                        "or Add Plex to sign in with your Plex account."));
                     return;
                 }
                 window._owner.SetLibraryServer(server.Udn);
@@ -287,6 +293,11 @@ sealed partial class WiimController
                     await LoadLibraryFolderAsync();
                     return;
                 }
+                if (page == null && server.IsPlex && await window._owner.ReconnectPlexAsync(server))
+                {
+                    await LoadLibraryFolderAsync();
+                    return;
+                }
                 bool search = !server.IsRoon && IsLibrarySearch(_libraryPath[^1].Id);
                 if (page == null && search)
                 {
@@ -304,7 +315,7 @@ sealed partial class WiimController
                     _lblLibraryStatus.Text = "Couldn't read this folder";
                     _libraryRows.Children.Add(Muted(server.IsShare
                         ? "The shared folder couldn't be opened. Check that the computer or NAS is switched on and that the user name and password still work."
-                        : server.IsEmbyJellyfin
+                        : server.IsEmbyJellyfin || server.IsPlex
                             ? "The server didn't answer. Check that it's running and that this computer can reach it."
                             : "The music server didn't answer. Check that it's running, then click Find servers."));
                     UpdateLibraryButtons();

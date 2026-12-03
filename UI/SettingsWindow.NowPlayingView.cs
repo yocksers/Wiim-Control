@@ -318,16 +318,16 @@ sealed partial class WiimController
             _npArtHold++;
             if (art.Bitmap == null) ShowNowPlayingArt(null, flip: false);
 
-            var title = new TextBlock { FontSize = 30, FontWeight = FontWeight.Bold, Foreground = Brushes.White, TextTrimming = TextTrimming.CharacterEllipsis };
-            var artist = new TextBlock
+            var title = new ScrollingText { FontSize = 30, FontWeight = FontWeight.Bold, Foreground = Brushes.White };
+            var artist = new ScrollingText
             {
-                FontSize = 18, Foreground = new SolidColorBrush(Color.Parse("#E0FFFFFF")), TextTrimming = TextTrimming.CharacterEllipsis,
+                FontSize = 18, Foreground = new SolidColorBrush(Color.Parse("#E0FFFFFF")),
                 Margin = new Thickness(0, 4, 0, 0)
             };
             if (card != null) (title.Text, artist.Text) = (card.Title.Text, card.Artist.Text);
-            var detail = new TextBlock
+            var detail = new ScrollingText
             {
-                FontSize = 13, Foreground = new SolidColorBrush(Color.Parse("#A0FFFFFF")), TextTrimming = TextTrimming.CharacterEllipsis,
+                FontSize = 13, Foreground = new SolidColorBrush(Color.Parse("#A0FFFFFF")),
                 VerticalAlignment = VerticalAlignment.Center
             };
             var playing = new PlayingIndicator { Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };

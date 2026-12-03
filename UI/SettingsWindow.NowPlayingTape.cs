@@ -200,11 +200,8 @@ sealed partial class WiimController
                     HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
                 }
             };
-            var title = new TextBlock
-            {
-                FontSize = 20, FontWeight = FontWeight.Bold, Foreground = new SolidColorBrush(Color.Parse("#1E1E1E")), TextTrimming = TextTrimming.CharacterEllipsis
-            };
-            var artist = new TextBlock { FontSize = 14, Foreground = new SolidColorBrush(Color.Parse("#4A4A4A")), TextTrimming = TextTrimming.CharacterEllipsis };
+            var title = new ScrollingText { FontSize = 20, FontWeight = FontWeight.Bold, Foreground = new SolidColorBrush(Color.Parse("#1E1E1E")) };
+            var artist = new ScrollingText { FontSize = 14, Foreground = new SolidColorBrush(Color.Parse("#4A4A4A")) };
             _npTitleCopies.Add(title);
             _npArtistCopies.Add(artist);
             var names = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { title, artist } };

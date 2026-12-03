@@ -109,8 +109,8 @@ sealed partial class WiimController
             bool locked = _owner.IsDeviceLocked(ip);
             var art = new ArtworkView { Width = BarArtSize, Height = BarArtSize, PlaceholderSize = 28, VerticalAlignment = VerticalAlignment.Center };
             HookCoverOpen(art, ip);
-            var title = new TextBlock { FontSize = 16, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
-            var artist = new TextBlock { Classes = { "muted" }, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 4, 0, 0) };
+            var title = new ScrollingText { FontSize = 16, FontWeight = FontWeight.SemiBold };
+            var artist = new ScrollingText { Classes = { "muted" }, Margin = new Thickness(0, 4, 0, 0) };
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 16, 0), MinWidth = BarTextMinWidth, Children = { title, artist } };
 
             (Button, PathIcon) Transport(StreamGeometry icon, double size)

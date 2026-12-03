@@ -30,15 +30,15 @@ sealed partial class WiimController
             var old = new Rectangle { Width = 360, Height = 360, RadiusX = 10, RadiusY = 10, Opacity = 0, IsHitTestVisible = false };
             _npArtShapes.Add((art, old));
             var shadow = new DropShadowEffect { BlurRadius = 20, OffsetX = 0, OffsetY = 2, Color = Colors.Black, Opacity = 0.55 };
-            var title = new TextBlock
+            var title = new ScrollingText
             {
                 FontSize = 60, FontWeight = FontWeight.Light, Foreground = Brushes.White, TextAlignment = TextAlignment.Center,
-                TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 1180, Margin = new Thickness(0, 44, 0, 0), Effect = shadow
+                MaxWidth = 1180, Margin = new Thickness(0, 44, 0, 0), Effect = shadow
             };
-            var artist = new TextBlock
+            var artist = new ScrollingText
             {
                 FontSize = 28, FontWeight = FontWeight.Light, Foreground = new SolidColorBrush(Color.FromArgb(215, 255, 255, 255)),
-                TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 1180, Margin = new Thickness(0, 8, 0, 0),
+                TextAlignment = TextAlignment.Center, MaxWidth = 1180, Margin = new Thickness(0, 8, 0, 0),
                 Effect = shadow
             };
             _npTitleCopies.Add(title);

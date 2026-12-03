@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text.RegularExpressions;
 using Avalonia.Threading;
 
 namespace WiimControl;
@@ -11,8 +12,39 @@ sealed partial class WiimController
     private readonly ConcurrentDictionary<string, byte> _radioArtProbing = new();
     private readonly HashSet<string> _radioLookups = [];
 
+    private static readonly string[] RadioVendorWords = ["radio", "tunein", "vtuner", "hotmix"];
+    private static readonly Regex StationTalk = new(
+        @"\bwww\.|https?://|\.(com|net|org|fm|co\.uk|radio)\b|\b\d{2,3}([.,]\d{1,2})?\s*(fm|mhz)\b|\b(fm|dab)\s*\d{2,3}\b|" +
+        @"\byou(?:'re| are) listening\b|\bcommercial break\b|\badvert(isement)?s?\b|\bstation id\b",
+        RegexOptions.IgnoreCase);
+
     internal static bool IsInternetRadio(DeviceStatus status) =>
-        status.Album.Trim().Equals(InternetRadioAlbum, StringComparison.OrdinalIgnoreCase) && status.DurationMs <= 0;
+        status.DurationMs <= 0 &&
+        (status.Album.Trim().Equals(InternetRadioAlbum, StringComparison.OrdinalIgnoreCase) || IsRadioVendor(status.Vendor));
+
+    internal static bool IsRadioVendor(string vendor)
+    {
+        string key = vendor.Replace(" ", string.Empty).Replace("_", string.Empty).Replace(".", string.Empty).ToLowerInvariant();
+        return key.Length > 0 && !key.Contains(':') && !key.Contains('/') && RadioVendorWords.Any(key.Contains);
+    }
+
+    internal static bool IsStationTalk(string title, string artist, string album)
+    {
+        if (StationTalk.IsMatch(title) || StationTalk.IsMatch(artist)) return true;
+        string station = Comparable(album);
+        return station.Length > 0 && !album.Trim().Equals(InternetRadioAlbum, StringComparison.OrdinalIgnoreCase) && Comparable(title) == station;
+    }
+
+    internal static (string Title, string Artist)? RadioSong(string title, string artist)
+    {
+        title = System.Net.WebUtility.HtmlDecode(title).Trim();
+        artist = System.Net.WebUtility.HtmlDecode(artist).Trim();
+        if (title.Length == 0) return null;
+        if (artist.Length > 0) return (title, artist);
+        var parts = TitleDash.Split(NormalizePunctuation(title), 2);
+        if (parts.Length == 2 && parts[0].Trim().Length > 0 && parts[1].Trim().Length > 0) return (parts[1].Trim(), parts[0].Trim());
+        return HyphenCandidates(title).FirstOrDefault() is { Artist.Length: > 0 } split ? (title, split.Artist) : null;
+    }
 
     internal DeviceStatus WithOnlineArtwork(DeviceStatus status)
     {
@@ -27,7 +59,8 @@ sealed partial class WiimController
 
     private DeviceStatus WithRadioArtwork(DeviceStatus status)
     {
-        if (!_onlineArtwork || !IsInternetRadio(status) || status.Title.Trim().Length == 0 || status.Artist.Trim().Length == 0) return status;
+        if (!_onlineArtwork || !IsInternetRadio(status) || IsStationTalk(status.Title, status.Artist, status.Album)) return status;
+        if (RadioSong(status.Title, status.Artist) is not var (songTitle, songArtist)) return status;
         string link = status.ArtUrl.Trim();
         if (link.Length > 0 && !link.StartsWith(ComputerArtPrefix, StringComparison.Ordinal))
         {
@@ -38,7 +71,7 @@ sealed partial class WiimController
             }
             if (stationArt) return status;
         }
-        var track = new ComputerTrack(string.Empty, status.Title.Trim(), status.Artist.Trim(), string.Empty, status.IsPlaying, 0, 0, DateTime.UtcNow,
+        var track = new ComputerTrack(string.Empty, songTitle, songArtist, string.Empty, status.IsPlaying, 0, 0, DateTime.UtcNow,
             string.Empty, null);
         _radioLookups.Add(OnlineArtworkKey(track));
         return OnlineArtworkFor(track, bothOrders: true) is { Length: > 0 } cover ? status with { ArtUrl = cover } : status;

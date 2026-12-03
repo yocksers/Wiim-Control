@@ -27,7 +27,7 @@ sealed partial class WiimController
 
     internal async Task<bool> CanSearchLibraryAsync(MediaServer server)
     {
-        if (server.IsLyrion || server.IsEmbyJellyfin || server.IsRoon) return true;
+        if (server.IsLyrion || server.IsEmbyJellyfin || server.IsPlex || server.IsRoon) return true;
         if (server.IsShare) return false;
         return await UpnpSearchCapsAsync(server).ConfigureAwait(false) is { Length: > 0 } caps && Upnp.MusicSearchCriteria(caps, "x", null).Count > 0;
     }
@@ -49,6 +49,7 @@ sealed partial class WiimController
         int? year = SearchYear(query);
         var found = server.IsLyrion ? await Lms.SearchAsync(server, query, year).ConfigureAwait(false)
             : server.IsEmbyJellyfin ? await SearchEmbyAsync(server, query, year).ConfigureAwait(false)
+            : server.IsPlex ? await SearchPlexAsync(server, query, year).ConfigureAwait(false)
             : server.IsShare || server.IsRoon ? null
             : await UpnpSearchCapsAsync(server).ConfigureAwait(false) is { Length: > 0 } caps
                 ? await Upnp.SearchMusicAsync(server, caps, query, year).ConfigureAwait(false)

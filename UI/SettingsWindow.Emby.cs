@@ -108,6 +108,13 @@ sealed partial class WiimController
                     await RefillLibraryServersAsync();
                     return;
                 }
+                if (SelectedLibraryServer is { IsPlex: true } plex)
+                {
+                    if (!await Dialogs.ConfirmAsync(window, $"Remove {plex.Name} from the list? The music on the server isn't touched.", window._scale)) return;
+                    window._owner.RemovePlexServer(plex);
+                    await RefillLibraryServersAsync();
+                    return;
+                }
                 await RemoveSharedFolderAsync();
             }
         }
