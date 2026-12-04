@@ -43,6 +43,7 @@ sealed partial class WiimController
             };
             _npTitleCopies.Add(title);
             _npArtistCopies.Add(artist);
+            artist.HideWhenEmpty();
             var column = new StackPanel
             {
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 30, 0, 0),

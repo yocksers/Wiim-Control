@@ -204,6 +204,7 @@ sealed partial class WiimController
             var artist = new ScrollingText { FontSize = 14, Foreground = new SolidColorBrush(Color.Parse("#4A4A4A")) };
             _npTitleCopies.Add(title);
             _npArtistCopies.Add(artist);
+            artist.HideWhenEmpty();
             var names = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { title, artist } };
             var stripRow = new DockPanel { Children = { side, names } };
             DockPanel.SetDock(side, Dock.Left);

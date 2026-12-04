@@ -325,7 +325,7 @@ sealed partial class WiimController
             {
                 FontSize = 18, Foreground = new SolidColorBrush(Color.Parse("#E0FFFFFF")),
                 Margin = new Thickness(0, 4, 0, 0)
-            };
+            }.HideWhenEmpty();
             if (card != null) (title.Text, artist.Text) = (card.Title.Text, card.Artist.Text);
             var detail = new ScrollingText
             {
