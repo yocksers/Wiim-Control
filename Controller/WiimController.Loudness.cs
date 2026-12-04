@@ -306,7 +306,7 @@ sealed partial class WiimController
         }
     }
 
-    internal static string Signed(double value) => (value > 0 ? "+" : "") + value.ToString("0.#", CultureInfo.InvariantCulture);
+    private static string Signed(double value) => (value > 0 ? "+" : "") + value.ToString("0.#", CultureInfo.InvariantCulture);
 
     private async Task ClearLoudnessAsync(string ip, LoudnessSettings old, LoudnessSettings? next = null)
     {

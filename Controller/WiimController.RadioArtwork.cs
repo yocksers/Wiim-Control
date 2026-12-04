@@ -45,9 +45,9 @@ sealed partial class WiimController
         return key.Length > 0 && !key.Contains(':') && !key.Contains('/') && RadioVendorWords.Any(key.Contains);
     }
 
-    internal static bool IsStationTalk(string title, string artist, string album)
+    internal static bool IsStationTalk(string title, string album)
     {
-        if (StationTalk.IsMatch(title) || StationTalk.IsMatch(artist)) return true;
+        if (StationTalk.IsMatch(title)) return true;
         string station = Comparable(album);
         return station.Length > 0 && !album.Trim().Equals(InternetRadioAlbum, StringComparison.OrdinalIgnoreCase) && Comparable(title) == station;
     }
@@ -56,6 +56,7 @@ sealed partial class WiimController
     {
         title = System.Net.WebUtility.HtmlDecode(title).Trim();
         artist = System.Net.WebUtility.HtmlDecode(artist).Trim();
+        if (StationTalk.IsMatch(artist)) artist = string.Empty;
         if (title.Length == 0) return null;
         if (artist.Length > 0) return (title, artist);
         var parts = TitleDash.Split(NormalizePunctuation(title), 2);
@@ -76,7 +77,7 @@ sealed partial class WiimController
 
     private DeviceStatus WithRadioArtwork(DeviceStatus status)
     {
-        if (!_onlineArtwork || !IsInternetRadio(status) || IsStationTalk(status.Title, status.Artist, status.Album)) return status;
+        if (!_onlineArtwork || !IsInternetRadio(status) || IsStationTalk(status.Title, status.Album)) return status;
         if (RadioSong(status.Title, status.Artist) is not var (songTitle, songArtist)) return status;
         string link = status.ArtUrl.Trim();
         if (link.Length > 0 && !link.StartsWith(ComputerArtPrefix, StringComparison.Ordinal))

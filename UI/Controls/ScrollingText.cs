@@ -14,7 +14,11 @@ sealed class ScrollingText : TextBlock
     private TimeSpan? _started;
     private double _offset;
     private bool _framePending;
-    private DispatcherTimer? _watch;
+    private static readonly HashSet<ScrollingText> Attached = [];
+    private static readonly DispatcherTimer Watch = new(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) =>
+    {
+        foreach (var text in Attached.ToList()) text.Animate();
+    }) { IsEnabled = false };
 
     public ScrollingText()
     {
@@ -50,15 +54,16 @@ sealed class ScrollingText : TextBlock
         base.OnAttachedToVisualTree(e);
         _started = null;
         _offset = 0;
-        _watch ??= new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => Animate());
-        _watch.Start();
+        Attached.Add(this);
+        if (!Watch.IsEnabled) Watch.Start();
         Animate();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
-        _watch?.Stop();
+        Attached.Remove(this);
+        if (Attached.Count == 0) Watch.Stop();
     }
 
     private void Animate()

@@ -75,16 +75,6 @@ static class Dialogs
         return ShowAsync(window, owner, () => true);
     }
 
-    public static Task ContentAsync(Window? owner, Control content, double scale = 1)
-    {
-        var close = DialogButton("Close", accent: true);
-        close.IsDefault = true;
-        close.IsCancel = true;
-        var window = NewDialog(scale, new StackPanel { Children = { content, ButtonRow(close) } });
-        close.Click += (_, _) => window.Close();
-        return ShowAsync(window, owner, () => true);
-    }
-
     public static Task<int> ButtonsAsync(Window? owner, string message, double scale, params string[] buttons)
     {
         int answer = -1;

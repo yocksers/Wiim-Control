@@ -88,6 +88,7 @@ sealed partial class WiimController
             ApplyAnalyzerStyle(style);
             ApplyStereoAnalyzerStyle(style == NowPlayingStyle.StereoAnalyzer);
             ApplyNowPlayingControls();
+            ApplySplitClock();
             if (_npOverlay.IsVisible) WakeNowPlaying();
         }
 

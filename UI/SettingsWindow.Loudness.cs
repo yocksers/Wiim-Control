@@ -1,4 +1,3 @@
-using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -22,6 +21,7 @@ sealed partial class WiimController
             private readonly ToggleSwitch _chkOn = new();
             private readonly ComboBox _cboMode = new() { Width = 240 };
             private readonly ToggleSwitch _chkCutMids = new();
+            private readonly ToggleSwitch _chkBoost = new();
             private LevelSlider? _level;
             private Control? _referenceRow;
             private Control? _levelRow;
@@ -48,8 +48,6 @@ sealed partial class WiimController
                 _cboMode.Items.Add(ComboItem(true, "A fixed level"));
                 ToolTip.SetTip(_cboMode, "Follow the WiiM volume, or use a fixed amount when the volume is set on an amplifier or the WiiM uses fixed volume");
                 ToolTip.SetTip(_level, "How much quieter than normal you listen. Raise it when you turn the amplifier down.");
-                ToolTip.SetTip(_chkCutMids, "Lowers the midrange instead of raising bass and treble, like the loudness on classic amplifiers. " +
-                                            "It sounds the same, but nothing goes above 0 dB, so it can't clip. The music gets a little quieter.");
                 for (int band = 1; band <= PeqBandCount; band++)
                 {
                     _cboBass.Items.Add(ComboItem(band, $"Band {band}"));
@@ -71,7 +69,8 @@ sealed partial class WiimController
                 _strength.ValueChanged += (_, _) => { ShowPreview(); Save(); };
                 _level.ValueChanged += (_, _) => { ShowPreview(); Save(); };
                 _cboMode.SelectionChanged += (_, _) => { ShowModeRows(); ShowPreview(); Save(); };
-                _chkCutMids.IsCheckedChanged += (_, _) => { ShowPreview(); Save(); };
+                _chkCutMids.IsCheckedChanged += (_, _) => PickCurve(cutMids: _chkCutMids.IsChecked == true);
+                _chkBoost.IsCheckedChanged += (_, _) => PickCurve(cutMids: _chkBoost.IsChecked != true);
                 _cboBass.SelectionChanged += (_, _) => Save();
                 _cboTreble.SelectionChanged += (_, _) => Save();
                 _cboDevice.SelectionChanged += (_, _) => Load();
@@ -84,7 +83,15 @@ sealed partial class WiimController
                         (_referenceRow = LabeledRow("Reference volume", referenceRow)),
                         (_levelRow = LabeledRow("Listening level", levelRow)),
                         LabeledRow("Strength", strengthRow),
-                        ToggleRow("Cut the mids instead of boosting", _chkCutMids),
+                        ToggleRow("Cut the mids", _chkCutMids),
+                        Muted("Lowers the midrange instead of boosting bass and treble to avoid clipping - Recommended option."),
+                        ToggleRow("Boost bass and treble", _chkBoost),
+                        new TextBlock
+                        {
+                            Text = "Warning: boosting can give excessive bass for a short while when the volume is changed quickly, and loud music " +
+                                   "can clip. Cutting the mids is the recommended option.",
+                            Classes = { "accent" }, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 6)
+                        },
                         LabeledRow("Bass shelf uses PEQ", _cboBass),
                         LabeledRow("Treble shelf uses PEQ", _cboTreble),
                         _preview
@@ -164,6 +171,7 @@ sealed partial class WiimController
                 _level!.Value = settings.Level;
                 _cboMode.SelectedIndex = settings.Fixed ? 1 : 0;
                 _chkCutMids.IsChecked = settings.CutMids;
+                _chkBoost.IsChecked = !settings.CutMids;
                 ShowModeRows();
                 _cboBass.SelectedIndex = settings.BassBand - 1;
                 _cboTreble.SelectedIndex = settings.TrebleBand - 1;
@@ -175,6 +183,17 @@ sealed partial class WiimController
                 (_cboBass.SelectedItem as ComboBoxItem)?.Tag as int? ?? LoudnessSettings.Default.BassBand,
                 (_cboTreble.SelectedItem as ComboBoxItem)?.Tag as int? ?? LoudnessSettings.Default.TrebleBand,
                 (_cboMode.SelectedItem as ComboBoxItem)?.Tag is true, _level!.Value, _chkCutMids.IsChecked == true);
+
+            private void PickCurve(bool cutMids)
+            {
+                if (_filling) return;
+                _filling = true;
+                _chkCutMids.IsChecked = cutMids;
+                _chkBoost.IsChecked = !cutMids;
+                _filling = false;
+                ShowPreview();
+                Save();
+            }
 
             private void ShowModeRows()
             {

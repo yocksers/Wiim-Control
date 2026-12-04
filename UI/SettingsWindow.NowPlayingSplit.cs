@@ -35,7 +35,11 @@ sealed partial class WiimController
             _npSplit.Children.Add(_npSplitRight);
         }
 
-        private void ApplySplitClock() => _npSplitClock.IsVisible = _owner.NowPlayingSplitClock;
+        private void ApplySplitClock()
+        {
+            _npSplitClock.IsVisible = _owner.NowPlayingSplitClock;
+            _npSplitClock.Running = _npOverlay.IsVisible && IsSplit(NpStyle) && _owner.NowPlayingSplitClock;
+        }
 
         private Task SetSplitClock(bool shown)
         {

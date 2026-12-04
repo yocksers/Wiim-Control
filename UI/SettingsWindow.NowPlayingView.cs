@@ -422,6 +422,7 @@ sealed partial class WiimController
             else ShowNowPlayingArt(art.Bitmap, fade: false);
             ApplyNowPlayingStyle();
             _npOverlay.IsVisible = true;
+            ApplySplitClock();
             ApplyNowPlaying(ip);
             ApplyVolume(ip);
             UpdateTapePacks();
@@ -491,6 +492,7 @@ sealed partial class WiimController
             if (_npWindow == null) KeepFullScreenAfterBigPlayer();
             else SetNowPlayingFullScreen(false);
             _npOverlay.IsVisible = false;
+            ApplySplitClock();
             _npFromIdle = false;
             _npIp = null;
             CloseNowPlayingWindow();

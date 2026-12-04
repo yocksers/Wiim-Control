@@ -93,7 +93,6 @@ sealed class FlipClock : StackPanel
         FontSize = 28, FontWeight = FontWeight.Bold, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(10, 0, 0, 6)
     };
     private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromSeconds(1) };
-    private bool _started;
 
     public FlipClock(double digitWidth = 104, double digitHeight = 150)
     {
@@ -107,13 +106,23 @@ sealed class FlipClock : StackPanel
         };
         Children.AddRange([_digits[0], _digits[1], colon, _digits[2], _digits[3], _suffix]);
         _tick.Tick += (_, _) => ShowTime(animate: true);
-        AttachedToVisualTree += (_, _) =>
+        DetachedFromVisualTree += (_, _) => Running = false;
+    }
+
+    public bool Running
+    {
+        get => _tick.IsEnabled;
+        set
         {
-            ShowTime(animate: _started);
-            _started = true;
+            if (value == _tick.IsEnabled) return;
+            if (!value)
+            {
+                _tick.Stop();
+                return;
+            }
+            ShowTime(animate: false);
             _tick.Start();
-        };
-        DetachedFromVisualTree += (_, _) => _tick.Stop();
+        }
     }
 
     private static bool TwentyFourHour => CultureInfo.CurrentCulture.DateTimeFormat.ShortTimePattern.Contains('H');

@@ -178,7 +178,7 @@ sealed partial class WiimController
             timeout.CancelAfter(PlexConnectionTest);
             try
             {
-                var (body, _) = await PlexSendAsync(PlexRequest(HttpMethod.Get, url + "/identity", token), timeout.Token).ConfigureAwait(false);
+                var (body, _) = await PlexSendAsync(PlexRequest(HttpMethod.Get, url + "/library/sections", token), timeout.Token).ConfigureAwait(false);
                 if (body != null) return url;
             }
             catch (OperationCanceledException) when (!cancel.IsCancellationRequested) { }
