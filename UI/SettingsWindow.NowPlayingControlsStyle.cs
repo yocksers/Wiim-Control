@@ -48,6 +48,12 @@ sealed partial class WiimController
                 foreach (bool under in new[] { false, true })
                     choices.Add(new DropdownChoice(under ? "Under the artwork" : "On the artwork", canMove && under == _owner.NowPlayingTextUnder, canMove,
                         () => SetTextUnder(under)));
+                if (IsSplit(NpStyle))
+                {
+                    choices.Add(DropdownHeading("Flip clock"));
+                    choices.Add(DropdownAction("Show the clock", () => SetSplitClock(true), _owner.NowPlayingSplitClock));
+                    choices.Add(DropdownAction("Hide the clock", () => SetSplitClock(false), !_owner.NowPlayingSplitClock));
+                }
                 choices.Add(DropdownHeading("Style"));
                 choices.AddRange(Enum.GetValues<NowPlayingControlsStyle>().Select(style =>
                     DropdownAction(ControlsStyleName(style), () => SetNowPlayingControls(true, style), style == _owner.NowPlayingControlsStyle)));

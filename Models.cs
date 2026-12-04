@@ -5,7 +5,7 @@ enum OsdCorner { TopLeft, TopRight, BottomLeft, BottomRight }
 enum DeviceLayout { Full, Compact, Dashboard }
 enum NowPlayingControlsStyle { Classic, Minimal, Glass }
 
-enum NowPlayingStyle { Cover, Vinyl, BigVinyl, Cassette, Cd, Reel, Ambient, Lyrics, Gatefold, Mascot, VuMeter, VuMeters, Analyzer, StereoAnalyzer, LedMatrix, Fire }
+enum NowPlayingStyle { Cover, Vinyl, BigVinyl, Cassette, Cd, Reel, Ambient, Split, Lyrics, Gatefold, Mascot, VuMeter, VuMeters, Analyzer, StereoAnalyzer, LedMatrix, Fire }
 
 readonly record struct EqBand(int Index, string ParamName, int Value);
 
@@ -52,6 +52,8 @@ sealed record DeviceStatus(DeviceVolume Volume, string PlayState, int Mode, stri
     public string ServiceQuality { get; init; } = "";
 
     public string FileFormat { get; init; } = "";
+
+    public string StationName { get; init; } = "";
 
     public int PositionNow
     {

@@ -44,7 +44,7 @@ sealed partial class WiimController
         };
         private readonly Grid _topBar = new()
         {
-            ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto"), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(10), Opacity = 0,
+            ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto,Auto,Auto"), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(10), Opacity = 0,
             Transitions = Fade()
         };
         private readonly TextBlock _title = new ScrollingText
@@ -92,6 +92,13 @@ sealed partial class WiimController
             ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(0, 4, 0, 0)
         };
         private readonly StackPanel _controlsStack = new();
+        private readonly StackPanel _textStack = new();
+        private readonly StackPanel _controlRows = new();
+        private Border? _controlsOverlay;
+        private readonly Button _textButton = SmallButton(Icons.Text, 13);
+        private readonly Button _controlsButton = SmallButton(Icons.Tune, 13);
+        private bool _noText;
+        private bool _noControls;
         private readonly Grid _buttons = new() { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto,*"), Margin = new Thickness(0, 6, 0, 0) };
         private readonly Button _close = SmallButton(Icons.Close, 12);
         private readonly Button _modeButton = SmallButton(Icons.FullScreenExit, 13);
@@ -164,6 +171,8 @@ sealed partial class WiimController
             SetSize(remembered ? FitAspect(placement.Size) : DefaultWidth);
             Position = remembered && IsOnScreen(placement.Position) ? placement.Position : DefaultPosition(slot);
             _pinned = remembered && placement.Pinned;
+            _noText = owner._miniPlayerNoTextIps.Contains(ip);
+            _noControls = owner._miniPlayerNoControlsIps.Contains(ip);
 
             (_shuffle, _shuffleIcon) = ControlButton(Icons.Shuffle, 18);
             (_repeat, _repeatIcon) = ControlButton(Icons.Repeat, 18);
@@ -334,8 +343,10 @@ sealed partial class WiimController
             Grid.SetColumn(_volumeValue, 2);
             _volumeRow.Children.Add(_volumeValue);
 
-            _controlsStack.Children.AddRange([_title, _artist, detailRow, _positionRow, _buttons, _volumeRow]);
-            var controls = new Border
+            _textStack.Children.AddRange([_title, _artist, detailRow]);
+            _controlRows.Children.AddRange([_positionRow, _buttons, _volumeRow]);
+            _controlsStack.Children.AddRange([_textStack, _controlRows]);
+            var controls = _controlsOverlay = new Border
             {
                 VerticalAlignment = VerticalAlignment.Bottom, Padding = new Thickness(18, 70, 18, 12),
                 Background = new LinearGradientBrush
@@ -387,8 +398,11 @@ sealed partial class WiimController
                 Child = _deviceName
             };
             _pin.Click += (_, _) => SetPinned(!_pinned, save: true);
+            _textButton.Click += (_, _) => SetParts(!_noText, _noControls);
+            _controlsButton.Click += (_, _) => SetParts(_noText, !_noControls);
             _topBar.Children.Add(name);
-            foreach (var (control, column) in new (Control, int)[] { (_modeButton, 1), (_pin, 2), (_close, 3) }) Grid.SetColumn(control, column);
+            foreach (var (control, column) in new (Control, int)[] { (_textButton, 1), (_controlsButton, 2), (_modeButton, 3), (_pin, 4), (_close, 5) })
+                Grid.SetColumn(control, column);
 
             var root = new Grid { Background = Brushes.Transparent, Children = { _squareView, _compactView, _topBar } };
             root.PropertyChanged += (_, e) =>
@@ -411,7 +425,7 @@ sealed partial class WiimController
 
         private void ArrangeLayout()
         {
-            foreach (var part in new Control[] { _title, _artist, _positionRow, _volumeRow, _previous, _playPause, _next, _modeButton, _pin, _close })
+            foreach (var part in new Control[] { _title, _artist, _positionRow, _volumeRow, _previous, _playPause, _next, _textButton, _controlsButton, _modeButton, _pin, _close })
                 Detach(part);
             if (_compact)
             {
@@ -422,14 +436,15 @@ sealed partial class WiimController
             }
             else
             {
-                _controlsStack.Children.Insert(0, _title);
-                _controlsStack.Children.Insert(1, _artist);
-                _controlsStack.Children.Insert(3, _positionRow);
-                _controlsStack.Children.Add(_volumeRow);
+                _textStack.Children.Insert(0, _title);
+                _textStack.Children.Insert(1, _artist);
+                _controlRows.Children.Insert(0, _positionRow);
+                _controlRows.Children.Add(_volumeRow);
                 _buttons.Children.AddRange([_previous, _playPause, _next]);
-                _topBar.Children.AddRange([_modeButton, _pin, _close]);
+                _topBar.Children.AddRange([_textButton, _controlsButton, _modeButton, _pin, _close]);
             }
-            _modeButton.Margin = _pin.Margin = new Thickness(0, 0, _compact ? 0 : 6, 0);
+            _textButton.Margin = _controlsButton.Margin = _modeButton.Margin = _pin.Margin = new Thickness(0, 0, _compact ? 0 : 6, 0);
+            ApplyParts();
             _position.MinWidth = _volume.MinWidth = _compact ? 60 : 160;
             _squareView.IsVisible = _topBar.IsVisible = !_compact;
             _compactView.IsVisible = _compact;
@@ -443,6 +458,30 @@ sealed partial class WiimController
             _topBar.Opacity = _compactSide.Opacity = _compactControls.Opacity = _hovering ? 1 : 0;
             _compactControls.IsHitTestVisible = _hovering;
             _compactInfo.Opacity = _hovering ? 0 : 1;
+        }
+
+        private void SetParts(bool noText, bool noControls)
+        {
+            _noText = noText;
+            _noControls = noControls;
+            if (noText) _owner._miniPlayerNoTextIps.Add(Ip);
+            else _owner._miniPlayerNoTextIps.Remove(Ip);
+            if (noControls) _owner._miniPlayerNoControlsIps.Add(Ip);
+            else _owner._miniPlayerNoControlsIps.Remove(Ip);
+            ApplyParts();
+            _owner.SaveConfig();
+        }
+
+        private void ApplyParts()
+        {
+            _textStack.IsVisible = !_noText;
+            _controlRows.IsVisible = !_noControls;
+            if (_controlsOverlay != null) _controlsOverlay.IsVisible = !(_noText && _noControls);
+            foreach (var (button, off, what) in new[] { (_textButton, _noText, "text"), (_controlsButton, _noControls, "controls") })
+            {
+                ((PathIcon)button.Content!).Foreground = off ? Palette.AccentText : Brushes.White;
+                ToolTip.SetTip(button, off ? $"Show the {what}" : $"Hide the {what}");
+            }
         }
 
         private void SetCompact(bool compact)
@@ -632,7 +671,7 @@ sealed partial class WiimController
                 return;
             }
 
-            (_title.Text, _artist.Text, _detail.Text) = _owner.NowPlayingTexts(status, target, target != Ip);
+            (_title.Text, _artist.Text, _detail.Text) = _owner.NowPlayingTexts(status, target, target != Ip, compact: true);
             _artist.IsVisible = _artist.Text.Length > 0;
             _placeholder.Data = _compactPlaceholder.Data = Icons.ForInput(InputOfMode(status.Mode));
             _playing.IsVisible = status.IsPlaying;

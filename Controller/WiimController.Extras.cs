@@ -142,6 +142,8 @@ sealed partial class WiimController
     internal static string ServiceName(DeviceStatus status)
     {
         if (status.SourceLabel.Length > 0) return status.SourceLabel;
+        if (IsInternetRadio(status))
+            return RadioStation(status) is { Length: > 0 } station ? $"{station} - {RadioServiceName(status.Vendor)}" : RadioServiceName(status.Vendor);
         string fromArt = string.Empty;
         if (Uri.TryCreate(status.ArtUrl, UriKind.Absolute, out var uri))
             fromArt = ServiceHosts.FirstOrDefault(s => uri.Host.Contains(s.Host, StringComparison.OrdinalIgnoreCase)).Name ?? string.Empty;
@@ -150,6 +152,23 @@ sealed partial class WiimController
         if (status.Mode == AlexaMode && service.Length > 0) return $"Alexa · {service}";
         if (SourceName(status.Mode) is { Length: > 0 } source) return source;
         return service;
+    }
+
+    internal const string InternetRadioName = "Internet Radio";
+
+    private static readonly Dictionary<string, string> RadioServices = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["wiimradio"] = "WiiM Radio", ["newtunein"] = "TuneIn", ["tunein"] = "TuneIn", ["iheartradio"] = "iHeartRadio",
+        ["radioparadise"] = "Radio Paradise", ["radioparadise2"] = "Radio Paradise", ["vtuner"] = "vTuner", ["hotmix"] = "HotMix",
+        ["calmradio"] = "Calm Radio", ["radionet"] = "radio.net", ["radiode"] = "radio.net"
+    };
+
+    internal static string RadioServiceName(string vendor)
+    {
+        string key = vendor.Replace(" ", string.Empty).Replace("_", string.Empty).Replace(".", string.Empty).Replace("-", string.Empty).Trim();
+        if (RadioServices.TryGetValue(key, out var known)) return known;
+        if (key.Equals("linkplayradio", StringComparison.OrdinalIgnoreCase) || key.Equals("customradio", StringComparison.OrdinalIgnoreCase)) return InternetRadioName;
+        return IsRadioVendor(vendor) && VendorName(vendor) is { Length: > 0 } name ? name : InternetRadioName;
     }
 
     private static readonly Dictionary<string, string> VendorAliases = new(StringComparer.OrdinalIgnoreCase)

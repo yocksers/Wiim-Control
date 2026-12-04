@@ -22,6 +22,23 @@ sealed partial class WiimController
         status.DurationMs <= 0 &&
         (status.Album.Trim().Equals(InternetRadioAlbum, StringComparison.OrdinalIgnoreCase) || IsRadioVendor(status.Vendor));
 
+    private static readonly Regex ItemTag = new(@"<item\b[^>]*>", RegexOptions.IgnoreCase);
+    private static readonly Regex TagAttribute = new(@"(\w+)\s*=\s*""([^""]*)""");
+
+    internal static string RadioStationOf(string metadata)
+    {
+        if (ItemTag.Match(metadata) is not { Success: true } item) return string.Empty;
+        var attributes = TagAttribute.Matches(item.Value).ToDictionary(m => m.Groups[1].Value.ToLowerInvariant(), m => m.Groups[2].Value);
+        if (attributes.GetValueOrDefault("type") is not { } type || !type.Equals("radio", StringComparison.OrdinalIgnoreCase)) return string.Empty;
+        string name = System.Net.WebUtility.HtmlDecode(attributes.GetValueOrDefault("name") ?? string.Empty).Trim();
+        return name.Equals("unknow", StringComparison.OrdinalIgnoreCase) || name.Equals("unknown", StringComparison.OrdinalIgnoreCase) ? string.Empty : name;
+    }
+
+    internal static string RadioStation(DeviceStatus status) =>
+        status.StationName.Length > 0 ? status.StationName
+        : status.Album.Trim().Equals(InternetRadioAlbum, StringComparison.OrdinalIgnoreCase) ? status.Artist.Trim()
+        : string.Empty;
+
     internal static bool IsRadioVendor(string vendor)
     {
         string key = vendor.Replace(" ", string.Empty).Replace("_", string.Empty).Replace(".", string.Empty).ToLowerInvariant();

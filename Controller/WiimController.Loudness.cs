@@ -3,9 +3,9 @@ using Avalonia.Threading;
 
 namespace WiimControl;
 
-sealed record LoudnessSettings(bool On, int Reference, int Strength, int BassBand, int TrebleBand)
+sealed record LoudnessSettings(bool On, int Reference, int Strength, int BassBand, int TrebleBand, bool Fixed = false, int Level = 20, bool CutMids = false)
 {
-    public static readonly LoudnessSettings Default = new(false, 50, 100, 9, 10);
+    public static readonly LoudnessSettings Default = new(false, 50, 100, 9, 10, CutMids: true);
 }
 
 sealed partial class WiimController
@@ -24,6 +24,7 @@ sealed partial class WiimController
     internal const int LoudnessMinReference = 5;
     internal const int LoudnessMinStrength = 25;
     internal const int LoudnessMaxStrength = 200;
+    internal const int LoudnessMaxLevel = 40;
     private static readonly TimeSpan LoudnessMinGap = TimeSpan.FromSeconds(1.5);
     private static readonly TimeSpan LoudnessSettle = TimeSpan.FromMilliseconds(350);
     private static readonly TimeSpan LoudnessTargetLife = TimeSpan.FromSeconds(10);
@@ -97,11 +98,23 @@ sealed partial class WiimController
 
     internal static (double Bass, double Treble) LoudnessGains(int volume, LoudnessSettings settings)
     {
-        double below = Math.Max(0, settings.Reference - volume) * LoudnessDbPerStep;
+        double below = settings.Fixed ? Math.Clamp(settings.Level, 0, LoudnessMaxLevel) : Math.Max(0, settings.Reference - volume) * LoudnessDbPerStep;
         double scale = settings.Strength / 100.0;
         static double Half(double value) => Math.Round(value * 2, MidpointRounding.AwayFromZero) / 2;
         return (Half(Math.Min(LoudnessMaxBass, below * LoudnessBassPerDb * scale)), Half(Math.Min(LoudnessMaxTreble, below * LoudnessTreblePerDb * scale)));
     }
+
+    internal static (PeqBand Low, PeqBand High) LoudnessBands(int volume, LoudnessSettings settings)
+    {
+        var (bass, treble) = LoudnessGains(volume, settings);
+        return settings.CutMids
+            ? (new PeqBand(PeqFilter.HighShelf, LoudnessBassFrequency, LoudnessBassQ, 0 - bass), new PeqBand(PeqFilter.HighShelf, LoudnessTrebleFrequency, LoudnessTrebleQ, treble))
+            : (new PeqBand(PeqFilter.LowShelf, LoudnessBassFrequency, LoudnessBassQ, bass), new PeqBand(PeqFilter.HighShelf, LoudnessTrebleFrequency, LoudnessTrebleQ, treble));
+    }
+
+    internal static string LoudnessEffect(double bass, double treble, bool cutMids) => cutMids
+        ? $"bass 0 dB, mids {Signed(0 - bass)} dB, treble {Signed(treble - bass)} dB"
+        : $"bass {Signed(bass)} dB, treble {Signed(treble)} dB";
 
     internal void SetLoudness(string ip, LoudnessSettings settings)
     {
@@ -271,8 +284,7 @@ sealed partial class WiimController
                 _loudnessLastVolume[ip] = volume;
                 if (await CachedLoudnessTargetAsync(ip, settings) is not { } target) continue;
                 var (bass, treble) = LoudnessGains(volume, settings);
-                var low = new PeqBand(PeqFilter.LowShelf, LoudnessBassFrequency, LoudnessBassQ, bass);
-                var high = new PeqBand(PeqFilter.HighShelf, LoudnessTrebleFrequency, LoudnessTrebleQ, treble);
+                var (low, high) = LoudnessBands(volume, settings);
                 if (!_loudnessSources.TryGetValue(ip, out var sources)) _loudnessSources[ip] = sources = [];
                 sources.Add(target.Source);
                 bool ok = true;
@@ -284,7 +296,7 @@ sealed partial class WiimController
                     else _loudnessTargets.Remove(ip);
                 }
                 SetLoudnessStatus(ip, ok
-                    ? $"Volume {volume} on {InputName(ip, target.Source)}: bass {Signed(bass)} dB, treble {Signed(treble)} dB"
+                    ? $"{(settings.Fixed ? "Fixed level" : $"Volume {volume}")} on {InputName(ip, target.Source)}: {LoudnessEffect(bass, treble, settings.CutMids)}"
                     : "The device didn't accept the loudness bands.");
             } while (_loudnessAgain.Contains(ip));
         }
@@ -294,7 +306,7 @@ sealed partial class WiimController
         }
     }
 
-    private static string Signed(double value) => (value > 0 ? "+" : "") + value.ToString("0.#", CultureInfo.InvariantCulture);
+    internal static string Signed(double value) => (value > 0 ? "+" : "") + value.ToString("0.#", CultureInfo.InvariantCulture);
 
     private async Task ClearLoudnessAsync(string ip, LoudnessSettings old, LoudnessSettings? next = null)
     {
@@ -339,7 +351,8 @@ sealed partial class WiimController
     }
 
     private string SerializeLoudnessSettings() => string.Join('\u0002', _loudness.Select(entry => string.Join('\u0001', entry.Key,
-        entry.Value.On ? "1" : "0", entry.Value.Reference, entry.Value.Strength, entry.Value.BassBand, entry.Value.TrebleBand)));
+        entry.Value.On ? "1" : "0", entry.Value.Reference, entry.Value.Strength, entry.Value.BassBand, entry.Value.TrebleBand,
+        entry.Value.Fixed ? "1" : "0", entry.Value.Level, entry.Value.CutMids ? "1" : "0")));
 
     private void ParseLoudnessSettings(string value)
     {
@@ -347,12 +360,15 @@ sealed partial class WiimController
         foreach (string entry in value.Split('\u0002', StringSplitOptions.RemoveEmptyEntries))
         {
             var parts = entry.Split('\u0001');
-            if (parts.Length != 6 || parts[0].Length == 0) continue;
+            if (parts.Length is not (6 or 9) || parts[0].Length == 0) continue;
             int Part(int index, int fallback, int min, int max) =>
                 int.TryParse(parts[index], NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) ? Math.Clamp(n, min, max) : fallback;
             var d = LoudnessSettings.Default;
             var settings = new LoudnessSettings(parts[1] == "1", Part(2, d.Reference, LoudnessMinReference, 100),
                 Part(3, d.Strength, LoudnessMinStrength, LoudnessMaxStrength), Part(4, d.BassBand, 1, PeqBandCount), Part(5, d.TrebleBand, 1, PeqBandCount));
+            settings = parts.Length == 9
+                ? settings with { Fixed = parts[6] == "1", Level = Part(7, d.Level, 0, LoudnessMaxLevel), CutMids = parts[8] == "1" }
+                : settings with { CutMids = d.CutMids };
             if (settings.BassBand == settings.TrebleBand) settings = settings with { BassBand = d.BassBand, TrebleBand = d.TrebleBand };
             _loudness[parts[0]] = settings;
         }

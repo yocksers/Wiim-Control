@@ -420,7 +420,7 @@ sealed partial class WiimController
                     var shown = tracks.Take(AllSongs).ToList();
                     for (int i = 0; i < shown.Count; i++)
                         songs.Children.Add(TrackRow(shown[i], null, showArt: true, showAlbum: false,
-                            new SpotifyPlayback(null, [shown[i].Uri], null), version));
+                            SinglePlayback(shown[i]), version));
                     Grid.SetColumn(songs, 1);
                     row.Children.Add(songs);
                 }
@@ -453,7 +453,7 @@ sealed partial class WiimController
                     {
                         int number = holder.Children.Count + 1;
                         holder.Children.Add(_filter == "track"
-                            ? TrackRow(item, number, showArt: true, showAlbum: true, new SpotifyPlayback(null, [item.Uri], null), version)
+                            ? TrackRow(item, number, showArt: true, showAlbum: true, SinglePlayback(item), version)
                             : ItemCard(item, version));
                     }
                     more.IsVisible = list.Count < total;
@@ -658,7 +658,12 @@ sealed partial class WiimController
             }
 
             private static SpotifyPlayback PlaybackFor(SpotifyItem item) =>
-                item.Kind is "track" or "episode" ? new SpotifyPlayback(null, [item.Uri], null) : new SpotifyPlayback(item.Uri, null, null);
+                item.Kind is "track" or "episode" ? SinglePlayback(item) : new SpotifyPlayback(item.Uri, null, null);
+
+            private static SpotifyPlayback SinglePlayback(SpotifyItem item) =>
+                item.Kind == "track" && item.AlbumId.Length > 0
+                    ? new SpotifyPlayback($"spotify:album:{item.AlbumId}", null, item.Uri)
+                    : new SpotifyPlayback(null, [item.Uri], null);
 
             private Border TopCard(SpotifyItem item)
             {

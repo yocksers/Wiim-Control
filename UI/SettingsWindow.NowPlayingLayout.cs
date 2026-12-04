@@ -17,6 +17,7 @@ sealed partial class WiimController
             NowPlayingStyle.Cd => "CD",
             NowPlayingStyle.Reel => "Reel-to-reel",
             NowPlayingStyle.Ambient => "Ambient",
+            NowPlayingStyle.Split => "Split screen",
             NowPlayingStyle.Lyrics => "Lyrics only",
             NowPlayingStyle.Gatefold => "Gatefold with track list",
             NowPlayingStyle.Mascot => "Mascot",
@@ -44,9 +45,11 @@ sealed partial class WiimController
             _npBigReel.IsVisible = style == NowPlayingStyle.Reel;
             _npGatefold.IsVisible = style == NowPlayingStyle.Gatefold;
             bool lyricsOnly = style == NowPlayingStyle.Lyrics;
+            bool split = IsSplit(style);
             _npAmbient.IsVisible = ambient;
-            _npStageBox.IsVisible = !ambient && !lyricsOnly;
-            _npCoverCard.IsVisible = !ambient && style is not (NowPlayingStyle.BigVinyl or NowPlayingStyle.Reel);
+            _npSplit.IsVisible = split;
+            _npStageBox.IsVisible = !ambient && !lyricsOnly && !split;
+            _npCoverCard.IsVisible = !ambient && !split && style is not (NowPlayingStyle.BigVinyl or NowPlayingStyle.Reel);
             (_npStage.Width, _npStage.Height) = style switch
             {
                 NowPlayingStyle.Vinyl => (DiscLeft + DiscSize, StageCover),
@@ -96,7 +99,6 @@ sealed partial class WiimController
         private void WakeNowPlaying()
         {
             _npTopBar.Opacity = _npAmbientControls.Opacity = 1;
-            _npOverlay.Cursor = null;
             _npIdleTimer.Stop();
             _npIdleTimer.Start();
         }
@@ -108,7 +110,6 @@ sealed partial class WiimController
             _npIdleTimer.Stop();
             _npTopBar.Opacity = 0;
             if (ambient) _npAmbientControls.Opacity = 0;
-            if (ambient || NpStyle == NowPlayingStyle.Lyrics || NowPlayingHost.WindowState == WindowState.FullScreen) _npOverlay.Cursor = new Cursor(StandardCursorType.None);
         }
 
         private void PlaceNowPlayingControls()
@@ -116,7 +117,7 @@ sealed partial class WiimController
             if (_npControlPanel is not { } panel || _npControlCard is not { } card) return;
             var style = NpStyle;
             bool under = _owner.NowPlayingControlsUnder && CanPlaceControlsUnder(style);
-            Decorator host = style == NowPlayingStyle.Ambient ? _npAmbientControls : card;
+            Decorator host = style == NowPlayingStyle.Ambient ? _npAmbientControls : IsSplit(style) ? _npSplitControls : card;
             UpdateNowPlayingCards();
             _npUnder.Margin = new Thickness(ShadowRoom.Left + (style == NowPlayingStyle.Mascot ? MascotCoverLeft : 0), UnderControlsGap - ShadowRoom.Bottom,
                 ShadowRoom.Right, ShadowRoom.Bottom);

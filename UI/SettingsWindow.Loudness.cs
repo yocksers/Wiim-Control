@@ -16,10 +16,15 @@ sealed partial class WiimController
 
         private sealed class LoudnessPage(SettingsWindow window)
         {
-            private static readonly int[] PreviewVolumes = [5, 10, 20, 30, 40];
+            private static readonly int[] PreviewSteps = [5, 10, 20, 35, 50];
             private readonly ComboBox _cboDevice = new() { Width = DevicePickerWidth };
             private readonly TextBlock _status = Subtitle();
             private readonly ToggleSwitch _chkOn = new();
+            private readonly ComboBox _cboMode = new() { Width = 240 };
+            private readonly ToggleSwitch _chkCutMids = new();
+            private LevelSlider? _level;
+            private Control? _referenceRow;
+            private Control? _levelRow;
             private readonly ComboBox _cboBass = new() { Width = 120 };
             private readonly ComboBox _cboTreble = new() { Width = 120 };
             private readonly TextBlock _effect = new() { TextWrapping = TextWrapping.Wrap, Classes = { "accent" }, Margin = new Thickness(0, 8, 0, 0) };
@@ -38,6 +43,13 @@ sealed partial class WiimController
                 window._loudnessView = this;
                 _reference = AmpSlider(LoudnessMinReference, 100, LoudnessSettings.Default.Reference, v => $"Volume {v}", false, out var referenceRow);
                 _strength = AmpSlider(LoudnessMinStrength, LoudnessMaxStrength, LoudnessSettings.Default.Strength, v => $"{v} %", false, out var strengthRow);
+                _level = AmpSlider(0, LoudnessMaxLevel, LoudnessSettings.Default.Level, v => v == 0 ? "Off" : $"{v} dB quieter", false, out var levelRow);
+                _cboMode.Items.Add(ComboItem(false, "The WiiM volume"));
+                _cboMode.Items.Add(ComboItem(true, "A fixed level"));
+                ToolTip.SetTip(_cboMode, "Follow the WiiM volume, or use a fixed amount when the volume is set on an amplifier or the WiiM uses fixed volume");
+                ToolTip.SetTip(_level, "How much quieter than normal you listen. Raise it when you turn the amplifier down.");
+                ToolTip.SetTip(_chkCutMids, "Lowers the midrange instead of raising bass and treble, like the loudness on classic amplifiers. " +
+                                            "It sounds the same, but nothing goes above 0 dB, so it can't clip. The music gets a little quieter.");
                 for (int band = 1; band <= PeqBandCount; band++)
                 {
                     _cboBass.Items.Add(ComboItem(band, $"Band {band}"));
@@ -57,6 +69,9 @@ sealed partial class WiimController
                 ShowAccepted();
                 _reference.ValueChanged += (_, _) => { ShowPreview(); Save(); };
                 _strength.ValueChanged += (_, _) => { ShowPreview(); Save(); };
+                _level.ValueChanged += (_, _) => { ShowPreview(); Save(); };
+                _cboMode.SelectionChanged += (_, _) => { ShowModeRows(); ShowPreview(); Save(); };
+                _chkCutMids.IsCheckedChanged += (_, _) => { ShowPreview(); Save(); };
                 _cboBass.SelectionChanged += (_, _) => Save();
                 _cboTreble.SelectionChanged += (_, _) => Save();
                 _cboDevice.SelectionChanged += (_, _) => Load();
@@ -65,8 +80,11 @@ sealed partial class WiimController
                 {
                     Children =
                     {
-                        LabeledRow("Reference volume", referenceRow),
+                        LabeledRow("Loudness follows", _cboMode),
+                        (_referenceRow = LabeledRow("Reference volume", referenceRow)),
+                        (_levelRow = LabeledRow("Listening level", levelRow)),
                         LabeledRow("Strength", strengthRow),
+                        ToggleRow("Cut the mids instead of boosting", _chkCutMids),
                         LabeledRow("Bass shelf uses PEQ", _cboBass),
                         LabeledRow("Treble shelf uses PEQ", _cboTreble),
                         _preview
@@ -143,6 +161,10 @@ sealed partial class WiimController
                 _chkOn.IsChecked = settings.On;
                 _reference!.Value = settings.Reference;
                 _strength!.Value = settings.Strength;
+                _level!.Value = settings.Level;
+                _cboMode.SelectedIndex = settings.Fixed ? 1 : 0;
+                _chkCutMids.IsChecked = settings.CutMids;
+                ShowModeRows();
                 _cboBass.SelectedIndex = settings.BassBand - 1;
                 _cboTreble.SelectedIndex = settings.TrebleBand - 1;
                 _filling = false;
@@ -151,7 +173,15 @@ sealed partial class WiimController
 
             private LoudnessSettings Current() => new(_chkOn.IsChecked == true, _reference!.Value, _strength!.Value,
                 (_cboBass.SelectedItem as ComboBoxItem)?.Tag as int? ?? LoudnessSettings.Default.BassBand,
-                (_cboTreble.SelectedItem as ComboBoxItem)?.Tag as int? ?? LoudnessSettings.Default.TrebleBand);
+                (_cboTreble.SelectedItem as ComboBoxItem)?.Tag as int? ?? LoudnessSettings.Default.TrebleBand,
+                (_cboMode.SelectedItem as ComboBoxItem)?.Tag is true, _level!.Value, _chkCutMids.IsChecked == true);
+
+            private void ShowModeRows()
+            {
+                bool fixedLevel = (_cboMode.SelectedItem as ComboBoxItem)?.Tag is true;
+                if (_referenceRow != null) _referenceRow.IsVisible = !fixedLevel;
+                if (_levelRow != null) _levelRow.IsVisible = fixedLevel;
+            }
 
             private void Save()
             {
@@ -175,13 +205,22 @@ sealed partial class WiimController
             private void ShowPreview()
             {
                 var settings = Current();
-                var shown = PreviewVolumes.Where(v => v < settings.Reference).ToList();
+                string verb = settings.CutMids ? "Changes" : "Adds";
+                if (settings.Fixed)
+                {
+                    var (bass, treble) = LoudnessGains(0, settings);
+                    _preview.Text = bass == 0 && treble == 0
+                        ? "Raise the listening level to add loudness."
+                        : $"{verb} {LoudnessEffect(bass, treble, settings.CutMids)}, whatever the WiiM volume is.";
+                    return;
+                }
+                var shown = PreviewSteps.Select(step => settings.Reference - step).Where(v => v >= 0).ToList();
                 _preview.Text = shown.Count == 0
-                    ? "Loudness only adds bass and treble below the reference volume."
-                    : "Adds at volume " + string.Join("  ·  ", shown.Select(v =>
+                    ? "Loudness only works below the reference volume."
+                    : $"{verb} at volume " + string.Join("  ·  ", shown.Select(v =>
                     {
                         var (bass, treble) = LoudnessGains(v, settings);
-                        return string.Create(CultureInfo.InvariantCulture, $"{v}: bass +{bass:0.#} dB, treble +{treble:0.#} dB");
+                        return $"{v}: {LoudnessEffect(bass, treble, settings.CutMids)}";
                     }));
             }
 

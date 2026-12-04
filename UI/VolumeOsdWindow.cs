@@ -63,9 +63,9 @@ sealed class VolumeOsdWindow : Window
         SizeChanged += (_, _) => Reposition();
     }
 
-    public void ShowVolume(int volume, bool muted, OsdCorner corner, int durationMs, string caption, double scale)
+    public void ShowVolume(int volume, bool muted, OsdCorner corner, int durationMs, string caption, double scale, bool loudness = false)
     {
-        SetVolume(volume, muted, caption);
+        SetVolume(volume, muted, caption, loudness);
         Present(corner, durationMs, scale);
     }
 
@@ -88,9 +88,9 @@ sealed class VolumeOsdWindow : Window
         Hide();
     }
 
-    private void SetVolume(int volume, bool muted, string caption)
+    private void SetVolume(int volume, bool muted, string caption, bool loudness = false)
     {
-        _label.Text = muted ? "Muted" : $"Volume {volume}%";
+        _label.Text = muted ? "Muted" : loudness ? $"Volume {volume}%  ·  Loudness" : $"Volume {volume}%";
         _bar.IsVisible = true;
         _barFill.IsVisible = !muted && volume > 0;
         _barFill.Width = Math.Max(14, BarWidth * Math.Clamp(volume, 0, 100) / 100.0);

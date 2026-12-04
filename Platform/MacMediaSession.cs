@@ -49,6 +49,7 @@ sealed class MacMediaSession : IMediaSession
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern nint SendDouble(nint receiver, nint selector, double arg);
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern void SendUInt(nint receiver, nint selector, nuint arg);
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern void SendBool(nint receiver, nint selector, byte arg);
+    [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern nint SendBoolReturn(nint receiver, nint selector, byte arg);
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern double SendReturnDouble(nint receiver, nint selector);
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern CGSize SendReturnSize(nint receiver, nint selector);
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern nint SendSizeBlock(nint receiver, nint selector, CGSize size, nint block);
@@ -78,7 +79,7 @@ sealed class MacMediaSession : IMediaSession
     private readonly nint _infoCenter;
     private readonly nint _commandCenter;
     private readonly nint _target;
-    private readonly nint _keyTitle, _keyArtist, _keyAlbum, _keyDuration, _keyElapsed, _keyRate, _keyArtwork;
+    private readonly nint _keyTitle, _keyArtist, _keyAlbum, _keyDuration, _keyElapsed, _keyRate, _keyArtwork, _keyLive;
     private string _shown = string.Empty;
     private string _artUrl = string.Empty;
     private nint _artwork;
@@ -98,6 +99,7 @@ sealed class MacMediaSession : IMediaSession
         _keyElapsed = Constant(library, "MPNowPlayingInfoPropertyElapsedPlaybackTime");
         _keyRate = Constant(library, "MPNowPlayingInfoPropertyPlaybackRate");
         _keyArtwork = Constant(library, "MPMediaItemPropertyArtwork");
+        _keyLive = Constant(library, "MPNowPlayingInfoPropertyIsLiveStream");
 
         _infoCenter = Send(objc_getClass("MPNowPlayingInfoCenter"), sel_registerName("defaultCenter"));
         _commandCenter = Send(objc_getClass("MPRemoteCommandCenter"), sel_registerName("sharedCommandCenter"));
@@ -167,6 +169,8 @@ sealed class MacMediaSession : IMediaSession
 
     private static nint NSNumber(double value) => SendDouble(objc_getClass("NSNumber"), sel_registerName("numberWithDouble:"), value);
 
+    private static nint NSBool(bool value) => SendBoolReturn(objc_getClass("NSNumber"), sel_registerName("numberWithBool:"), (byte)(value ? 1 : 0));
+
     private static void Put(nint dictionary, nint key, nint value)
     {
         if (key != 0 && value != 0) Send(dictionary, sel_registerName("setObject:forKey:"), value, key);
@@ -211,6 +215,11 @@ sealed class MacMediaSession : IMediaSession
             Put(info, _keyDuration, NSNumber(status.DurationMs / 1000.0));
             Put(info, _keyElapsed, NSNumber(Math.Min(status.PositionMs, status.DurationMs) / 1000.0));
         }
+        else
+        {
+            Put(info, _keyLive, NSBool(true));
+            Put(info, _keyElapsed, NSNumber(0));
+        }
         Put(info, _keyRate, NSNumber(status.IsPlaying ? 1.0 : 0.0));
         Put(info, _keyArtwork, _artwork);
         Send(_infoCenter, sel_registerName("setNowPlayingInfo:"), info);
@@ -221,21 +230,20 @@ sealed class MacMediaSession : IMediaSession
     private void ShowArtworkFor(string url)
     {
         _artUrl = url;
-        ReplaceArtwork(0);
-        if (url.Length > 0) _ = LoadArtworkAsync(url);
+        if (url.Length == 0) ReplaceArtwork(0);
+        else _ = LoadArtworkAsync(url);
     }
 
     private async Task LoadArtworkAsync(string url)
     {
         byte[]? bytes = await _loadArtwork(url).ConfigureAwait(false);
-        if (bytes is not { Length: > 0 }) return;
         Dispatcher.UIThread.Post(() =>
         {
             if (_disposed || url != _artUrl || _lastStatus is not { } status) return;
             try
             {
-                nint artwork = CreateArtwork(bytes);
-                if (artwork == 0) return;
+                nint artwork = bytes is { Length: > 0 } ? CreateArtwork(bytes) : 0;
+                if (artwork == 0 && _artwork == 0) return;
                 ReplaceArtwork(artwork);
                 Publish(status);
             }

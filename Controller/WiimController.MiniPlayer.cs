@@ -14,6 +14,8 @@ sealed partial class WiimController
     private readonly Dictionary<string, MiniPlayerPlacement> _miniPlayerPlacements = new();
     private readonly Dictionary<string, MiniPlayerPlacement> _miniPlayerCompactPlacements = new();
     private readonly HashSet<string> _miniPlayerCompactIps = new();
+    private readonly HashSet<string> _miniPlayerNoTextIps = new();
+    private readonly HashSet<string> _miniPlayerNoControlsIps = new();
     private bool _miniPlayerAuto;
     private bool _miniPlayerOnTop;
     private bool _miniPlayerCompactOnTop;

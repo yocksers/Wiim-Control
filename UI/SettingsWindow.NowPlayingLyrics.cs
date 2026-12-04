@@ -177,11 +177,12 @@ sealed partial class WiimController
         {
             bool only = LyricsOnly, beside = _npLyricsPanel.IsVisible && !only;
             double width = only ? Math.Clamp(_npOverlay.Bounds.Width * 0.7, 360, 1100) : Math.Clamp(_npOverlay.Bounds.Width * 0.36, 300, 640);
-            double side = beside ? LyricsGroupSide(width) : 0;
+            double side = beside && !IsSplit(NpStyle) ? LyricsGroupSide(width) : 0;
             _npLyricsPanel.Width = width;
             _npLyricsPanel.Margin = only ? new Thickness(0, 76, 0, 40) : new Thickness(0, 76, 32 + side, 40);
             _npStageBox.Margin = new Thickness(side, 30, beside ? width + 32 + side : 0, 0);
             _npAmbient.Margin = new Thickness(side, 0, beside ? width + 40 + side : 0, 0);
+            LayoutSplitText(beside ? width + 32 : 0);
         }
 
         private double LyricsGroupSide(double panelWidth)

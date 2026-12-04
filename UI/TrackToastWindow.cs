@@ -88,6 +88,14 @@ sealed class TrackToastWindow : Window
 
     public bool IsShowingArtwork(Bitmap bitmap) => ReferenceEquals(_art.Source, bitmap);
 
+    public void ShowArtwork(Bitmap art)
+    {
+        if (!IsVisible) return;
+        _art.Source = art;
+        _art.IsVisible = true;
+        _placeholder.IsVisible = false;
+    }
+
     public void ShowTrack(Bitmap? art, string title, string artist, string footer, OsdCorner corner, double scale, Action onClick)
     {
         _art.Source = art;

@@ -5,6 +5,8 @@ namespace WiimControl;
 sealed partial class WiimController
 {
     private static readonly TimeSpan ToastArtworkWait = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan ToastLateArtworkWait = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan ToastArtworkPoll = TimeSpan.FromMilliseconds(150);
 
     private bool _trackToasts;
     private TrackToastWindow? _trackToast;
@@ -57,11 +59,14 @@ sealed partial class WiimController
     {
         string key = TrackKey(status);
         string deviceIp = _deviceIp;
+        var started = DateTime.UtcNow;
+        var shown = await ToastStatusAsync(status, started + ToastArtworkWait);
         Bitmap? art = null;
-        if (status.ArtUrl.Length > 0)
+        if (shown.ArtUrl.Length > 0)
         {
-            var load = GetArtworkAsync(status.ArtUrl);
-            if (await Task.WhenAny(load, Task.Delay(ToastArtworkWait)) == load) art = await load;
+            var load = GetArtworkAsync(shown.ArtUrl);
+            var left = started + ToastArtworkWait - DateTime.UtcNow;
+            if (await Task.WhenAny(load, Task.Delay(left > TimeSpan.Zero ? left : TimeSpan.Zero)) == load) art = await load;
         }
         if (!_trackToasts || deviceIp != _deviceIp || _lastTracks.GetValueOrDefault(target) != key) return;
 
@@ -75,5 +80,44 @@ sealed partial class WiimController
             _trackToast.VisibilityChanged += MakeRoomForTrackToast;
         }
         _trackToast.ShowTrack(art, title, ArtistText(status, title), footer, _osdCorner, _osdScalePercent / 100.0, () => ShowMiniPlayer(deviceIp));
+        if (art == null || shown.ArtUrl == status.ArtUrl) _ = ShowLateToastArtworkAsync(target, key, status, shown.ArtUrl, art != null);
+    }
+
+    private DeviceStatus WithToastArtwork(DeviceStatus status) => IsNetworkMode(status.Mode) ? WithOnlineArtwork(status) : status;
+
+    private bool ArtworkStillComing => OnlineArtworkSearching || !_radioArtProbing.IsEmpty;
+
+    private async Task<DeviceStatus> ToastStatusAsync(DeviceStatus status, DateTime until)
+    {
+        var shown = WithToastArtwork(status);
+        while (shown.ArtUrl == status.ArtUrl && ArtworkStillComing && DateTime.UtcNow < until)
+        {
+            await Task.Delay(ToastArtworkPoll);
+            shown = WithToastArtwork(status);
+        }
+        return shown;
+    }
+
+    private async Task ShowLateToastArtworkAsync(string target, string key, DeviceStatus status, string shownUrl, bool hasArt)
+    {
+        var until = DateTime.UtcNow + ToastLateArtworkWait;
+        string url = shownUrl;
+        while (DateTime.UtcNow < until)
+        {
+            if (_trackToast is not { IsVisible: true } || _lastTracks.GetValueOrDefault(target) != key) return;
+            bool coming = ArtworkStillComing;
+            string found = WithToastArtwork(status).ArtUrl;
+            if (found.Length > 0 && (found != shownUrl || !hasArt))
+            {
+                url = found;
+                break;
+            }
+            if (!coming) return;
+            await Task.Delay(ToastArtworkPoll * 2);
+        }
+        if (url.Length == 0 || (url == shownUrl && hasArt)) return;
+        if (await GetArtworkAsync(url) is not { } bitmap) return;
+        if (_trackToast is not { IsVisible: true } toast || _lastTracks.GetValueOrDefault(target) != key) return;
+        toast.ShowArtwork(bitmap);
     }
 }

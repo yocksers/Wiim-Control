@@ -116,6 +116,19 @@ sealed partial class WiimController
         set { _vuFollowVolume = value; SaveConfig(); }
     }
 
+    private bool _nowPlayingSplitClock = true;
+
+    internal bool NowPlayingSplitClock
+    {
+        get => _nowPlayingSplitClock;
+        set
+        {
+            if (_nowPlayingSplitClock == value) return;
+            _nowPlayingSplitClock = value;
+            SaveConfig();
+        }
+    }
+
     private bool _nowPlayingControlsUnder;
 
     internal bool NowPlayingControlsUnder

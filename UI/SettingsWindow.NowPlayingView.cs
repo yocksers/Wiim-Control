@@ -107,6 +107,7 @@ sealed partial class WiimController
             BuildVuMeters();
             BuildAnalyzer();
             BuildAmbient();
+            BuildSplit();
             BuildGatefold();
             BuildEasterEggs();
             BuildMascot();
@@ -192,6 +193,7 @@ sealed partial class WiimController
             _npOverlay.Children.Add(_npStageFade);
             _npOverlay.Children.Add(_snowLayer);
             _npOverlay.Children.Add(_npAmbient);
+            _npOverlay.Children.Add(_npSplit);
             _npOverlay.Children.Add(BuildLyricsPanel());
             _npOverlay.Children.Add(_npTopBar);
 
@@ -500,7 +502,6 @@ sealed partial class WiimController
             _npLyricsStatus = null;
             _npIdleTimer.Stop();
             _npTopBar.Opacity = 1;
-            _npOverlay.Cursor = null;
             ShowNowPlayingArt(null, fade: false);
         }
 

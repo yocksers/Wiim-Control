@@ -65,6 +65,7 @@ sealed partial class WiimController
             ? ServiceQualityOf(infoTask.Result, Clean(JsonField(status, "vendor")) ?? string.Empty)
             : string.Empty;
         string fileFormat = infoArrived && IsNetworkMode(mode) ? LibraryFormatOf(Child(infoTask.Result, "TrackURI")) : string.Empty;
+        string station = infoArrived && IsNetworkMode(mode) ? RadioStationOf(Child(infoTask.Result, "TrackMetaData")) : string.Empty;
         if (infoArrived && IsNetworkMode(mode) && TransportTimes(infoTask.Result) is { } times)
         {
             duration = times.DurationMs;
@@ -99,7 +100,7 @@ sealed partial class WiimController
             Math.Max(0, bitRate),
             bluetooth,
             sleepTask.Result,
-            Vendor: Clean(JsonField(status, "vendor")) ?? string.Empty) { PositionAt = positionAt, AudioFormat = audioFormat, ServiceQuality = serviceQuality, FileFormat = fileFormat }).ConfigureAwait(false));
+            Vendor: Clean(JsonField(status, "vendor")) ?? string.Empty) { PositionAt = positionAt, AudioFormat = audioFormat, ServiceQuality = serviceQuality, FileFormat = fileFormat, StationName = station }).ConfigureAwait(false));
     }
 
     private static readonly TimeSpan TransportTimesTimeout = TimeSpan.FromSeconds(3);
@@ -324,7 +325,9 @@ sealed partial class WiimController
 
     internal const string GroupQualityNote = "Group: 48 kHz, 16-bit";
 
-    internal static string Quality(DeviceStatus status, bool grouped = false)
+    internal static bool IsLive(DeviceStatus status) => status.IsPlaying && IsInternetRadio(status);
+
+    internal static string Quality(DeviceStatus status, bool grouped = false, bool compact = false)
     {
         var parts = new List<string>();
         if (status.AudioFormat.Length > 0) parts.Add(status.AudioFormat);
@@ -332,8 +335,9 @@ sealed partial class WiimController
         if (status.ServiceQuality.Length > 0) parts.Add(status.ServiceQuality);
         if (status.SampleRate > 0) parts.Add((status.SampleRate / 1000.0).ToString("0.#", CultureInfo.InvariantCulture) + " kHz");
         if (status.SampleRate > 0 && status.BitDepth > 0) parts.Add($"{status.BitDepth}-bit");
-        if (status.BitRate > 0) parts.Add($"{status.BitRate} kbps");
-        if (status.ServiceQuality.Length == 0 && status.AudioFormat.Length == 0 && LosslessTag(status) is { Length: > 0 } tag) parts.Add(tag);
+        if (!compact && status.BitRate > 0) parts.Add($"{status.BitRate} kbps");
+        if (IsLive(status)) parts.Add("Live");
+        if (status.ServiceQuality.Length == 0 && status.AudioFormat.Length == 0 && LosslessTag(status) is { Length: > 0 } tag) parts.Add(compact ? "Lossless" : tag);
         if (grouped && (status.SampleRate > CdMaxSampleRate || status.BitDepth > CdBitDepth)) parts.Add(GroupQualityNote);
         return string.Join("  ·  ", parts);
     }
@@ -358,17 +362,17 @@ sealed partial class WiimController
         return source.Length > 0 ? $"With {leader}  ·  {source}" : $"With {leader}";
     }
 
-    internal (string Title, string Artist, string Detail) NowPlayingTexts(DeviceStatus status, string leaderIp, bool following)
+    internal (string Title, string Artist, string Detail) NowPlayingTexts(DeviceStatus status, string leaderIp, bool following, bool compact = false)
     {
         string source = SourceText(status, leaderIp, following);
         if (!following && status.Title.Length == 0 && InputOfMode(status.Mode) is { } input && input != "wifi")
         {
             string subtitle = input == "bluetooth" && status.BluetoothName.Length > 0 ? status.BluetoothName
                 : status.IsPlaying ? "Playing" : "Not playing";
-            return (InputName(leaderIp, input), subtitle, Quality(status, following || IsGrouped(leaderIp)));
+            return (InputName(leaderIp, input), subtitle, Quality(status, following || IsGrouped(leaderIp), compact));
         }
         string title = TitleText(status, source);
-        return (title, ArtistText(status, title), DetailText(status, source, following || IsGrouped(leaderIp)));
+        return (title, ArtistText(status, title), DetailText(status, source, following || IsGrouped(leaderIp), compact));
     }
 
     internal static string TitleText(DeviceStatus status, string source) =>
@@ -378,11 +382,13 @@ sealed partial class WiimController
 
     internal static string ArtistText(DeviceStatus status, string? title) =>
         string.Join("  ·  ", new[] { status.Artist.Trim(), status.Album.Trim() }
-            .Where(t => t.Length > 0 && !t.Equals(title?.Trim(), StringComparison.OrdinalIgnoreCase))
+            .Where(t => t.Length > 0 && !t.Equals(title?.Trim(), StringComparison.OrdinalIgnoreCase) &&
+                        !t.Equals(InternetRadioAlbum, StringComparison.OrdinalIgnoreCase) &&
+                        !(IsInternetRadio(status) && t.Equals(RadioStation(status), StringComparison.OrdinalIgnoreCase)))
             .Distinct(StringComparer.OrdinalIgnoreCase));
 
-    internal static string DetailText(DeviceStatus status, string source, bool grouped = false) =>
-        string.Join("  ·  ", new[] { source, Quality(status, grouped) }.Where(t => t.Length > 0));
+    internal static string DetailText(DeviceStatus status, string source, bool grouped = false, bool compact = false) =>
+        string.Join("  ·  ", new[] { source, Quality(status, grouped, compact) }.Where(t => t.Length > 0));
 
     internal static string NowPlayingLine(DeviceStatus status)
     {

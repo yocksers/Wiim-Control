@@ -439,7 +439,7 @@ sealed partial class WiimController
     private void ShowVolumeOsd(int volume, bool muted) => Dispatcher.UIThread.Post(() =>
     {
         _osd ??= new VolumeOsdWindow();
-        _osd.ShowVolume(volume, muted, _osdCorner, _osdDurationMs, _nowPlayingText, _osdScalePercent / 100.0);
+        _osd.ShowVolume(volume, muted, _osdCorner, _osdDurationMs, _nowPlayingText, _osdScalePercent / 100.0, LoudnessActive(_deviceIp));
     });
 
     private void SyncTrayCheckboxes()
