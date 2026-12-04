@@ -118,7 +118,7 @@ sealed partial class WiimController
             if (_npControlPanel is not { } panel || _npControlCard is not { } card) return;
             var style = NpStyle;
             bool under = _owner.NowPlayingControlsUnder && CanPlaceControlsUnder(style);
-            Decorator host = style == NowPlayingStyle.Ambient ? _npAmbientControls : IsSplit(style) ? _npSplitControls : card;
+            Decorator host = style == NowPlayingStyle.Ambient ? _npAmbientControls : card;
             UpdateNowPlayingCards();
             _npUnder.Margin = new Thickness(ShadowRoom.Left + (style == NowPlayingStyle.Mascot ? MascotCoverLeft : 0), UnderControlsGap - ShadowRoom.Bottom,
                 ShadowRoom.Right, ShadowRoom.Bottom);

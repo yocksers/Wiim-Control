@@ -103,7 +103,7 @@ sealed partial class WiimController
         {
             UpdateNowPlayingCards();
             if (_npParts is not { } p) return;
-            var layout = NpStyle is NowPlayingStyle.BigVinyl or NowPlayingStyle.Reel or NowPlayingStyle.VuMeters or NowPlayingStyle.StereoAnalyzer
+            var layout = NpStyle is NowPlayingStyle.BigVinyl or NowPlayingStyle.Reel or NowPlayingStyle.VuMeters or NowPlayingStyle.StereoAnalyzer or NowPlayingStyle.Split
                 ? NpStyle : NowPlayingStyle.Cover;
             var controls = _owner.NowPlayingControlsStyle;
             bool under = _owner.NowPlayingControlsUnder && CanPlaceControlsUnder(NpStyle);
@@ -146,6 +146,13 @@ sealed partial class WiimController
                         ? [p.PositionRow, p.ButtonBar, p.VolumeRow]
                         : [p.ButtonBar, p.PositionRow, p.VolumeRow]);
                 }
+                else if (layout == NowPlayingStyle.Split)
+                {
+                    _npSplitText.Children.AddRange(info);
+                    _npSplitRows.Children.AddRange(controls == NowPlayingControlsStyle.Classic
+                        ? [p.PositionRow, p.ButtonBar, p.VolumeRow]
+                        : [p.ButtonBar, p.PositionRow, p.VolumeRow]);
+                }
                 else if (layout == NowPlayingStyle.Reel)
                 {
                     _npReelTop.Children.AddRange(info);
@@ -174,6 +181,8 @@ sealed partial class WiimController
             _npUnderPanel.Children.Clear();
             _npVuBottom.Children.Clear();
             _npStereoInfo.Children.Clear();
+            _npSplitText.Children.Clear();
+            _npSplitRows.Children.Clear();
         }
 
         private static void Detach(Control control)

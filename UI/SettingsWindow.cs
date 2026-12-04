@@ -396,6 +396,10 @@ sealed partial class WiimController
             Reloaded += _eq.FillEqAmpCombo;
             var eqPage = new LazyPage(_eq.Build, () => _ = _eq.RefreshEqAsync());
             _eqPageRef = eqPage;
+            eqPage.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == IsVisibleProperty && eqPage.IsVisible && eqPage.Child != null) _ = _eq.RefreshEqAsync();
+            };
             Reloaded += _eq.FillRoomFitAmpCombo;
             var roomFitPage = new LazyPage(_eq.BuildRoomFit, () => _ = _eq.RefreshRoomFitAsync());
             var mediaKeys = new MediaKeysPage(this);

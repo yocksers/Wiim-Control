@@ -8,9 +8,11 @@ sealed partial class WiimController
 {
     private static readonly TimeSpan OwnChangeQuiet = TimeSpan.FromSeconds(3);
     private readonly ConcurrentDictionary<string, DateTime> _ownEqChanges = new();
+    private static readonly AsyncLocal<bool> BackgroundEqWrite = new();
 
     private void NoteOwnEqChange(string ip, string command)
     {
+        if (BackgroundEqWrite.Value) return;
         if (command.StartsWith("EQGet", StringComparison.Ordinal) || command.StartsWith("EQv2Get", StringComparison.Ordinal)) return;
         _ownEqChanges[ip] = DateTime.UtcNow;
     }
@@ -45,6 +47,9 @@ sealed partial class WiimController
                 break;
         }
     }
+
+    private void EqualizerChangedBehindPage(string ip) =>
+        Dispatcher.UIThread.Post(() => Settle($"{ip}|eq", () => _settingsWindow?.OnEqualizerChanged(ip)));
 
     private void Settle(string key, Action action)
     {

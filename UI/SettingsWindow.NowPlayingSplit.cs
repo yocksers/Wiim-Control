@@ -11,14 +11,20 @@ sealed partial class WiimController
     private sealed partial class SettingsWindow
     {
         private const double SplitColumnWidth = 600;
-        private static readonly Thickness SplitTextMargin = new(60, 90, 60, 60);
+        private static readonly Thickness SplitTextMargin = new(60, 90, 60, 30);
+        private static readonly Thickness SplitControlsMargin = new(60, 0, 60, 40);
 
         private readonly Grid _npSplit = new() { ColumnDefinitions = new ColumnDefinitions("*,*"), IsVisible = false };
-        private readonly Border _npSplitControls = new() { Width = SplitColumnWidth };
+        private readonly StackPanel _npSplitText = new() { Width = SplitColumnWidth };
+        private readonly StackPanel _npSplitRows = new() { Width = SplitColumnWidth };
         private readonly FlipClock _npSplitClock = new() { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 56) };
         private readonly Viewbox _npSplitRight = new()
         {
             Stretch = Stretch.Uniform, Margin = SplitTextMargin, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+        };
+        private readonly Viewbox _npSplitBottom = new()
+        {
+            Stretch = Stretch.Uniform, Margin = SplitControlsMargin, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom
         };
 
         private static bool IsSplit(NowPlayingStyle style) => style == NowPlayingStyle.Split;
@@ -29,10 +35,13 @@ sealed partial class WiimController
             var old = new Rectangle { Opacity = 0, IsHitTestVisible = false };
             _npArtShapes.Add((art, old));
             _npSplit.Children.Add(new Panel { ClipToBounds = true, Children = { art, old } });
-            _npSplitRight.Child = new StackPanel { Width = SplitColumnWidth, Children = { _npSplitClock, _npSplitControls } };
+            _npSplitRight.Child = new StackPanel { Width = SplitColumnWidth, Children = { _npSplitClock, _npSplitText } };
+            _npSplitBottom.Child = _npSplitRows;
             ApplySplitClock();
-            Grid.SetColumn(_npSplitRight, 1);
-            _npSplit.Children.Add(_npSplitRight);
+            var right = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Children = { _npSplitRight, _npSplitBottom } };
+            Grid.SetRow(_npSplitBottom, 1);
+            Grid.SetColumn(right, 1);
+            _npSplit.Children.Add(right);
         }
 
         private void ApplySplitClock()
@@ -48,7 +57,10 @@ sealed partial class WiimController
             return Task.CompletedTask;
         }
 
-        private void LayoutSplitText(double lyricsWidth) =>
+        private void LayoutSplitText(double lyricsWidth)
+        {
             _npSplitRight.Margin = SplitTextMargin + new Thickness(0, 0, lyricsWidth, 0);
+            _npSplitBottom.Margin = SplitControlsMargin + new Thickness(0, 0, lyricsWidth, 0);
+        }
     }
 }

@@ -259,6 +259,7 @@ sealed partial class WiimController
 
     private async Task ApplyLoudnessAsync(string ip)
     {
+        BackgroundEqWrite.Value = true;
         if (!_loudnessRunning.Add(ip))
         {
             _loudnessAgain.Add(ip);
@@ -294,6 +295,7 @@ sealed partial class WiimController
                     ok = await WriteLoudnessBandsAsync(ip, target.Source, target.Split, settings, low, high);
                     if (ok) _loudnessTargets[ip] = target with { Low = low, High = high };
                     else _loudnessTargets.Remove(ip);
+                    EqualizerChangedBehindPage(ip);
                 }
                 SetLoudnessStatus(ip, ok
                     ? $"{(settings.Fixed ? "Fixed level" : $"Volume {volume}")} on {InputName(ip, target.Source)}: {LoudnessEffect(bass, treble, settings.CutMids)}"
@@ -310,6 +312,7 @@ sealed partial class WiimController
 
     private async Task ClearLoudnessAsync(string ip, LoudnessSettings old, LoudnessSettings? next = null)
     {
+        BackgroundEqWrite.Value = true;
         _loudnessTargets.Remove(ip);
         var sources = _loudnessSources.GetValueOrDefault(ip)?.ToList() ?? [];
         if ((await GetEqStateAsync(ip))?.Source is { Length: > 0 } playing && !sources.Contains(playing)) sources.Add(playing);
@@ -325,6 +328,7 @@ sealed partial class WiimController
         }
         _loudnessSources.Remove(ip);
         _loudnessTargets.Remove(ip);
+        EqualizerChangedBehindPage(ip);
         if (next == null)
         {
             SetLoudnessStatus(ip, string.Empty);
@@ -339,6 +343,7 @@ sealed partial class WiimController
 
     private async Task ResetLoudnessBandsAsync(string ip, LoudnessSettings settings, List<string> sources, LoudnessTarget? target)
     {
+        BackgroundEqWrite.Value = true;
         if (target != null && !sources.Contains(target.Source)) sources.Add(target.Source);
         if (sources.Count == 0 && (await GetEqStateAsync(ip).ConfigureAwait(false))?.Source is { Length: > 0 } playing) sources.Add(playing);
         var low = new PeqBand(PeqFilter.LowShelf, LoudnessBassFrequency, LoudnessBassQ, 0);
