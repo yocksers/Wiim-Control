@@ -10,7 +10,7 @@ sealed record LoudnessSettings(bool On, int Reference, int Strength, int BassBan
 
 sealed partial class WiimController
 {
-    private sealed record LoudnessTarget(string Source, bool Split, PeqBand Low, PeqBand High, DateTime Checked);
+    private sealed record LoudnessTarget(string Source, bool Split, PeqBand Low, PeqBand High);
 
     internal const double LoudnessBassFrequency = 180;
     internal const double LoudnessTrebleFrequency = 10000;
@@ -27,7 +27,7 @@ sealed partial class WiimController
     internal const int LoudnessMaxLevel = 40;
     private static readonly TimeSpan LoudnessMinGap = TimeSpan.FromSeconds(1.5);
     private static readonly TimeSpan LoudnessSettle = TimeSpan.FromMilliseconds(350);
-    private static readonly TimeSpan LoudnessTargetLife = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan LoudnessWriteEcho = TimeSpan.FromSeconds(2.5);
     private static readonly TimeSpan LoudnessOwnEcho = TimeSpan.FromSeconds(1.5);
     private static readonly TimeSpan LoudnessExitWait = TimeSpan.FromSeconds(4);
     private static readonly TimeSpan LoudnessWatchInterval = TimeSpan.FromSeconds(4);
@@ -54,32 +54,7 @@ sealed partial class WiimController
 
     private bool _loudnessAccepted;
 
-    private bool _loudnessShown;
-
-    private bool LoudnessActive(string ip) => _loudnessShown && _loudnessAccepted && LoudnessFor(ip).On;
-
-    internal bool LoudnessShown
-    {
-        get => _loudnessShown;
-        set
-        {
-            if (_loudnessShown == value) return;
-            var active = _knownDevices.Where(d => LoudnessActive(d.Ip)).ToList();
-            _loudnessShown = value;
-            SaveConfig();
-            if (value)
-            {
-                StartLoudnessWatch();
-                foreach (var device in _knownDevices.Where(d => LoudnessActive(d.Ip)).ToList()) RequestLoudness(device.Ip, null);
-            }
-            else
-            {
-                StartLoudnessWatch();
-                foreach (var device in active) _ = ClearLoudnessAsync(device.Ip, LoudnessFor(device.Ip));
-            }
-            Avalonia.Threading.Dispatcher.UIThread.Post(() => _settingsWindow?.OnLoudnessShownChanged());
-        }
-    }
+    private bool LoudnessActive(string ip) => _loudnessAccepted && LoudnessFor(ip).On;
 
     internal bool LoudnessAccepted
     {
@@ -156,8 +131,6 @@ sealed partial class WiimController
             if (!int.TryParse(JsonField(status, "vol"), out int volume) || !int.TryParse(JsonField(status, "mode"), out int mode)) continue;
             bool known = _loudnessSeen.TryGetValue(device.Ip, out var seen);
             _loudnessSeen[device.Ip] = (volume, mode);
-            if (_loudnessTargets.TryGetValue(device.Ip, out var target) && DateTime.UtcNow - target.Checked > LoudnessTargetLife)
-                _loudnessTargets.Remove(device.Ip);
             if (known && seen.Mode != mode) _loudnessTargets.Remove(device.Ip);
             if (!known || seen != (volume, mode) || !_loudnessTargets.ContainsKey(device.Ip)) RequestLoudness(device.Ip, volume);
         }
@@ -168,6 +141,13 @@ sealed partial class WiimController
         _loudnessOwnChange[ip] = DateTime.UtcNow;
         RequestLoudness(ip, volume, settle: true);
     });
+
+    private void LoudnessEqEvent(string ip)
+    {
+        if (_loudnessLastWrite.TryGetValue(ip, out var written) && DateTime.UtcNow - written < LoudnessWriteEcho) return;
+        if (!_loudnessTargets.Remove(ip)) return;
+        RequestLoudness(ip, null, settle: true);
+    }
 
     private void LoudnessVolumeEvent(string ip, int volume)
     {
@@ -232,7 +212,7 @@ sealed partial class WiimController
 
     private async Task<LoudnessTarget?> CachedLoudnessTargetAsync(string ip, LoudnessSettings settings)
     {
-        if (_loudnessTargets.TryGetValue(ip, out var cached) && DateTime.UtcNow - cached.Checked < LoudnessTargetLife) return cached;
+        if (_loudnessTargets.TryGetValue(ip, out var cached)) return cached;
         if (await LoudnessTargetAsync(ip) is not { } found)
         {
             _loudnessTargets.Remove(ip);
@@ -241,7 +221,7 @@ sealed partial class WiimController
         var bands = found.Peq.Split ? found.Peq.Left : found.Peq.Stereo;
         int bass = settings.BassBand - 1, treble = settings.TrebleBand - 1;
         if (bands.Length <= Math.Max(bass, treble)) return null;
-        var target = new LoudnessTarget(found.Source, found.Peq.Split, bands[bass], bands[treble], DateTime.UtcNow);
+        var target = new LoudnessTarget(found.Source, found.Peq.Split, bands[bass], bands[treble]);
         _loudnessTargets[ip] = target;
         return target;
     }

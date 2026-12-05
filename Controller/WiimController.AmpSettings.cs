@@ -9,12 +9,13 @@ sealed partial class WiimController
     internal async Task<AmpSettings?> GetAmpSettingsAsync(string ip, string? screenInput = null, bool experimental = false, bool formats = false,
         bool remote = false)
     {
-        var remoteTask = remote ? SendToDeviceAsync(ip, "getblehidstatus") : Task.FromResult<string?>(null);
-        var remoteStepTask = remote ? SendToDeviceAsync(ip, "get_remote_volume_step") : Task.FromResult<string?>(null);
-        var tvStepTask = remote ? SendToDeviceAsync(ip, "get_cec_volume_step") : Task.FromResult<string?>(null);
-        var experimentalTask = experimental ? GetExperimentalAsync(ip) : Task.FromResult<ExperimentalSettings?>(null);
-        var formatsTask = formats ? GetFormatsAsync(ip) : Task.FromResult(new List<string>());
-        var statusEx = SendToDeviceAsync(ip, "getStatusEx");
+        var statusEx = await SendToDeviceAsync(ip, "getStatusEx").ConfigureAwait(false);
+        if (statusEx == null)
+        {
+            await Task.Delay(StatusRetryDelay).ConfigureAwait(false);
+            statusEx = await SendToDeviceAsync(ip, "getStatusEx").ConfigureAwait(false);
+        }
+        if (statusEx == null) return null;
         var led = SendToDeviceAsync(ip, "LED_SWITCH_GET");
         var volumeLight = SendToDeviceAsync(ip, "VOL_LED_SWITCH_GET");
         var buttons = SendToDeviceAsync(ip, "Button_Enable_GET");
@@ -25,14 +26,18 @@ sealed partial class WiimController
         var network = GetNetworkSettingsAsync(ip);
         var prompts = SendToDeviceAsync(ip, "getLowPriorityPromptDisable");
         var autoUpdate = SendToDeviceAsync(ip, "getMVRemoteAutoOTAEnable");
-        await Task.WhenAll(statusEx, led, volumeLight, buttons, screen, screenUi, wallpapers, alarms,
-            network, prompts, autoUpdate, experimentalTask, formatsTask, remoteTask, remoteStepTask, tvStepTask).ConfigureAwait(false);
-        if (statusEx.Result == null) return null;
-        NoteFirmwareStatus(ip, statusEx.Result);
-        var promptLanguage = ParsePromptLanguageChoice(statusEx.Result);
+        await Task.WhenAll(led, volumeLight, buttons, screen, screenUi, wallpapers, alarms, network, prompts, autoUpdate).ConfigureAwait(false);
+        var remoteTask = remote ? SendToDeviceAsync(ip, "getblehidstatus") : Task.FromResult<string?>(null);
+        var remoteStepTask = remote ? SendToDeviceAsync(ip, "get_remote_volume_step") : Task.FromResult<string?>(null);
+        var tvStepTask = remote ? SendToDeviceAsync(ip, "get_cec_volume_step") : Task.FromResult<string?>(null);
+        var experimentalTask = experimental ? GetExperimentalAsync(ip, statusEx) : Task.FromResult<ExperimentalSettings?>(null);
+        var formatsTask = formats ? GetFormatsAsync(ip) : Task.FromResult(new List<string>());
+        await Task.WhenAll(experimentalTask, formatsTask, remoteTask, remoteStepTask, tvStepTask).ConfigureAwait(false);
+        NoteFirmwareStatus(ip, statusEx);
+        var promptLanguage = ParsePromptLanguageChoice(statusEx);
 
         return new AmpSettings(
-            int.TryParse(JsonField(statusEx.Result, "max_volume"), out int max) ? max : null,
+            int.TryParse(JsonField(statusEx, "max_volume"), out int max) ? max : null,
             null,
             null,
             ParseInt(led.Result) is { } l ? l == 1 : null,
@@ -47,10 +52,10 @@ sealed partial class WiimController
             ParseScreen(screen.Result) == null ? ParseInt(volumeLight.Result) : null,
             screenUi.Result,
             wallpapers.Result,
-            ParseDeviceInfo(statusEx.Result),
+            ParseDeviceInfo(statusEx),
             alarms.Result,
             null,
-            ParseNetworkInfo(statusEx.Result, network.Result),
+            ParseNetworkInfo(statusEx, network.Result),
             null,
             int.TryParse(JsonField(remoteStepTask.Result, "remote_volume_step"), out int remoteStep) ? remoteStep : null,
             null,
@@ -68,6 +73,8 @@ sealed partial class WiimController
             Remote: ParseRemoteStatus(remoteTask.Result),
             TvRemoteVolumeStep: int.TryParse(JsonField(tvStepTask.Result, "cec_volume_step"), out int tvStep) ? tvStep : null);
     }
+
+    private static readonly TimeSpan StatusRetryDelay = TimeSpan.FromMilliseconds(400);
 
     internal async Task<InputsPage> GetInputsPageAsync(string ip)
     {

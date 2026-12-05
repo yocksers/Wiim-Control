@@ -136,9 +136,9 @@ sealed partial class WiimController
     internal static string SyncDelayText(double ms, bool micro) =>
         micro ? Math.Round(ms, 2, MidpointRounding.AwayFromZero).ToString("0.##", CultureInfo.InvariantCulture) : Math.Round(ms).ToString(CultureInfo.InvariantCulture);
 
-    internal async Task<ExperimentalSettings?> GetExperimentalAsync(string ip)
+    internal async Task<ExperimentalSettings?> GetExperimentalAsync(string ip, string? knownStatus = null)
     {
-        var statusEx = SendToDeviceAsync(ip, "getStatusEx");
+        var statusEx = knownStatus != null ? Task.FromResult<string?>(knownStatus) : SendToDeviceAsync(ip, "getStatusEx");
         var capability = SendToDeviceAsync(ip, "GetAcousticCapability");
         var trigger = SendToDeviceAsync(ip, "getTriggeroutStatus");
         var triggerReboot = SendToDeviceAsync(ip, "triggerOnByRebootGet");

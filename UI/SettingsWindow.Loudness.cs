@@ -103,17 +103,17 @@ sealed partial class WiimController
                     {
                         Card("Warning",
                             new TextBlock { Text = "This feature is experimental!", FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) },
-                            Muted("Change the volume in smaller steps. The bass boost for a low volume takes a moment to be lowered, so jumping " +
-                                  "quickly to a much higher volume can give a strong bass for a short while."),
+                            Muted("Loudness takes a moment to follow volume changes, so quick jumps can sound bass-heavy for a short while. " +
+                                  "This is strongest with Boost bass and treble."),
                             new TextBlock
                             {
-                                Text = "Loudness requires the use of PEQ, so any other EQ settings will not work while loudness is on.",
+                                Text = "Loudness uses PEQ, so other EQ settings don't apply while loudness is on.",
                                 Classes = { "muted" }, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0)
                             },
                             new TextBlock
                             {
-                                Text = "By pressing the button and activating loudness you understand how it works and that the delay this feature causes " +
-                                       "can cause excessive bass when changing volume quickly.",
+                                Text = "By pressing the button and turning on loudness, you understand how it works and that its short delay can make " +
+                                       "the sound bass-heavy when the volume changes quickly.",
                                 TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 10)
                             },
                             _accept, _accepted),

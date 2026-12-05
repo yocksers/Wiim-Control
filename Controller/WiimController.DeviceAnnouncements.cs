@@ -34,6 +34,7 @@ sealed partial class WiimController
         switch (category)
         {
             case "equaliser":
+                LoudnessEqEvent(ip);
                 if (!ChangedEqJustNow(ip)) Settle($"{ip}|eq", () => _settingsWindow?.OnEqualizerChanged(ip));
                 break;
             case "hardware" when Prop(body, "output_mode").ValueKind == JsonValueKind.String:
