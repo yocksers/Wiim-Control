@@ -34,7 +34,7 @@ sealed partial class WiimController
             private Control? _settingsRows;
             private bool _filling;
             private readonly Button _accept = Pill("I understand", accent: true);
-            private readonly TextBlock _accepted = new() { Text = "You've accepted this. Loudness can be turned on below.", Classes = { "accent" }, TextWrapping = TextWrapping.Wrap };
+            private Border? _warning;
 
             private string? Ip => AmpOf(_cboDevice);
 
@@ -84,7 +84,7 @@ sealed partial class WiimController
                         (_levelRow = LabeledRow("Listening level", levelRow)),
                         LabeledRow("Strength", strengthRow),
                         ToggleRow("Cut the mids", _chkCutMids),
-                        Muted("Lowers the midrange instead of boosting bass and treble to avoid clipping - Recommended option."),
+                        RecommendedText(),
                         ToggleRow("Boost bass and treble", _chkBoost),
                         new TextBlock
                         {
@@ -101,7 +101,7 @@ sealed partial class WiimController
                 {
                     Children =
                     {
-                        Card("Warning",
+                        (_warning = Card("Warning",
                             new TextBlock { Text = "This feature is experimental!", FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) },
                             Muted("Loudness takes a moment to follow volume changes, so quick jumps can sound bass-heavy for a short while. " +
                                   "This is strongest with Boost bass and treble."),
@@ -116,8 +116,9 @@ sealed partial class WiimController
                                        "the sound bass-heavy when the volume changes quickly.",
                                 TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 10)
                             },
-                            _accept, _accepted),
-                        Card("Loudness", ToggleRow("Loudness compensation", _chkOn), _settingsRows, _effect)
+                            _accept)),
+                        Card("Loudness", ToggleRow("Loudness compensation", _chkOn),
+                            Muted("Please note that GEQ will not be available while this feature is enabled."), _settingsRows, _effect)
                     }
                 };
                 var page = window.Page("Loudness", _status, [_cboDevice], body);
@@ -126,6 +127,7 @@ sealed partial class WiimController
                     if (e.Property != Visual.IsVisibleProperty || !page.IsVisible) return;
                     FillDevices();
                 };
+                ShowAccepted();
                 FillDevices();
                 return page;
             }
@@ -133,8 +135,7 @@ sealed partial class WiimController
             private void ShowAccepted()
             {
                 bool accepted = window._owner.LoudnessAccepted;
-                _accept.IsVisible = !accepted;
-                _accepted.IsVisible = accepted;
+                if (_warning != null) _warning.IsVisible = !accepted;
                 _chkOn.IsEnabled = accepted;
                 ToolTip.SetTip(_chkOn, accepted
                     ? "Add bass and treble as the volume goes down, so music sounds balanced at low volume"
@@ -183,6 +184,15 @@ sealed partial class WiimController
                 (_cboBass.SelectedItem as ComboBoxItem)?.Tag as int? ?? LoudnessSettings.Default.BassBand,
                 (_cboTreble.SelectedItem as ComboBoxItem)?.Tag as int? ?? LoudnessSettings.Default.TrebleBand,
                 (_cboMode.SelectedItem as ComboBoxItem)?.Tag is true, _level!.Value, _chkCutMids.IsChecked == true);
+
+            private static TextBlock RecommendedText()
+            {
+                var text = new TextBlock { Classes = { "muted" }, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 6) };
+                text.Inlines ??= [];
+                text.Inlines.Add(new Avalonia.Controls.Documents.Run("Lowers the midrange instead of boosting bass and treble to avoid clipping - "));
+                text.Inlines.Add(new Avalonia.Controls.Documents.Run("Recommended") { Foreground = Palette.AccentText });
+                return text;
+            }
 
             private void PickCurve(bool cutMids)
             {
