@@ -76,6 +76,20 @@ sealed partial class WiimController
         SpotifyCommandAsync(HttpMethod.Post, $"/playlists/{Uri.EscapeDataString(playlistId)}/items",
             new Dictionary<string, object> { ["uris"] = uris.Take(SpotifyQueueMost).ToList() });
 
+    internal async Task<(SpotifyItem? Playlist, string? Problem)> SpotifyCreatePlaylistAsync(string name)
+    {
+        var body = new Dictionary<string, object> { ["name"] = name, ["public"] = false };
+        var (status, reply) = await SpotifyCallAsync(HttpMethod.Post, "/me/playlists", body).ConfigureAwait(false);
+        if (status is 404 or 405)
+        {
+            if (_spotifyUserId.Length == 0 && await SpotifyGetAsync("/me").ConfigureAwait(false) is { } me) _spotifyUserId = SpotifyText(me, "id");
+            if (_spotifyUserId.Length > 0)
+                (status, reply) = await SpotifyCallAsync(HttpMethod.Post, $"/users/{Uri.EscapeDataString(_spotifyUserId)}/playlists", body).ConfigureAwait(false);
+        }
+        if (status is >= 200 and < 300 && reply is { } created && ParseSpotifyItem(created) is { } playlist) return (playlist, null);
+        return (null, SpotifyProblem(status, reply));
+    }
+
     internal async Task<List<SpotifyItem>?> SpotifyEditablePlaylistsAsync()
     {
         if (_spotifyUserId.Length == 0 && await SpotifyGetAsync("/me").ConfigureAwait(false) is { } me)

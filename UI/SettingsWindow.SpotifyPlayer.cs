@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Platform.Storage;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -40,6 +41,8 @@ sealed partial class WiimController
             private PathIcon _barShuffle = new();
             private PathIcon _barRepeat = new();
             private readonly Button _barDjPicks = Pill("Different picks");
+            private Button? _barQueue;
+            private const int QueueShown = 20;
 
             private Control BuildPlayerBar()
             {
@@ -54,6 +57,8 @@ sealed partial class WiimController
                 var play = PlayCircle(38, TogglePlayingAsync, light: true);
                 var (next, _) = BarButton(Icons.Next, "Next", () => CommandAsync(window._owner.SpotifyNextAsync));
                 var (repeat, repeatIcon) = BarButton(Icons.Repeat, "Repeat", CycleRepeatAsync);
+                var (queue, _) = BarButton(Icons.Queue, "Up next", ShowQueueAsync);
+                _barQueue = queue;
                 _barShuffle = shuffleIcon;
                 _barRepeat = repeatIcon;
                 _barPlay = (PathIcon)play.Child!;
@@ -70,13 +75,36 @@ sealed partial class WiimController
                 };
                 var controls = new StackPanel
                 {
-                    Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Children = { _barDjPicks, shuffle, previous, play, next, repeat }
+                    Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Children = { _barDjPicks, shuffle, previous, play, next, repeat, queue }
                 };
                 var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Children = { art, words, controls } };
                 Grid.SetColumn(words, 1);
                 Grid.SetColumn(controls, 2);
                 _playerBar.Child = grid;
                 return _playerBar;
+            }
+
+            private async Task ShowQueueAsync()
+            {
+                if (_barQueue is not { } anchor) return;
+                var queue = await window._owner.SpotifyQueueListAsync();
+                if (queue == null)
+                {
+                    await Dialogs.MessageAsync(window, "Spotify didn't answer. Check your internet connection and try again.", window._scale);
+                    return;
+                }
+                static string Line(SpotifyItem item) => item.Subtitle.Length > 0 ? $"{item.Name}  ·  {item.Subtitle}" : item.Name;
+                var choices = new List<DropdownChoice>();
+                if (queue.Current is { } current)
+                {
+                    choices.Add(DropdownHeading("Now playing"));
+                    choices.Add(new DropdownChoice(Line(current), true, false, () => Task.CompletedTask));
+                }
+                choices.Add(DropdownHeading("Next up"));
+                if (queue.Next.Count == 0) choices.Add(new DropdownChoice("Nothing queued", false, false, () => Task.CompletedTask));
+                foreach (var item in queue.Next.Take(QueueShown))
+                    choices.Add(new DropdownChoice(Line(item), false, false, () => Task.CompletedTask));
+                if (anchor.GetVisualRoot() != null) window.ShowDropdown(anchor, choices);
             }
 
             private static (Button Button, PathIcon Icon) BarButton(StreamGeometry icon, string tip, Func<Task> click)
@@ -260,7 +288,7 @@ sealed partial class WiimController
                 };
             }
 
-            private Button MoreButton(SpotifyItem track, bool inAlbum)
+            private Button MoreButton(SpotifyItem track, bool inAlbum, int? playlistPosition = null)
             {
                 var (more, icon) = IconButton(Icons.More);
                 icon.Width = icon.Height = 18;
@@ -269,11 +297,11 @@ sealed partial class WiimController
                 more.HorizontalAlignment = HorizontalAlignment.Right;
                 ToolTip.SetTip(more, $"More options for {track.Name}");
                 more.Tapped += (_, e) => e.Handled = true;
-                more.Click += async (_, _) => await ShowTrackMenuAsync(more, track, inAlbum);
+                more.Click += async (_, _) => await ShowTrackMenuAsync(more, track, inAlbum, playlistPosition);
                 return more;
             }
 
-            private async Task ShowTrackMenuAsync(Control anchor, SpotifyItem track, bool inAlbum)
+            private async Task ShowTrackMenuAsync(Control anchor, SpotifyItem track, bool inAlbum, int? playlistPosition = null)
             {
                 bool episode = track.Kind == "episode";
                 bool saved = await window._owner.SpotifySavedAsync(track.Uri) == true;
@@ -288,6 +316,13 @@ sealed partial class WiimController
                 if (!inAlbum && track.AlbumId.Length > 0)
                     choices.Add(DropdownAction("Go to album", () => OpenAsync(new SpotifyItem("album", track.AlbumId, $"spotify:album:{track.AlbumId}", track.Album, string.Empty, string.Empty))));
                 choices.Add(DropdownAction(episode ? "Copy episode link" : "Copy song link", () => CopyLinkAsync(track)));
+                if (playlistPosition is int position && _editingPlaylist is { } playlist)
+                {
+                    choices.Add(DropdownHeading(playlist.Name));
+                    if (position > 0) choices.Add(DropdownAction("Move up", () => MoveInPlaylistAsync(playlist, track, position, position - 1)));
+                    if (position < _editingCount - 1) choices.Add(DropdownAction("Move down", () => MoveInPlaylistAsync(playlist, track, position, position + 1)));
+                    choices.Add(DropdownAction("Remove from this playlist", () => RemoveFromPlaylistAsync(playlist, track)));
+                }
                 window.ShowDropdown(anchor, choices);
             }
 
@@ -299,6 +334,18 @@ sealed partial class WiimController
                     choices.Add(DropdownAction("Add to queue", () => CommandAsync(() => window._owner.SpotifyQueueAsync(uris), $"Added {shown.Name} to the queue")));
                 if (shown.Kind is "album" && uris.Count > 0)
                     choices.Add(DropdownAction("Add to playlist…", () => ShowPlaylistPickerAsync(anchor, uris, shown.Name)));
+                if (window._owner.SpotifyCanEdit(shown))
+                {
+                    choices.Add(DropdownAction("Edit details…", () => EditPlaylistAsync(shown)));
+                    choices.Add(DropdownAction("Change picture…", () => ChangeCoverAsync(shown)));
+                }
+                if (shown.Kind == "artist")
+                {
+                    bool following = await window._owner.SpotifySavedAsync(shown.Uri) == true;
+                    choices.Add(DropdownAction(following ? "Unfollow" : "Follow",
+                        () => CommandAsync(() => window._owner.SpotifyFollowArtistAsync(shown.Id, !following),
+                            following ? $"Unfollowed {shown.Name}" : $"Following {shown.Name}")));
+                }
                 if (shown.Kind is "album" or "playlist" or "show")
                 {
                     bool saved = await window._owner.SpotifySavedAsync(shown.Uri) == true;
@@ -311,6 +358,111 @@ sealed partial class WiimController
                 choices.Add(DropdownAction("Copy link", () => CopyLinkAsync(shown)));
                 if (shown.Kind is "album" or "playlist") choices.Add(DropdownAction("Save as preset…", () => SavePresetAsync(shown)));
                 window.ShowDropdown(anchor, choices);
+            }
+
+            private async Task EditPlaylistAsync(SpotifyItem playlist)
+            {
+                _status.Text = "Loading the playlist…";
+                var current = await window._owner.SpotifyPlaylistSettingsAsync(playlist.Id);
+                _status.Text = string.Empty;
+                if (current == null)
+                {
+                    await Dialogs.MessageAsync(window, "Spotify didn't answer. Check your internet connection and try again.", window._scale);
+                    return;
+                }
+                var name = new TextBox { Text = current.Name, Width = 360 };
+                var description = new TextBox { Text = current.Description, Width = 360, Height = 80, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap };
+                var isPublic = new ToggleSwitch { IsChecked = current.Public };
+                var collaborative = new ToggleSwitch { IsChecked = current.Collaborative };
+                isPublic.IsCheckedChanged += (_, _) => { if (isPublic.IsChecked == true) collaborative.IsChecked = false; };
+                collaborative.IsCheckedChanged += (_, _) => { if (collaborative.IsChecked == true) isPublic.IsChecked = false; };
+                var publicRow = ToggleRow("Public", isPublic);
+                ToolTip.SetTip(publicRow, "Anyone can find and play a public playlist. A private one is only shown to you and the people you share it with.");
+                var collaborativeRow = ToggleRow("Collaborative", collaborative);
+                ToolTip.SetTip(collaborativeRow, "People you share the playlist with can add and remove songs. Only private playlists can be collaborative.");
+                var content = new StackPanel
+                {
+                    Spacing = 6, Width = 380,
+                    Children =
+                    {
+                        new TextBlock { Text = "Edit playlist", FontWeight = FontWeight.SemiBold, FontSize = 16 },
+                        new TextBlock { Text = "Name", Classes = { "muted" } }, name,
+                        new TextBlock { Text = "Description", Classes = { "muted" } }, description,
+                        publicRow, collaborativeRow
+                    }
+                };
+                if (!await Dialogs.ChooseAsync(window, content, "Save", window._scale)) return;
+                string newName = name.Text?.Trim() ?? string.Empty;
+                if (newName.Length == 0)
+                {
+                    await Dialogs.MessageAsync(window, "A playlist needs a name.", window._scale);
+                    return;
+                }
+                var settings = new SpotifyPlaylistSettings(newName, description.Text?.Trim() ?? string.Empty, isPublic.IsChecked == true, collaborative.IsChecked == true);
+                _status.Text = $"Saving {newName}…";
+                string? problem = await window._owner.SpotifyEditPlaylistAsync(playlist.Id, settings);
+                _status.Text = problem == null ? $"Saved {newName}" : string.Empty;
+                if (problem != null)
+                {
+                    await Dialogs.MessageAsync(window, problem, window._scale);
+                    return;
+                }
+                await ReopenAsync(playlist with { Name = newName, Collaborative = settings.Collaborative && !settings.Public });
+            }
+
+            private async Task ChangeCoverAsync(SpotifyItem playlist)
+            {
+                var files = await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+                {
+                    Title = $"Choose a picture for {playlist.Name}", AllowMultiple = false,
+                    FileTypeFilter = [new FilePickerFileType("Pictures") { Patterns = ["*.jpg", "*.jpeg", "*.png", "*.bmp", "*.webp", "*.gif"] }, FilePickerFileTypes.All]
+                });
+                if (files.Count == 0) return;
+                byte[] data;
+                try
+                {
+                    await using var stream = await files[0].OpenReadAsync();
+                    using var copy = new MemoryStream();
+                    await stream.CopyToAsync(copy);
+                    data = copy.ToArray();
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    await Dialogs.MessageAsync(window, "Wiim Control couldn't open that file.", window._scale);
+                    return;
+                }
+                _status.Text = $"Uploading the picture for {playlist.Name}…";
+                string? problem = await window._owner.SpotifyPlaylistCoverAsync(playlist.Id, data);
+                _status.Text = problem == null ? $"Changed the picture of {playlist.Name}. Spotify can take a moment to show it." : string.Empty;
+                if (problem != null) await Dialogs.MessageAsync(window, problem, window._scale);
+                else DispatcherTimer.RunOnce(() => _ = ReopenAsync(playlist), TimeSpan.FromSeconds(3));
+            }
+
+            private async Task MoveInPlaylistAsync(SpotifyItem playlist, SpotifyItem track, int from, int to)
+            {
+                _status.Text = $"Moving {track.Name}…";
+                string? problem = await window._owner.SpotifyMoveInPlaylistAsync(playlist.Id, from, to);
+                _status.Text = problem == null ? $"Moved {track.Name} {(to < from ? "up" : "down")}" : string.Empty;
+                if (problem != null) await Dialogs.MessageAsync(window, problem, window._scale);
+                else await ReopenAsync(playlist);
+            }
+
+            private async Task RemoveFromPlaylistAsync(SpotifyItem playlist, SpotifyItem track)
+            {
+                if (!await Dialogs.ConfirmAsync(window, $"Remove {track.Name} from {playlist.Name}?", window._scale)) return;
+                _status.Text = $"Removing {track.Name}…";
+                string? problem = await window._owner.SpotifyRemoveFromPlaylistAsync(playlist.Id, track.Uri);
+                _status.Text = problem == null ? $"Removed {track.Name} from {playlist.Name}" : string.Empty;
+                if (problem != null) await Dialogs.MessageAsync(window, problem, window._scale);
+                else await ReopenAsync(playlist);
+            }
+
+            private async Task ReopenAsync(SpotifyItem item)
+            {
+                if (_shown?.Uri != item.Uri) return;
+                double offset = _scroll.Offset.Y;
+                await ShowDetailAsync(item);
+                _scroll.Offset = new Vector(0, offset);
             }
 
             private async Task SavePresetAsync(SpotifyItem shown)
@@ -340,15 +492,32 @@ sealed partial class WiimController
                     await Dialogs.MessageAsync(window, "Spotify didn't answer. Check your internet connection and try again.", window._scale);
                     return;
                 }
-                if (playlists.Count == 0)
-                {
-                    await Dialogs.MessageAsync(window, "You don't have any playlists of your own to add to yet. Make one in the Spotify app first.", window._scale);
-                    return;
-                }
-                var choices = new List<DropdownChoice> { DropdownHeading("Add to playlist") };
+                var choices = new List<DropdownChoice> { DropdownHeading("Add to playlist"), DropdownAction("New playlist…", () => CreatePlaylistAsync(uris, what)) };
                 foreach (var playlist in playlists)
                     choices.Add(DropdownAction(playlist.Name, () => CommandAsync(() => window._owner.SpotifyAddToPlaylistAsync(playlist.Id, uris), $"Added {what} to {playlist.Name}")));
                 if (anchor.GetVisualRoot() != null) window.ShowDropdown(anchor, choices);
+            }
+
+            private async Task CreatePlaylistAsync(IReadOnlyList<string>? uris, string? what)
+            {
+                string? name = await Dialogs.PromptAsync(window, uris is { Count: > 0 } ? $"Name the new playlist for {what}:" : "Name the new playlist:",
+                    string.Empty, window._scale);
+                if (string.IsNullOrWhiteSpace(name)) return;
+                _status.Text = $"Creating {name}…";
+                var (playlist, problem) = await window._owner.SpotifyCreatePlaylistAsync(name);
+                if (playlist != null && uris is { Count: > 0 }) problem = await window._owner.SpotifyAddToPlaylistAsync(playlist.Id, uris);
+                _status.Text = string.Empty;
+                if (problem != null || playlist == null)
+                {
+                    await Dialogs.MessageAsync(window, problem ?? "Spotify didn't create the playlist. Try again.", window._scale);
+                    return;
+                }
+                _status.Text = uris is { Count: > 0 } ? $"Added {what} to the new playlist {name}" : $"Created the playlist {name}";
+                if (_query.Length == 0 && _shown == null)
+                {
+                    ClearResults();
+                    await ShowHomeAsync(_version);
+                }
             }
 
             private async Task CopyLinkAsync(SpotifyItem item)

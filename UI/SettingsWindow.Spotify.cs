@@ -36,7 +36,7 @@ sealed partial class WiimController
             private readonly Button _link = Pill("Link Spotify account", accent: true);
             private readonly StackPanel _steps = new();
             private readonly TextBlock _relinkNote = Muted("Spotify needs more permissions for Liked Songs, adding to playlists, Recently played, your top tracks " +
-                                                           "and artists, and for waking WiiM devices Spotify has forgotten. Unlink Spotify on the Services page, then link it again here.");
+                                                           "and artists, following artists, playlist pictures, and for waking WiiM devices Spotify has forgotten. Unlink Spotify on the Services page, then link it again here.");
             private Border? _setup;
             private readonly TextBlock _premiumNote = Muted("This Spotify account doesn't have Premium. You can search, but Spotify only lets Premium accounts play from other programs.");
             private readonly Grid _browser = new() { RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto"), IsVisible = false, Margin = new Thickness(0, 16, 0, 0) };
@@ -56,6 +56,8 @@ sealed partial class WiimController
             private string _query = string.Empty;
             private Dictionary<string, SpotifyResults>? _lastResults;
             private SpotifyItem? _shown;
+            private SpotifyItem? _editingPlaylist;
+            private int _editingCount;
             private int _version;
             private bool _started;
             private CancellationTokenSource? _linking;
@@ -365,7 +367,8 @@ sealed partial class WiimController
                 _status.Text = string.Empty;
                 var playlists = playlistsTask.Result;
                 var home = homeTask.Result;
-                if (playlists == null && home.Recent == null && home.TopTracks == null && home.TopArtists == null && home.Albums == null)
+                if (playlists == null && home.Recent == null && home.TopTracks == null && home.TopArtists == null && home.Albums == null &&
+                    home.Liked == null && home.FollowedArtists == null && home.Shows == null)
                 {
                     ShowProblem("Spotify didn't answer. Check your internet connection and try again.");
                     return;
@@ -389,14 +392,43 @@ sealed partial class WiimController
                     _results.Children.Add(Heading(heading));
                     _results.Children.Add(CardGrid(items));
                 }
-                _results.Children.Add(Heading("Spotify DJ"));
-                _results.Children.Add(CardGrid([SpotifyDj]));
-                Tracks("Recently played", home.Recent);
-                Cards("Your playlists", playlists);
-                Tracks("Your top tracks", home.TopTracks);
-                Cards("Your top artists", home.TopArtists);
-                Cards("Saved albums", home.Albums);
-                if (!any) _results.Children.Add(Muted("Search for songs, artists, albums, playlists and podcasts."));
+                bool Show(string kind) => _filter == "all" || _filter == kind;
+                if (Show("playlist"))
+                {
+                    any = true;
+                    var playlistsHeading = (Grid)Heading("Your playlists");
+                    var newPlaylist = Pill("New playlist");
+                    newPlaylist.VerticalAlignment = VerticalAlignment.Bottom;
+                    ToolTip.SetTip(newPlaylist, "Make a new, private playlist in your Spotify account");
+                    newPlaylist.Click += async (_, _) => await CreatePlaylistAsync(null, null);
+                    Grid.SetColumn(newPlaylist, 1);
+                    playlistsHeading.Children.Add(newPlaylist);
+                    _results.Children.Add(playlistsHeading);
+                    if (playlists is { Count: > 0 }) _results.Children.Add(CardGrid(playlists));
+                    else if (playlists != null) _results.Children.Add(new TextBlock { Text = "You don't have any playlists yet.", Classes = { "muted" }, Margin = new Thickness(0, 0, 0, 24) });
+                }
+                if (Show("playlist"))
+                {
+                    _results.Children.Add(Heading("Spotify DJ"));
+                    _results.Children.Add(CardGrid([SpotifyDj]));
+                }
+                if (Show("track")) Tracks("Recently played", home.Recent);
+                if (Show("track"))
+                {
+                    Tracks("Liked songs", home.Liked);
+                    Tracks("Your top tracks", home.TopTracks);
+                }
+                if (Show("artist"))
+                {
+                    Cards("Your top artists", home.TopArtists);
+                    Cards("Artists you follow", home.FollowedArtists);
+                }
+                if (Show("album")) Cards("Saved albums", home.Albums);
+                if (Show("show")) Cards("Saved podcasts", home.Shows);
+                if (!any)
+                    _results.Children.Add(Muted(_filter == "all"
+                        ? "Search for songs, artists, albums, playlists and podcasts."
+                        : $"Nothing saved here yet. Search to find {Filters.First(f => f.Key == _filter).Label.ToLowerInvariant()}."));
             }
 
             private static SpotifyItem? TopResult(Dictionary<string, SpotifyResults> results, string query)
@@ -561,12 +593,15 @@ sealed partial class WiimController
                     return;
                 }
                 bool album = shown.Kind == "album", show = shown.Kind == "show";
+                _editingPlaylist = window._owner.SpotifyCanEdit(shown) && !detail.TracksHidden ? shown : null;
+                _editingCount = detail.Tracks.Count;
                 if (detail.Tracks.Count > 0 && !show) _results.Children.Add(SongHeader(showArt: !album, showAlbum: !album));
                 for (int i = 0; i < detail.Tracks.Count; i++)
                 {
                     var track = detail.Tracks[i];
                     var playback = show ? new SpotifyPlayback(null, [track.Uri], null) : new SpotifyPlayback(shown.Uri, null, track.Uri);
-                    _results.Children.Add(TrackRow(track, show ? null : i + 1, showArt: !album, showAlbum: !album && !show, playback, version));
+                    _results.Children.Add(TrackRow(track, show ? null : i + 1, showArt: !album, showAlbum: !album && !show, playback, version,
+                        _editingPlaylist != null ? i : null));
                 }
                 if (detail.TracksHidden)
                     _results.Children.Add(Muted("Spotify only lists the songs of playlists you made or collaborate on. You can still play the whole playlist with the play button."));
@@ -824,7 +859,7 @@ sealed partial class WiimController
                     : $"{(int)time.TotalMinutes}:{time.Seconds:00}";
             }
 
-            private Border TrackRow(SpotifyItem track, int? number, bool showArt, bool showAlbum, SpotifyPlayback playback, int version)
+            private Border TrackRow(SpotifyItem track, int? number, bool showArt, bool showAlbum, SpotifyPlayback playback, int version, int? playlistPosition = null)
             {
                 var columns = new List<string>();
                 if (number != null) columns.Add("36");
@@ -893,7 +928,7 @@ sealed partial class WiimController
                 };
                 Grid.SetColumn(time, column);
                 grid.Children.Add(time);
-                var more = MoreButton(track, inAlbum: !showArt && !showAlbum && track.Kind == "track");
+                var more = MoreButton(track, inAlbum: !showArt && !showAlbum && track.Kind == "track", playlistPosition);
                 Grid.SetColumn(more, column + 1);
                 grid.Children.Add(more);
 

@@ -29,8 +29,8 @@ sealed partial class WiimController
     private const string SpotifyAccounts = "https://accounts.spotify.com";
     private const string SpotifyScopes = "user-read-private user-read-playback-state user-modify-playback-state user-read-currently-playing " +
                                          "playlist-read-private playlist-read-collaborative user-library-read user-library-modify " +
-                                         "playlist-modify-private playlist-modify-public user-read-recently-played user-top-read streaming";
-    private static readonly string[] SpotifyNeededScopes = ["user-library-modify", "user-read-recently-played", "user-top-read", "streaming"];
+                                         "playlist-modify-private playlist-modify-public user-read-recently-played user-top-read streaming user-follow-read user-follow-modify ugc-image-upload";
+    private static readonly string[] SpotifyNeededScopes = ["user-library-modify", "user-read-recently-played", "user-top-read", "streaming", "user-follow-read", "user-follow-modify", "ugc-image-upload"];
     private const string SpotifySecretId = "spotify";
     internal const int SpotifyPageSize = 10;
     private static readonly TimeSpan SpotifyLinkTimeout = TimeSpan.FromMinutes(5);
