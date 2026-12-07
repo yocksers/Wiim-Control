@@ -203,11 +203,6 @@ sealed partial class WiimController
             var regular = Enum.GetValues<MascotSwap>().Where(kind => kind is not (MascotSwap.Ufo or MascotSwap.Argue)).ToArray();
             double roll = Random.Shared.NextDouble();
             _mascotSwap = roll < MascotUfoChance ? MascotSwap.Ufo : roll < MascotUfoChance + MascotArgueChance ? MascotSwap.Argue : PickOther(regular, _mascotSwap, _mascotSwapped);
-            if (_mascotTestSwap is { } test)
-            {
-                _mascotSwap = test;
-                _mascotTestSwap = null;
-            }
             if (_mascotSwap == MascotSwap.Jigsaw && !PrepareJigsaw()) _mascotSwap = MascotSwap.Crate;
             if (_mascotSwap == MascotSwap.Slots && !PrepareSlots()) _mascotSwap = MascotSwap.Crate;
             if (_mascotSwap == MascotSwap.Crumple) PrepareCrumple();
