@@ -136,6 +136,9 @@ sealed partial class WiimController
                 case MascotVisit.Bump:
                     StartMascotEnter(MascotState.Act, MascotRushSpeed, _mascotFromRight);
                     break;
+                case MascotVisit.Thief:
+                    StartMascotThief();
+                    break;
                 default:
                     StartMascotEnter(MascotState.Act, MascotWalkSpeed, _mascotFromRight);
                     break;
@@ -154,6 +157,7 @@ sealed partial class WiimController
             MascotVisit.ShadowPuppets => PuppetSeconds,
             MascotVisit.Bump => BumpSeconds,
             MascotVisit.Fireworks => FireworksSeconds,
+            MascotVisit.Thief => ThiefSeconds,
             MascotVisit.Fishing or MascotVisit.Climb or MascotVisit.SkipRope or MascotVisit.PaperPlane or MascotVisit.Sweep or MascotVisit.Karaoke
                 or MascotVisit.Juggling or MascotVisit.Kite => MascotIdleLength(),
             _ => MascotActSeconds
@@ -316,6 +320,9 @@ sealed partial class WiimController
                     break;
                 case MascotVisit.Fireworks:
                     offset = StepMascotFireworks(s);
+                    break;
+                case MascotVisit.Thief:
+                    offset = StepMascotThief(s);
                     break;
                 default:
                     Pose(lean: 0, bounce: Math.Sin(s * 2) * 2, arms: (20, -150 + Math.Sin(s * 10) * 28), legs: (0, 0));

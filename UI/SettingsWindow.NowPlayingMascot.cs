@@ -12,7 +12,7 @@ sealed partial class WiimController
     {
         private enum MascotState { Gone, Push, Dance, WalkOff, RushIn, PushOut, Enter, RunOff, React, Poke, Dizzy, Zip, ZipFall, FlipArt, Whoosh, Act, Stroll, Peek, Skate, Exit, Fly, Magic, Paint, Crate, Ufo, Claw, Sleeve, Jigsaw, Catapult, Held, Dropped, HighFive, Oops, SpinArt, Shutter, Crumple, Slots, Argue, Hinge }
 
-        private enum MascotVisit { Dance, Loud, Wave, Peekaboo, Polish, AirGuitar, Conductor, Paused, Selfie, Skateboard, Balloon, Superhero, Fishing, Climb, SkipRope, PaperPlane, Sweep, Karaoke, Juggling, Kite, Ironing, ShadowPuppets, Bump, Fireworks }
+        private enum MascotVisit { Dance, Loud, Wave, Peekaboo, Polish, AirGuitar, Conductor, Paused, Selfie, Skateboard, Balloon, Superhero, Fishing, Climb, SkipRope, PaperPlane, Sweep, Karaoke, Juggling, Kite, Ironing, ShadowPuppets, Bump, Fireworks, Thief }
 
         private enum MascotSwap { Push, Zip, Flip, Whoosh, Magic, Paint, Crate, Ufo, Claw, Sleeve, Jigsaw, Catapult, Oops, Spin, Shutter, Crumple, Slots, Argue, Hinge }
 
@@ -132,6 +132,7 @@ sealed partial class WiimController
         private void PokeMascot()
         {
             if (_mascotState is not (MascotState.Dance or MascotState.WalkOff or MascotState.React or MascotState.Poke or MascotState.Act)) return;
+            if (_mascotState == MascotState.Act && _mascotVisit == MascotVisit.Thief) return;
             var now = DateTime.UtcNow;
             _mascotPokes.RemoveAll(t => now - t > MascotPokeWindow);
             _mascotPokes.Add(now);
@@ -206,7 +207,7 @@ sealed partial class WiimController
             if (_mascotSwap == MascotSwap.Jigsaw && !PrepareJigsaw()) _mascotSwap = MascotSwap.Crate;
             if (_mascotSwap == MascotSwap.Slots && !PrepareSlots()) _mascotSwap = MascotSwap.Crate;
             if (_mascotSwap == MascotSwap.Crumple) PrepareCrumple();
-            if (_mascotSwap == MascotSwap.Argue) PrepareRival();
+            if (_mascotSwap == MascotSwap.Argue) ResetRival(facingLeft: true);
             if (_mascotSwap == MascotSwap.Oops && _npCover.Source == null) _mascotSwap = MascotSwap.Flip;
             _mascotSwapped = true;
             _zipLayer.IsVisible = false;
@@ -268,7 +269,11 @@ sealed partial class WiimController
 
         private void SetMascotState(MascotState state)
         {
-            if (_mascotState == MascotState.Act && _mascotVisit == MascotVisit.Bump && state is not (MascotState.Act or MascotState.Poke)) _npCoverTurn.Angle = 0;
+            if (_mascotState == MascotState.Act && _mascotVisit is MascotVisit.Bump or MascotVisit.Thief && state is not (MascotState.Act or MascotState.Poke))
+            {
+                _npCoverTurn.Angle = 0;
+                PlaceCover(CoverMiddle, 1);
+            }
             _mascotState = state;
             _mascotStart = DateTime.UtcNow;
             if (state == MascotState.Gone)

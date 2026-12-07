@@ -16,10 +16,10 @@ sealed partial class WiimController
         private const int FireworkRockets = 4;
         private const int FireworkSparks = 18;
 
-        private readonly Canvas _santaHat = new() { Width = 124, Height = 76, IsVisible = false, RenderTransformOrigin = new RelativePoint(0.5, 1, RelativeUnit.Relative), RenderTransform = new RotateTransform(-8) };
+        private readonly Canvas _santaHat = SantaHat();
         private const double PartyHatWidth = 72;
         private const double PartyHatHeight = 92;
-        private readonly Canvas _partyHat = new() { Width = PartyHatWidth, Height = PartyHatHeight, IsVisible = false, RenderTransformOrigin = new RelativePoint(0.5, 1, RelativeUnit.Relative), RenderTransform = new RotateTransform(12) };
+        private readonly Canvas _partyHat = PartyHat();
         private readonly SnowLayer _snowLayer = new(SnowFlakesMost) { IsVisible = false };
         private readonly FrameTimer _mascotAmbientTimer = new();
         private DateTime _mascotAmbientLast = DateTime.UtcNow;
@@ -52,17 +52,7 @@ sealed partial class WiimController
 
         private void BuildMascotSeason(Canvas figure)
         {
-            var red = new SolidColorBrush(Color.Parse("#C62828"));
-            var white = new SolidColorBrush(Color.Parse("#F4F4F2"));
-            _santaHat.Children.Add(new Polygon
-            {
-                Points = [new Point(14, 60), new Point(104, 60), new Point(92, 30), new Point(110, 46), new Point(118, 40), new Point(76, 2), new Point(40, 10)], Fill = red
-            });
-            _santaHat.Children.Add(Place(new Rectangle { Width = 116, Height = 22, RadiusX = 11, RadiusY = 11, Fill = white }, 2, 54));
-            _santaHat.Children.Add(Place(new Ellipse { Width = 24, Height = 24, Fill = white }, 104, 30));
-            figure.Children.Add(Place(_santaHat, 38, -38));
-            BuildPartyHat();
-            figure.Children.Add(Place(_partyHat, 100 - PartyHatWidth / 2, 34 - PartyHatHeight));
+            AddSeasonHats(figure, _santaHat, _partyHat);
 
             var colors = new[] { "#FF5A5F", "#FFD166", "#06D6A0", "#4CC9F0", "#C77DFF", "#FFFFFF" };
             for (int i = 0; i < FireworkRockets; i++)
@@ -89,28 +79,49 @@ sealed partial class WiimController
             CheckMascotSeason(force: true);
         }
 
-        private void BuildPartyHat()
+        private static Canvas SantaHat() =>
+            new() { Width = 124, Height = 76, IsVisible = false, RenderTransformOrigin = new RelativePoint(0.5, 1, RelativeUnit.Relative), RenderTransform = new RotateTransform(-8) };
+
+        private static Canvas PartyHat() =>
+            new() { Width = PartyHatWidth, Height = PartyHatHeight, IsVisible = false, RenderTransformOrigin = new RelativePoint(0.5, 1, RelativeUnit.Relative), RenderTransform = new RotateTransform(12) };
+
+        private static void AddSeasonHats(Canvas figure, Canvas santaHat, Canvas partyHat)
+        {
+            var red = new SolidColorBrush(Color.Parse("#C62828"));
+            var white = new SolidColorBrush(Color.Parse("#F4F4F2"));
+            santaHat.Children.Add(new Polygon
+            {
+                Points = [new Point(14, 60), new Point(104, 60), new Point(92, 30), new Point(110, 46), new Point(118, 40), new Point(76, 2), new Point(40, 10)], Fill = red
+            });
+            santaHat.Children.Add(Place(new Rectangle { Width = 116, Height = 22, RadiusX = 11, RadiusY = 11, Fill = white }, 2, 54));
+            santaHat.Children.Add(Place(new Ellipse { Width = 24, Height = 24, Fill = white }, 104, 30));
+            figure.Children.Add(Place(santaHat, 38, -38));
+            FillPartyHat(partyHat);
+            figure.Children.Add(Place(partyHat, 100 - PartyHatWidth / 2, 34 - PartyHatHeight));
+        }
+
+        private static void FillPartyHat(Canvas partyHat)
         {
             const double top = 10, w = PartyHatWidth, h = PartyHatHeight;
             double Half(double y) => w / 2 * (y - top) / (h - top);
             Point[] Band(double y1, double y2) => [new Point(w / 2 - Half(y1), y1), new Point(w / 2 + Half(y1), y1), new Point(w / 2 + Half(y2), y2), new Point(w / 2 - Half(y2), y2)];
-            _partyHat.Children.Add(new Polygon { Points = [new Point(w / 2, top), new Point(w, h), new Point(0, h)], Fill = new SolidColorBrush(Color.Parse("#5B5BF6")) });
+            partyHat.Children.Add(new Polygon { Points = [new Point(w / 2, top), new Point(w, h), new Point(0, h)], Fill = new SolidColorBrush(Color.Parse("#5B5BF6")) });
             var stripe = new SolidColorBrush(Color.Parse("#FFD166"));
             foreach (double y in new[] { 30.0, 52.0, 74.0 })
-                _partyHat.Children.Add(new Polygon { Points = Band(y, y + 10), Fill = stripe });
+                partyHat.Children.Add(new Polygon { Points = Band(y, y + 10), Fill = stripe });
             var dot = new SolidColorBrush(Color.Parse("#FF5A5F"));
             foreach (var (x, y) in new[] { (36.0, 44.0), (26.0, 66.0), (46.0, 66.0), (36.0, 87.0) })
-                _partyHat.Children.Add(Place(new Ellipse { Width = 6, Height = 6, Fill = dot }, x - 3, y - 3));
+                partyHat.Children.Add(Place(new Ellipse { Width = 6, Height = 6, Fill = dot }, x - 3, y - 3));
             foreach (double angle in new[] { -60.0, -20.0, 20.0, 60.0 })
             {
                 double rad = (angle - 90) * Math.PI / 180;
-                _partyHat.Children.Add(new Line
+                partyHat.Children.Add(new Line
                 {
                     StartPoint = new Point(w / 2, top), EndPoint = new Point(w / 2 + Math.Cos(rad) * 14, top + Math.Sin(rad) * 14),
                     Stroke = new SolidColorBrush(Color.Parse(angle < 0 ? "#06D6A0" : "#FF5A5F")), StrokeThickness = 3, StrokeLineCap = PenLineCap.Round
                 });
             }
-            _partyHat.Children.Add(Place(new Ellipse { Width = 14, Height = 14, Fill = new SolidColorBrush(Color.Parse("#F4F4F2")) }, w / 2 - 7, top - 7));
+            partyHat.Children.Add(Place(new Ellipse { Width = 14, Height = 14, Fill = new SolidColorBrush(Color.Parse("#F4F4F2")) }, w / 2 - 7, top - 7));
         }
 
         private void HideMascotSeason() => HideAll(_seasonProps);

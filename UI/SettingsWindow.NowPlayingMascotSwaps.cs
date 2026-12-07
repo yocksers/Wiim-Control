@@ -66,10 +66,8 @@ sealed partial class WiimController
         private readonly Ellipse _slotsKnob = new() { Width = 30, Height = 30, Fill = new SolidColorBrush(Color.Parse("#D0342C")), IsVisible = false, IsHitTestVisible = false };
         private RenderTargetBitmap? _slotsOld;
 
-        private readonly Image _rival = new() { Width = MascotWidth, Height = MascotHeight, Stretch = Stretch.Fill, IsVisible = false, IsHitTestVisible = false, RenderTransformOrigin = new RelativePoint(0.5, 0.94, RelativeUnit.Relative) };
-        private readonly RotateTransform _rivalLean = new();
-        private readonly TranslateTransform _rivalBounce = new();
-        private RenderTargetBitmap? _rivalPicture;
+        private const double MascotShadowLeft = 35;
+        private const double MascotShadowTop = 226;
         private readonly TextBlock _glyphCurseMain = new() { Text = "#@%!", FontSize = 30, FontWeight = FontWeight.Black, Foreground = new SolidColorBrush(Color.Parse("#FF6B6B")), IsVisible = false, IsHitTestVisible = false };
         private readonly TextBlock _glyphCurseRival = new() { Text = "&*$!", FontSize = 30, FontWeight = FontWeight.Black, Foreground = new SolidColorBrush(Color.Parse("#FF6B6B")), IsVisible = false, IsHitTestVisible = false };
         private Control[] _swapProps = [];
@@ -129,7 +127,7 @@ sealed partial class WiimController
                 _reels.Add((reel, strip));
             }
 
-            _rival.RenderTransform = new TransformGroup { Children = { new ScaleTransform(-1, 1), _rivalLean, _rivalBounce } };
+            BuildRival();
 
             _mascotFxBack.Children.Add(_slotsFrame);
             foreach (var (reel, _) in _reels) _mascotFx.Children.Add(reel);
@@ -186,36 +184,6 @@ sealed partial class WiimController
         {
             _crumpleMiss = Random.Shared.Next(2) == 0;
             _paperBallFace.Fill = _npCoverOld.Source is Bitmap old ? new ImageBrush(old) { Stretch = Stretch.UniformToFill } : new SolidColorBrush(Color.Parse("#ECE8DC"));
-        }
-
-        private void PrepareRival()
-        {
-            try
-            {
-                Pose(lean: 0, bounce: 0, arms: (-95, -85), legs: (-8, 8));
-                _mascotFacing.ScaleX = 1;
-                _mascotEyes.ScaleX = _mascotEyes.ScaleY = 1;
-                _mascotGaze.X = 4;
-                _mascotGaze.Y = 0;
-                _mascotBrows.IsVisible = true;
-                _mascotScale.ScaleX = _mascotScale.ScaleY = 1;
-                var picture = new RenderTargetBitmap(new PixelSize((int)MascotWidth, (int)MascotHeight));
-                _mascot.Measure(new Size(MascotWidth, MascotHeight));
-                _mascot.Arrange(new Rect(0, 0, MascotWidth, MascotHeight));
-                picture.Render(_mascot);
-                _npStage.InvalidateArrange();
-                _rivalPicture?.Dispose();
-                _rivalPicture = picture;
-                _rival.Source = picture;
-            }
-            catch
-            {
-                _rival.Source = null;
-            }
-            finally
-            {
-                _mascotBrows.IsVisible = _mascotAngry;
-            }
         }
 
         private double StepMascotShutter(double s)
@@ -457,9 +425,36 @@ sealed partial class WiimController
             Canvas.SetLeft(_mascot, mainX);
             Canvas.SetLeft(_rival, rivalX);
             Canvas.SetTop(_rival, MascotOffsetTop());
-            _rival.IsVisible = _rival.Source != null;
-            _rivalLean.Angle = 82 * fall + (s is >= 1.2 and < 3.2 ? Math.Sin((s - 1.2) * 7) * 8 : 0);
-            _rivalBounce.Y = s < 0.6 ? -Math.Abs(Math.Sin(s * 24)) * 8 : leave > 0 ? -Math.Abs(Math.Sin(s * 9)) * 4 : 0;
+            _rival.IsVisible = true;
+            RivalFace();
+            if (s < 0.6) RivalRun(s, -1);
+            else if (s < 1.2)
+            {
+                _rivalRig.Facing.ScaleX = -1;
+                double stomp = Math.Sin(Phase(s, 0.6, 0.3) * Math.PI);
+                _rivalRig.Pose(lean: 0, bounce: -stomp * 16, arms: (60, -60), legs: (0, 0));
+                RivalFace(lookX: 7);
+            }
+            else if (s < 3.2)
+            {
+                _rivalRig.Facing.ScaleX = -1;
+                _rivalRig.Pose(lean: 10 + Math.Sin((s - 1.2) * 7) * 8, bounce: 0, arms: (-95, -85), legs: (-16, 16));
+                RivalFace(lookX: 7);
+            }
+            else if (s < 4.6)
+            {
+                _rivalRig.Facing.ScaleX = -1;
+                _rivalRig.Pose(lean: 82 * fall, bounce: 0, arms: (140, -140), legs: (-20 * fall, 20 * fall));
+                RivalFace(squint: 0.2);
+            }
+            else if (s < 5.4)
+            {
+                _rivalRig.Facing.ScaleX = -1;
+                double shrug = Math.Max(0, Math.Sin((s - 4.8) * Math.PI * 1.6));
+                _rivalRig.Pose(lean: 82 * fall, bounce: -shrug * 8, arms: (60 + shrug * 20, -60 - shrug * 20), legs: (0, 0));
+                RivalFace(lookX: 7, lookY: -2);
+            }
+            else RivalWalk(s, 1);
             _mascotBrows.IsVisible = s is >= 0.9 and < 3.3;
 
             if (s < 3.2) PlaceCover(new Point(CoverMiddle.X + tug, CoverMiddle.Y), 1);
