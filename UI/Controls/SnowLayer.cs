@@ -62,7 +62,6 @@ sealed class SnowLayer : Control
 
     public override void Render(DrawingContext context)
     {
-        context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));
         for (int i = 0; i < _active; i++)
         {
             var flake = _flakes[i];
