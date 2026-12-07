@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -20,7 +21,12 @@ sealed partial class WiimController
             private readonly TextBlock _status = Subtitle();
             private readonly ToggleSwitch _chkOn = new();
             private readonly ToggleSwitch _chkGroup = new();
+            private readonly ToggleSwitch _chkRestore = new();
             private readonly ComboBox _cboMode = new() { Width = 240 };
+            private readonly ComboBox _cboCurve = new() { Width = 240 };
+            private readonly NumberBox _referenceSpl = new(LoudnessMinReferenceSpl, LoudnessMaxReferenceSpl,
+                db => string.Create(CultureInfo.InvariantCulture, $"{db:0} dB SPL"), (db, step) => Math.Round(db) + step) { Width = 120 };
+            private Control? _referenceSplRow;
             private readonly ToggleSwitch _chkCutMids = new();
             private readonly ToggleSwitch _chkBoost = new();
             private LevelSlider? _level;
@@ -28,6 +34,9 @@ sealed partial class WiimController
             private Control? _levelRow;
             private readonly ComboBox _cboBass = new() { Width = 120 };
             private readonly ComboBox _cboTreble = new() { Width = 120 };
+            private readonly NumberBox _bassFrequency = FrequencyBox(LoudnessMinBassFrequency, LoudnessMaxBassFrequency);
+            private readonly NumberBox _trebleFrequency = FrequencyBox(LoudnessMinTrebleFrequency, LoudnessMaxTrebleFrequency);
+            private readonly Button _resetFrequencies = Pill("Reset to default");
             private readonly TextBlock _effect = new() { TextWrapping = TextWrapping.Wrap, Classes = { "accent" }, Margin = new Thickness(0, 8, 0, 0) };
             private readonly TextBlock _preview = new() { TextWrapping = TextWrapping.Wrap, Classes = { "muted", "small" }, Margin = new Thickness(0, 6, 0, 0) };
             private LevelSlider? _reference;
@@ -47,6 +56,12 @@ sealed partial class WiimController
                 _level = AmpSlider(0, LoudnessMaxLevel, LoudnessSettings.Default.Level, v => v == 0 ? "Off" : $"{v} dB quieter", false, out var levelRow);
                 _cboMode.Items.Add(ComboItem(false, "The WiiM volume"));
                 _cboMode.Items.Add(ComboItem(true, "A fixed level"));
+                _cboCurve.Items.Add(ComboItem(false, "Simple"));
+                _cboCurve.Items.Add(ComboItem(true, "ISO 226 equal-loudness"));
+                ToolTip.SetTip(_cboCurve, "Simple adds a set amount of bass and treble per dB. ISO 226 follows the equal-loudness curves of human hearing.");
+                ToolTip.SetTip(_referenceSpl, $"How loud the reference volume plays at your listening spot, {LoudnessMinReferenceSpl} to {LoudnessMaxReferenceSpl} dB SPL. " +
+                                              "Measure it with a sound level meter, or leave it at 80 dB SPL. ISO 226 uses it to work out how much quieter " +
+                                              "your ears hear the bass and treble.");
                 ToolTip.SetTip(_cboMode, "Follow the WiiM volume, or use a fixed amount when the volume is set on an amplifier or the WiiM uses fixed volume");
                 ToolTip.SetTip(_level, "How much quieter than normal you listen. Raise it when you turn the amplifier down.");
                 for (int band = 1; band <= PeqBandCount; band++)
@@ -54,13 +69,18 @@ sealed partial class WiimController
                     _cboBass.Items.Add(ComboItem(band, $"Band {band}"));
                     _cboTreble.Items.Add(ComboItem(band, $"Band {band}"));
                 }
-                ToolTip.SetTip(_reference, "The volume where music already sounds balanced. Below it, loudness adds bass and treble.");
+                ToolTip.SetTip(_reference, "The volume where music already sounds balanced. Below it, Dynamic-EQ adds bass and treble.");
                 ToolTip.SetTip(_strength, "How much bass and treble to add. 100 % follows the equal-loudness curves.");
-                ToolTip.SetTip(_cboBass, $"The PEQ band used for the bass shelf at {LoudnessBassFrequency:0} Hz");
-                ToolTip.SetTip(_cboTreble, $"The PEQ band used for the treble shelf at {LoudnessTrebleFrequency / 1000:0} kHz");
+                ToolTip.SetTip(_cboBass, "The PEQ band used for the bass shelf");
+                ToolTip.SetTip(_cboTreble, "The PEQ band used for the treble shelf");
+                ToolTip.SetTip(_bassFrequency, $"Where the bass shelf starts, {LoudnessMinBassFrequency} to {LoudnessMaxBassFrequency} Hz. When cutting the mids, " +
+                                               "everything above it is lowered; when boosting, everything below it is raised. Type a value or use the arrow keys.");
+                ToolTip.SetTip(_trebleFrequency, $"Where the treble shelf starts, {LoudnessMinTrebleFrequency / 1000} to {LoudnessMaxTrebleFrequency / 1000} kHz. " +
+                                                 "Everything above it is raised. Type a value, such as 12.5k, or use the arrow keys.");
 
                 _chkOn.IsCheckedChanged += (_, _) => Save();
                 _chkGroup.IsCheckedChanged += (_, _) => Save();
+                _chkRestore.IsCheckedChanged += (_, _) => Save();
                 _accept.Click += (_, _) =>
                 {
                     window._owner.LoudnessAccepted = true;
@@ -71,22 +91,36 @@ sealed partial class WiimController
                 _strength.ValueChanged += (_, _) => { ShowPreview(); Save(); };
                 _level.ValueChanged += (_, _) => { ShowPreview(); Save(); };
                 _cboMode.SelectionChanged += (_, _) => { ShowModeRows(); ShowPreview(); Save(); };
+                _cboCurve.SelectionChanged += (_, _) => { ShowModeRows(); ShowPreview(); Save(); };
+                _referenceSpl.ValueChanged += (_, _) => { ShowPreview(); Save(); };
                 _chkCutMids.IsCheckedChanged += (_, _) => PickCurve(cutMids: _chkCutMids.IsChecked == true);
                 _chkBoost.IsCheckedChanged += (_, _) => PickCurve(cutMids: _chkBoost.IsChecked != true);
                 _cboBass.SelectionChanged += (_, _) => Save();
                 _cboTreble.SelectionChanged += (_, _) => Save();
+                _bassFrequency.ValueChanged += (_, _) => { ShowFrequencyReset(); Save(); };
+                _trebleFrequency.ValueChanged += (_, _) => { ShowFrequencyReset(); Save(); };
+                ToolTip.SetTip(_resetFrequencies, $"Sets the shelf frequencies back to {LoudnessSettings.Default.BassFrequency} Hz and {LoudnessSettings.Default.TrebleFrequency / 1000} kHz");
+                _resetFrequencies.Click += (_, _) =>
+                {
+                    _filling = true;
+                    SelectFrequencies(LoudnessSettings.Default);
+                    _filling = false;
+                    ShowFrequencyReset();
+                    Save();
+                };
                 _cboDevice.SelectionChanged += (_, _) => Load();
 
                 _settingsRows = new StackPanel
                 {
                     Children =
                     {
-                        LabeledRow("Loudness follows", _cboMode),
+                        LabeledRow("Dynamic-EQ follows", _cboMode),
+                        LabeledRow("Curve", _cboCurve),
                         (_referenceRow = LabeledRow("Reference volume", referenceRow)),
                         (_levelRow = LabeledRow("Listening level", levelRow)),
+                        (_referenceSplRow = LabeledRow("Reference loudness", _referenceSpl)),
                         LabeledRow("Strength", strengthRow),
-                        ToggleRow("Cut the mids", _chkCutMids),
-                        RecommendedText(),
+                        Described(ToggleRow("Cut the mids", _chkCutMids), "Lowers the midrange instead of boosting bass and treble to avoid clipping. Recommended."),
                         ToggleRow("Boost bass and treble", _chkBoost),
                         new TextBlock
                         {
@@ -96,6 +130,9 @@ sealed partial class WiimController
                         },
                         LabeledRow("Bass shelf uses PEQ", _cboBass),
                         LabeledRow("Treble shelf uses PEQ", _cboTreble),
+                        LabeledRow("Bass shelf frequency", _bassFrequency),
+                        LabeledRow("Treble shelf frequency", _trebleFrequency),
+                        LabeledRow("Shelf frequencies", _resetFrequencies),
                         _preview
                     }
                 };
@@ -105,29 +142,31 @@ sealed partial class WiimController
                     {
                         (_warning = Card("Warning",
                             new TextBlock { Text = "This feature is experimental!", FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) },
-                            Muted("Loudness takes a moment to follow volume changes, so quick jumps can sound bass-heavy for a short while. " +
+                            Muted("Dynamic-EQ takes a moment to follow volume changes, so quick jumps can sound bass-heavy for a short while. " +
                                   "This is strongest with Boost bass and treble."),
                             new TextBlock
                             {
-                                Text = "Loudness uses PEQ, so other EQ settings don't apply while loudness is on.",
+                                Text = "Dynamic-EQ uses PEQ, so other EQ settings don't apply while Dynamic-EQ is on.",
                                 Classes = { "muted" }, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0)
                             },
                             new TextBlock
                             {
-                                Text = "By pressing the button and turning on loudness, you understand how it works and that its short delay can make " +
+                                Text = "By pressing the button and turning on Dynamic-EQ, you understand how it works and that its short delay can make " +
                                        "the sound bass-heavy when the volume changes quickly.",
                                 TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 10)
                             },
                             _accept)),
-                        Card("Loudness", ToggleRow("Loudness compensation", _chkOn),
-                            Muted("Please note that GEQ will not be available while this feature is enabled."),
-                            ToggleRow("Use for the whole group", _chkGroup),
-                            Muted("When this device leads a group, the devices playing with it use these settings too. Each device follows its own " +
-                                  "volume. Devices with loudness of their own, devices that aren't in your device list and WiiM subwoofers are left out."),
+                        Card("Dynamic-EQ", ToggleRow("Dynamic-EQ", _chkOn),
+                            Described(ToggleRow("Use for the whole group", _chkGroup),
+                                "When this device leads a group, the devices playing with it use these settings too. Each device follows its own volume. " +
+                                "Devices with Dynamic-EQ of their own, devices that aren't in your device list and WiiM subwoofers are left out."),
+                            Described(ToggleRow("Put my PEQ back when Dynamic-EQ is turned off", _chkRestore),
+                                "Dynamic-EQ remembers the two PEQ bands it uses and how EQ was set for each input before it started. When Dynamic-EQ is " +
+                                "turned off, or Wiim Control closes, they're put back. When this is off, the two bands are reset to 0 dB and PEQ is turned off."),
                             _settingsRows, _effect)
                     }
                 };
-                var page = window.Page("Loudness", _status, [_cboDevice], body);
+                var page = window.Page("Dynamic-EQ", _status, [_cboDevice], body);
                 page.PropertyChanged += (_, e) =>
                 {
                     if (e.Property != Visual.IsVisibleProperty || !page.IsVisible) return;
@@ -144,7 +183,8 @@ sealed partial class WiimController
                 if (_warning != null) _warning.IsVisible = !accepted;
                 _chkOn.IsEnabled = accepted;
                 ToolTip.SetTip(_chkOn, accepted
-                    ? "Add bass and treble as the volume goes down, so music sounds balanced at low volume"
+                    ? "Add bass and treble as the volume goes down, so music sounds balanced at low volume. " +
+                      "Please note that GEQ will not be available while this feature is enabled."
                     : "Press \"I understand\" in the warning above first");
             }
 
@@ -174,16 +214,21 @@ sealed partial class WiimController
                 var settings = window._owner.LoudnessFor(ip);
                 _chkOn.IsChecked = settings.On;
                 _chkGroup.IsChecked = settings.Group;
+                _chkRestore.IsChecked = settings.RestorePeq;
                 _reference!.Value = settings.Reference;
                 _strength!.Value = settings.Strength;
                 _level!.Value = settings.Level;
                 _cboMode.SelectedIndex = settings.Fixed ? 1 : 0;
+                _cboCurve.SelectedIndex = settings.Iso ? 1 : 0;
+                _referenceSpl.Value = settings.ReferenceSpl;
                 _chkCutMids.IsChecked = settings.CutMids;
                 _chkBoost.IsChecked = !settings.CutMids;
                 ShowModeRows();
                 _cboBass.SelectedIndex = settings.BassBand - 1;
                 _cboTreble.SelectedIndex = settings.TrebleBand - 1;
+                SelectFrequencies(settings);
                 _filling = false;
+                ShowFrequencyReset();
                 ShowState(ip);
             }
 
@@ -194,17 +239,16 @@ sealed partial class WiimController
                     (_cboBass.SelectedItem as ComboBoxItem)?.Tag as int? ?? LoudnessSettings.Default.BassBand,
                     (_cboTreble.SelectedItem as ComboBoxItem)?.Tag as int? ?? LoudnessSettings.Default.TrebleBand,
                     (_cboMode.SelectedItem as ComboBoxItem)?.Tag is true, _level!.Value, _chkCutMids.IsChecked == true, _chkGroup.IsChecked == true,
-                    saved.UpDelay, saved.DownDelay);
+                    saved.UpDelay, saved.DownDelay, _chkRestore.IsChecked == true,
+                    (int)Math.Round(_bassFrequency.Value), (int)Math.Round(_trebleFrequency.Value),
+                    (_cboCurve.SelectedItem as ComboBoxItem)?.Tag is true, (int)Math.Round(_referenceSpl.Value));
             }
 
 
-            private static TextBlock RecommendedText()
+            private static Control Described(Control row, string description)
             {
-                var text = new TextBlock { Classes = { "muted" }, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 6) };
-                text.Inlines ??= [];
-                text.Inlines.Add(new Avalonia.Controls.Documents.Run("Lowers the midrange instead of boosting bass and treble to avoid clipping - "));
-                text.Inlines.Add(new Avalonia.Controls.Documents.Run("Recommended") { Foreground = Palette.AccentText });
-                return text;
+                ToolTip.SetTip(row, description);
+                return row;
             }
 
             private void PickCurve(bool cutMids)
@@ -223,7 +267,26 @@ sealed partial class WiimController
                 bool fixedLevel = (_cboMode.SelectedItem as ComboBoxItem)?.Tag is true;
                 if (_referenceRow != null) _referenceRow.IsVisible = !fixedLevel;
                 if (_levelRow != null) _levelRow.IsVisible = fixedLevel;
+                bool iso = (_cboCurve.SelectedItem as ComboBoxItem)?.Tag is true;
+                if (_referenceSplRow != null) _referenceSplRow.IsVisible = iso;
             }
+
+            private static NumberBox FrequencyBox(int min, int max) =>
+                new(min, max, FormatHz, (hz, step) => Math.Clamp(Math.Round(PeqGraph.RoundFrequency(hz * Math.Pow(2, step / 24.0))), min, max)) { Width = 120 };
+
+            private static string FormatHz(double hz) => hz < 1000
+                ? string.Create(CultureInfo.InvariantCulture, $"{hz:0} Hz")
+                : string.Create(CultureInfo.InvariantCulture, $"{hz / 1000:0.##} kHz");
+
+            private void SelectFrequencies(LoudnessSettings settings)
+            {
+                _bassFrequency.Value = settings.BassFrequency;
+                _trebleFrequency.Value = settings.TrebleFrequency;
+            }
+
+            private void ShowFrequencyReset() =>
+                _resetFrequencies.IsEnabled = (int)Math.Round(_bassFrequency.Value) != LoudnessSettings.Default.BassFrequency ||
+                                              (int)Math.Round(_trebleFrequency.Value) != LoudnessSettings.Default.TrebleFrequency;
 
             private void Save()
             {
@@ -252,13 +315,13 @@ sealed partial class WiimController
                 {
                     var (bass, treble) = LoudnessGains(0, settings);
                     _preview.Text = bass == 0 && treble == 0
-                        ? "Raise the listening level to add loudness."
+                        ? "Raise the listening level to use Dynamic-EQ."
                         : $"{verb} {LoudnessEffect(bass, treble, settings.CutMids)}, whatever the WiiM volume is.";
                     return;
                 }
                 var shown = PreviewSteps.Select(step => settings.Reference - step).Where(v => v >= 0).ToList();
                 _preview.Text = shown.Count == 0
-                    ? "Loudness only works below the reference volume."
+                    ? "Dynamic-EQ only works below the reference volume."
                     : $"{verb} at volume " + string.Join("  ·  ", shown.Select(v =>
                     {
                         var (bass, treble) = Ip is { } ip ? window._owner.LoudnessPreview(ip, v, settings) : LoudnessGains(v, settings);
@@ -273,8 +336,8 @@ sealed partial class WiimController
                 _status.Text = settings.On ? "On" : leader != null ? $"On from {window.DeviceName(leader)}" : "Off";
                 string text = window._owner.LoudnessStatus(ip);
                 _effect.Text = settings.On || leader != null
-                    ? (leader != null ? $"Uses the group loudness of {window.DeviceName(leader)}. " : string.Empty) + (text.Length > 0 ? text : "Applying…")
-                    : "Loudness is off for this device.";
+                    ? (leader != null ? $"Uses the group Dynamic-EQ of {window.DeviceName(leader)}. " : string.Empty) + (text.Length > 0 ? text : "Applying…")
+                    : "Dynamic-EQ is off for this device.";
                 ShowPreview();
             }
 

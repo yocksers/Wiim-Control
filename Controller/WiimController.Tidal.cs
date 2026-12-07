@@ -128,17 +128,22 @@ sealed partial class WiimController
                 var stream = client.GetStream();
                 string? line;
                 using (var reader = new StreamReader(stream, Encoding.ASCII, false, 1024, leaveOpen: true))
+                {
                     line = await reader.ReadLineAsync(timeout.Token).ConfigureAwait(false);
+                    for (string? header = line; !string.IsNullOrEmpty(header);) header = await reader.ReadLineAsync(timeout.Token).ConfigureAwait(false);
+                }
                 string target = line?.Split(' ') is [_, var t, ..] ? t : string.Empty;
                 if (!target.StartsWith("/callback", StringComparison.Ordinal))
                 {
                     await AnswerBrowserAsync(stream, 404, string.Empty).ConfigureAwait(false);
+                    await CloseGentlyAsync(client).ConfigureAwait(false);
                     continue;
                 }
                 var fields = ParseQueryText(target.Contains('?') ? target[(target.IndexOf('?') + 1)..] : string.Empty);
                 if (fields.GetValueOrDefault("state") != state)
                 {
                     await AnswerBrowserAsync(stream, 400, "This answer doesn't belong to the link request from Wiim Control. Start linking again.").ConfigureAwait(false);
+                    await CloseGentlyAsync(client).ConfigureAwait(false);
                     continue;
                 }
                 string? problem = fields.TryGetValue("error", out var error)
@@ -147,6 +152,7 @@ sealed partial class WiimController
                 await AnswerBrowserAsync(stream, 200, problem == null
                     ? "TIDAL is now linked to Wiim Control. You can close this tab."
                     : "TIDAL wasn't linked: " + problem).ConfigureAwait(false);
+                await CloseGentlyAsync(client).ConfigureAwait(false);
                 return problem;
             }
         }

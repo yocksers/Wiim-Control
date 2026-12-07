@@ -90,7 +90,7 @@ sealed class VolumeOsdWindow : Window
 
     private void SetVolume(int volume, bool muted, string caption, bool loudness = false)
     {
-        _label.Text = muted ? "Muted" : loudness ? $"Volume {volume}%  ·  Loudness" : $"Volume {volume}%";
+        _label.Text = muted ? "Muted" : loudness ? $"Volume {volume}%  ·  Dynamic-EQ" : $"Volume {volume}%";
         _bar.IsVisible = true;
         _barFill.IsVisible = !muted && volume > 0;
         _barFill.Width = Math.Max(14, BarWidth * Math.Clamp(volume, 0, 100) / 100.0);

@@ -95,7 +95,7 @@ sealed partial class WiimController
             toggle.IsCheckedChanged += (_, _) => _owner.UpnpGroupVolume = toggle.IsChecked == true;
             return Card("Group volume",
                 ToggleRow("Use UPnP to control the group volume", toggle),
-                Muted("Makes volume changes faster, especially with loudness on, but the devices in a group can't be set individually: " +
+                Muted("Makes volume changes faster, especially with Dynamic-EQ on, but the devices in a group can't be set individually: " +
                       "changing the group leader's volume sets every device in the group to the same volume."));
         }
 

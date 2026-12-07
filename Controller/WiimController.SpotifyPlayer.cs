@@ -19,7 +19,7 @@ sealed partial class WiimController
             SpotifyText(player, "repeat_state") is { Length: > 0 } repeat ? repeat : "off",
             SpotifyText(SpotifyObject(player, "context"), "uri"),
             ParseSpotifyItem(SpotifyObject(player, "item")),
-            SpotifyText(SpotifyObject(player, "device"), "name"));
+            SpotifyDeviceShownName(SpotifyText(SpotifyObject(player, "device"), "name")));
     }
 
     private async Task<string?> SpotifyCommandAsync(HttpMethod method, string path, object? body = null)

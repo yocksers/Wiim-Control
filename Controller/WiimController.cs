@@ -194,8 +194,7 @@ sealed partial class WiimController : IDisposable
         _settingsWindow?.Close();
         CloseMiniPlayers();
         StopPcAudio();
-        try { ResetLoudnessOnExitAsync().Wait(LoudnessExitWait); }
-        catch (AggregateException) { }
+        FinishLoudnessForExit();
         try { StopInstantUpdatesAsync().Wait(TimeSpan.FromSeconds(2)); }
         catch (AggregateException) { }
         _lifetime.Shutdown();
@@ -203,6 +202,7 @@ sealed partial class WiimController : IDisposable
 
     public void Dispose()
     {
+        FinishLoudnessForExit();
         FlushConfig();
         _shutdown.Cancel();
         if (_hookID != IntPtr.Zero) UnhookWindowsHookEx(_hookID);

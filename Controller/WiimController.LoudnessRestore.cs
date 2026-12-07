@@ -1,0 +1,157 @@
+using System.Globalization;
+
+namespace WiimControl;
+
+sealed partial class WiimController
+{
+    private sealed class SavedPeq
+    {
+        public string Plugin = string.Empty;
+        public bool Enabled;
+        public bool Split;
+        public readonly Dictionary<int, PeqBand[]> Bands = new();
+    }
+
+    private readonly Dictionary<string, SavedPeq> _loudnessSaved = new();
+    private readonly Dictionary<string, PeqBand> _loudnessWritten = new();
+    private readonly Lock _loudnessSavedLock = new();
+
+    private string SavedPeqKey(string ip, string source) => $"{LoudnessKey(ip)}\n{source}";
+
+    private static PeqBand[] ChannelBands(PeqState peq, int index) =>
+        peq.Split ? [peq.Left[index], peq.Right[index]] : [peq.Stereo[index]];
+
+    private bool RememberPeq(string ip, string source, PeqState peq, EqSourceMode? mode, LoudnessSettings settings)
+    {
+        string key = SavedPeqKey(ip, source);
+        lock (_loudnessSavedLock) return RememberPeqLocked(key, peq, mode, settings);
+    }
+
+    private bool RememberPeqLocked(string key, PeqState peq, EqSourceMode? mode, LoudnessSettings settings)
+    {
+        bool changed = false;
+        if (!_loudnessSaved.TryGetValue(key, out var saved))
+        {
+            saved = new SavedPeq { Plugin = mode?.PluginUri ?? string.Empty, Enabled = mode?.Enabled ?? false, Split = peq.Split };
+            _loudnessSaved[key] = saved;
+            changed = true;
+        }
+        else if (saved.Split != peq.Split)
+        {
+            saved.Split = peq.Split;
+            saved.Bands.Clear();
+            changed = true;
+        }
+        foreach (int index in new[] { settings.BassBand - 1, settings.TrebleBand - 1 })
+        {
+            var current = ChannelBands(peq, index);
+            bool ownedByUser = !saved.Bands.ContainsKey(index) ||
+                               _loudnessWritten.TryGetValue($"{key}\n{index}", out var written) && !SameBand(current[0], written);
+            if (!ownedByUser) continue;
+            saved.Bands[index] = current;
+            changed = true;
+        }
+        return changed;
+    }
+
+    private void NoteLoudnessWritten(string ip, string source, LoudnessSettings settings, PeqBand low, PeqBand high)
+    {
+        string key = SavedPeqKey(ip, source);
+        lock (_loudnessSavedLock)
+        {
+            _loudnessWritten[$"{key}\n{settings.BassBand - 1}"] = low;
+            _loudnessWritten[$"{key}\n{settings.TrebleBand - 1}"] = high;
+        }
+    }
+
+    private bool HasSavedPeq(string ip, string source)
+    {
+        string key = SavedPeqKey(ip, source);
+        lock (_loudnessSavedLock) return _loudnessSaved.ContainsKey(key);
+    }
+
+    private void ForgetSavedPeq(string ip, string source)
+    {
+        string key = SavedPeqKey(ip, source);
+        lock (_loudnessSavedLock) _loudnessSaved.Remove(key);
+    }
+
+    private async Task<bool> RestoreSavedPeqAsync(string ip, string source, IReadOnlyCollection<int>? onlyBands = null)
+    {
+        string key = SavedPeqKey(ip, source);
+        SavedPeq? saved;
+        List<int> indices;
+        lock (_loudnessSavedLock)
+        {
+            if (!_loudnessSaved.TryGetValue(key, out saved)) return false;
+            indices = (onlyBands ?? saved.Bands.Keys).Where(saved.Bands.ContainsKey).ToList();
+        }
+        bool ok = true;
+        int[] channels = saved.Split ? [1, 2] : [0];
+        for (int c = 0; c < channels.Length && indices.Count > 0; c++)
+        {
+            int channel = c;
+            ok &= await SetPeqBandsAsync(ip, source, saved.Split, channels[channel],
+                indices.Select(i => (i, saved.Bands[i][Math.Min(channel, saved.Bands[i].Length - 1)]))).ConfigureAwait(false);
+        }
+        if (onlyBands == null && ok)
+        {
+            if (!saved.Enabled) ok &= await TurnEqOffAsync(ip, source, PeqPlugin).ConfigureAwait(false);
+            else if (saved.Plugin.Length > 0 && saved.Plugin != PeqPlugin) ok &= await SetEqTypeAsync(ip, source, saved.Plugin).ConfigureAwait(false);
+        }
+        if (!ok) return false;
+        lock (_loudnessSavedLock)
+        {
+            foreach (int index in indices) _loudnessWritten.Remove($"{key}\n{index}");
+            if (onlyBands == null) _loudnessSaved.Remove(key);
+            else foreach (int index in indices) saved.Bands.Remove(index);
+        }
+        return true;
+    }
+
+    private static string BandText(PeqBand band) => string.Join(',', ((int)band.Filter).ToString(CultureInfo.InvariantCulture),
+        band.Frequency.ToString("R", CultureInfo.InvariantCulture), band.Q.ToString("R", CultureInfo.InvariantCulture), band.Gain.ToString("R", CultureInfo.InvariantCulture));
+
+    private static PeqBand? ParseBandText(string text)
+    {
+        var parts = text.Split(',');
+        if (parts.Length != 4 || !int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int filter) ||
+            !double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double frequency) ||
+            !double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out double q) ||
+            !double.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out double gain) || !Enum.IsDefined(typeof(PeqFilter), filter)) return null;
+        return new PeqBand((PeqFilter)filter, frequency, q, gain);
+    }
+
+    private string SerializeSavedPeq()
+    {
+        lock (_loudnessSavedLock)
+            return string.Join('\u0002', _loudnessSaved.Select(entry => string.Join('\u0001',
+                entry.Key.Replace('\n', '\u0003'), entry.Value.Plugin, entry.Value.Enabled ? "1" : "0", entry.Value.Split ? "1" : "0",
+                string.Join(';', entry.Value.Bands.Select(band => $"{band.Key}:{string.Join('|', band.Value.Select(BandText))}")))));
+    }
+
+    private void ParseSavedPeq(string value)
+    {
+        lock (_loudnessSavedLock) ParseSavedPeqLocked(value);
+    }
+
+    private void ParseSavedPeqLocked(string value)
+    {
+        _loudnessSaved.Clear();
+        foreach (string entry in value.Split('\u0002', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = entry.Split('\u0001');
+            if (parts.Length != 5 || parts[0].Length == 0) continue;
+            var saved = new SavedPeq { Plugin = parts[1], Enabled = parts[2] == "1", Split = parts[3] == "1" };
+            foreach (string band in parts[4].Split(';', StringSplitOptions.RemoveEmptyEntries))
+            {
+                int colon = band.IndexOf(':');
+                if (colon <= 0 || !int.TryParse(band[..colon], NumberStyles.Integer, CultureInfo.InvariantCulture, out int index) || index is < 0 or >= PeqBandCount) continue;
+                var channels = band[(colon + 1)..].Split('|').Select(ParseBandText).ToList();
+                if (channels.Count != (saved.Split ? 2 : 1) || channels.Any(c => c == null)) continue;
+                saved.Bands[index] = channels.Select(c => c!.Value).ToArray();
+            }
+            _loudnessSaved[parts[0].Replace('\u0003', '\n')] = saved;
+        }
+    }
+}

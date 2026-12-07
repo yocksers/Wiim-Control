@@ -33,7 +33,7 @@ sealed partial class WiimController
             private readonly Border _backButton = new();
             private readonly WrapPanel _chips = new() { Margin = new Thickness(0, 14, 0, 14) };
             private readonly StackPanel _results = new();
-            private readonly ScrollViewer _scroll = new() { Padding = new Thickness(0, 0, 12, 0) };
+            private readonly ScrollViewer _scroll = new() { Padding = new Thickness(12, 0, 12, 0), Margin = new Thickness(-12, 0, 0, 0) };
             private readonly DispatcherTimer _typing = new() { Interval = TypingPause };
             private readonly Stack<DeezerItem?> _history = new();
             private readonly List<Bitmap> _bitmaps = [];

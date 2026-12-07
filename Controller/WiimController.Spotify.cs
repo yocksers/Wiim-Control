@@ -23,13 +23,14 @@ sealed partial class WiimController
 {
     internal const string SpotifyRedirectUri = "http://127.0.0.1:43821/callback";
     private const int SpotifyRedirectPort = 43821;
+    private static readonly TimeSpan BrowserCloseDelay = TimeSpan.FromMilliseconds(300);
     internal const string SpotifyDashboardUrl = "https://developer.spotify.com/dashboard";
     private const string SpotifyApi = "https://api.spotify.com/v1";
     private const string SpotifyAccounts = "https://accounts.spotify.com";
     private const string SpotifyScopes = "user-read-private user-read-playback-state user-modify-playback-state user-read-currently-playing " +
                                          "playlist-read-private playlist-read-collaborative user-library-read user-library-modify " +
-                                         "playlist-modify-private playlist-modify-public user-read-recently-played user-top-read";
-    private static readonly string[] SpotifyNeededScopes = ["user-library-modify", "user-read-recently-played", "user-top-read"];
+                                         "playlist-modify-private playlist-modify-public user-read-recently-played user-top-read streaming";
+    private static readonly string[] SpotifyNeededScopes = ["user-library-modify", "user-read-recently-played", "user-top-read", "streaming"];
     private const string SpotifySecretId = "spotify";
     internal const int SpotifyPageSize = 10;
     private static readonly TimeSpan SpotifyLinkTimeout = TimeSpan.FromMinutes(5);
@@ -117,17 +118,22 @@ sealed partial class WiimController
                 var stream = client.GetStream();
                 string? line;
                 using (var reader = new StreamReader(stream, Encoding.ASCII, false, 1024, leaveOpen: true))
+                {
                     line = await reader.ReadLineAsync(timeout.Token).ConfigureAwait(false);
+                    for (string? header = line; !string.IsNullOrEmpty(header);) header = await reader.ReadLineAsync(timeout.Token).ConfigureAwait(false);
+                }
                 string target = line?.Split(' ') is [_, var t, ..] ? t : string.Empty;
                 if (!target.StartsWith("/callback", StringComparison.Ordinal))
                 {
                     await AnswerBrowserAsync(stream, 404, string.Empty).ConfigureAwait(false);
+                    await CloseGentlyAsync(client).ConfigureAwait(false);
                     continue;
                 }
                 var fields = ParseQueryText(target.Contains('?') ? target[(target.IndexOf('?') + 1)..] : string.Empty);
                 if (fields.GetValueOrDefault("state") != state)
                 {
                     await AnswerBrowserAsync(stream, 400, "This answer doesn't belong to the link request from Wiim Control. Start linking again.").ConfigureAwait(false);
+                    await CloseGentlyAsync(client).ConfigureAwait(false);
                     continue;
                 }
                 string? problem = fields.TryGetValue("error", out var error)
@@ -136,6 +142,7 @@ sealed partial class WiimController
                 await AnswerBrowserAsync(stream, 200, problem == null
                     ? "Spotify is now linked to Wiim Control. You can close this tab."
                     : "Spotify wasn't linked: " + problem).ConfigureAwait(false);
+                await CloseGentlyAsync(client).ConfigureAwait(false);
                 return problem;
             }
         }
@@ -159,6 +166,16 @@ sealed partial class WiimController
             fields[name] = at < 0 ? string.Empty : Uri.UnescapeDataString(pair[(at + 1)..].Replace('+', ' '));
         }
         return fields;
+    }
+
+    private static async Task CloseGentlyAsync(TcpClient client)
+    {
+        try
+        {
+            client.Client.Shutdown(SocketShutdown.Send);
+            await Task.Delay(BrowserCloseDelay).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is SocketException or ObjectDisposedException) { }
     }
 
     private static async Task AnswerBrowserAsync(Stream stream, int status, string message)
@@ -440,15 +457,18 @@ sealed partial class WiimController
         var (status, json) = await SpotifyCallAsync(HttpMethod.Get, "/me/player/devices").ConfigureAwait(false);
         if (status == 401) return (null, "Spotify isn't linked any more. Link your account again on this page.");
         if (json is not { } list || status is < 200 or >= 300) return (null, "Spotify couldn't be reached.");
-        return (SpotifyArray(list, "devices").Select(d => (Id: SpotifyText(d, "id"), Name: SpotifyText(d, "name"), Type: SpotifyText(d, "type")))
-            .Where(d => d.Id.Length > 0).ToList(), string.Empty);
+        var devices = SpotifyArray(list, "devices").Select(d => (Id: SpotifyText(d, "id"), Name: SpotifyText(d, "name"), Type: SpotifyText(d, "type")))
+            .Where(d => d.Id.Length > 0).ToList();
+        if (devices.Any(d => LooksLikeConnectId(d.Name) && !_spotifyConnectNames.ContainsKey(d.Name))) await LearnSpotifyConnectNamesAsync().ConfigureAwait(false);
+        return (devices.Select(d => (d.Id, Name: SpotifyDeviceShownName(d.Name), d.Type)).ToList(), string.Empty);
     }
 
     internal async Task<string?> SpotifyPlayAsync(string deviceName, SpotifyPlayback playback)
     {
         var (devices, problem) = await SpotifyDevicesAsync().ConfigureAwait(false);
         if (devices == null) return problem;
-        if (MatchSpotifyDevice(devices.Select(d => (d.Id, d.Name)), deviceName) is not { } deviceId) return SpotifyNotListed(deviceName);
+        if ((MatchSpotifyDevice(devices.Select(d => (d.Id, d.Name)), deviceName) ?? await WakeSpotifyDeviceAsync(deviceName).ConfigureAwait(false)) is not { } deviceId)
+            return SpotifyNotListed(deviceName);
         return await SpotifyStartAsync(deviceId, deviceName, playback).ConfigureAwait(false);
     }
 

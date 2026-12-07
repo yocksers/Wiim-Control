@@ -39,6 +39,7 @@ sealed partial class WiimController
             private PathIcon _barPlay = new();
             private PathIcon _barShuffle = new();
             private PathIcon _barRepeat = new();
+            private readonly Button _barDjPicks = Pill("Different picks");
 
             private Control BuildPlayerBar()
             {
@@ -56,9 +57,20 @@ sealed partial class WiimController
                 _barShuffle = shuffleIcon;
                 _barRepeat = repeatIcon;
                 _barPlay = (PathIcon)play.Child!;
+                _barDjPicks.IsVisible = false;
+                _barDjPicks.VerticalAlignment = VerticalAlignment.Center;
+                _barDjPicks.Margin = new Thickness(0, 0, 10, 0);
+                ToolTip.SetTip(_barDjPicks, "Asks the DJ for a different style of music, like \"Get different DJ picks\" in the Spotify app");
+                _barDjPicks.Click += async (_, _) =>
+                {
+                    if (_player is not { DeviceName.Length: > 0 } player) return;
+                    _status.Text = "Asking the DJ for different picks…";
+                    await CommandAsync(() => window._owner.SpotifyPlayAsync(player.DeviceName, PlaybackFor(SpotifyDj)));
+                    _status.Text = string.Empty;
+                };
                 var controls = new StackPanel
                 {
-                    Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Children = { shuffle, previous, play, next, repeat }
+                    Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Children = { _barDjPicks, shuffle, previous, play, next, repeat }
                 };
                 var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Children = { art, words, controls } };
                 Grid.SetColumn(words, 1);
@@ -111,7 +123,15 @@ sealed partial class WiimController
             {
                 var player = _player;
                 var item = player?.Item;
-                _playerBar.IsVisible = _pageShown && item != null;
+                bool dj = player?.ContextUri == SpotifyDj.Uri;
+                _barDjPicks.IsVisible = dj;
+                _playerBar.IsVisible = _pageShown && (item != null || dj);
+                if (item == null && dj && player != null)
+                {
+                    _barTitle.Text = "DJ";
+                    _barArtist.Text = player.DeviceName.Length > 0 ? $"Talking  ·  on {player.DeviceName}" : "Talking";
+                    _barPlay.Data = player.Playing ? Icons.Pause : Icons.Play;
+                }
                 if (item != null && player != null)
                 {
                     _barTitle.Text = item.Name;

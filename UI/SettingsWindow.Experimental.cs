@@ -35,10 +35,10 @@ sealed partial class WiimController
                 void Save() => window._owner.SetLoudness(ip, window._owner.LoudnessFor(ip) with { UpDelay = up.Value, DownDelay = down.Value });
                 up.ValueCommitted += (_, _) => Save();
                 down.ValueCommitted += (_, _) => Save();
-                return Card("Loudness timing",
+                return Card("Dynamic-EQ timing",
                     LabeledRow("Wait after turning up", upRow),
                     LabeledRow("Wait after turning down", downRow),
-                    Muted("Loudness waits until the volume has been still this long before it changes the PEQ."));
+                    Muted("Dynamic-EQ waits until the volume has been still this long before it changes the PEQ."));
             }
 
             private static string OptionName(string value)

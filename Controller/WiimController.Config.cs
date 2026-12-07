@@ -167,6 +167,7 @@ sealed partial class WiimController
         Flag("artworkBackground", () => _artworkBackground, value => _artworkBackground = value, onUnlessFalse: true),
         Text("loudness", SerializeLoudnessSettings, ParseLoudnessSettings),
         Text("loudnessCurves", SerializeLoudnessCurves, ParseLoudnessCurves),
+        Text("loudnessSavedPeq", SerializeSavedPeq, ParseSavedPeq),
         Flag("loudnessAccepted", () => _loudnessAccepted, value => _loudnessAccepted = value),
         Names("hiddenEqPresets", _hiddenEqPresets),
         Names("hiddenPeqPresets", _hiddenPeqPresets),

@@ -35,8 +35,8 @@ sealed partial class WiimController
             private readonly TextBox _clientId = new() { Watermark = "Paste your Client ID here", Width = 340 };
             private readonly Button _link = Pill("Link Spotify account", accent: true);
             private readonly StackPanel _steps = new();
-            private readonly TextBlock _relinkNote = Muted("Spotify needs more permissions for Liked Songs, adding to playlists, Recently played and your top tracks " +
-                                                           "and artists. Unlink Spotify on the Services page, then link it again here.");
+            private readonly TextBlock _relinkNote = Muted("Spotify needs more permissions for Liked Songs, adding to playlists, Recently played, your top tracks " +
+                                                           "and artists, and for waking WiiM devices Spotify has forgotten. Unlink Spotify on the Services page, then link it again here.");
             private Border? _setup;
             private readonly TextBlock _premiumNote = Muted("This Spotify account doesn't have Premium. You can search, but Spotify only lets Premium accounts play from other programs.");
             private readonly Grid _browser = new() { RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto"), IsVisible = false, Margin = new Thickness(0, 16, 0, 0) };
@@ -48,7 +48,7 @@ sealed partial class WiimController
             private readonly Border _backButton = new();
             private readonly WrapPanel _chips = new() { Margin = new Thickness(0, 14, 0, 14) };
             private readonly StackPanel _results = new();
-            private readonly ScrollViewer _scroll = new() { Padding = new Thickness(0, 0, 12, 0) };
+            private readonly ScrollViewer _scroll = new() { Padding = new Thickness(12, 0, 12, 0), Margin = new Thickness(-12, 0, 0, 0) };
             private readonly DispatcherTimer _typing = new() { Interval = TypingPause };
             private readonly Stack<SpotifyItem?> _history = new();
             private readonly List<Bitmap> _bitmaps = [];
@@ -389,6 +389,8 @@ sealed partial class WiimController
                     _results.Children.Add(Heading(heading));
                     _results.Children.Add(CardGrid(items));
                 }
+                _results.Children.Add(Heading("Spotify DJ"));
+                _results.Children.Add(CardGrid([SpotifyDj]));
                 Tracks("Recently played", home.Recent);
                 Cards("Your playlists", playlists);
                 Tracks("Your top tracks", home.TopTracks);
@@ -577,7 +579,7 @@ sealed partial class WiimController
 
             private static StreamGeometry IconFor(string kind) => kind switch
             {
-                "album" => Icons.Album, "artist" => Icons.Speaker, "playlist" => Icons.Queue, "show" or "episode" => Icons.Radio, _ => Icons.Music
+                "album" => Icons.Album, "artist" => Icons.Speaker, "playlist" => Icons.Queue, "show" or "episode" or "dj" => Icons.Radio, _ => Icons.Music
             };
 
             private static Control Heading(string text, Action? showAll = null)
@@ -600,6 +602,25 @@ sealed partial class WiimController
                 }
                 return row;
             }
+
+            private static Border DjArt(double size) => new()
+            {
+                Width = size, Height = size, CornerRadius = new CornerRadius(Math.Min(8, size / 10)), ClipToBounds = true,
+                Background = new LinearGradientBrush
+                {
+                    StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+                    GradientStops =
+                    {
+                        new GradientStop(Color.Parse("#0A59B8"), 0), new GradientStop(Color.Parse("#0A59B8"), 0.35),
+                        new GradientStop(Color.Parse("#073D7E"), 0.75), new GradientStop(Color.Parse("#052D5E"), 1)
+                    }
+                },
+                Child = new Avalonia.Controls.Shapes.Ellipse
+                {
+                    Width = size * 0.78, Height = size * 0.78, Stroke = new SolidColorBrush(Color.Parse("#19E68C")), StrokeThickness = size * 0.05,
+                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+                }
+            };
 
             private Border Art(string url, double size, bool round, StreamGeometry icon, int version)
             {
@@ -656,6 +677,9 @@ sealed partial class WiimController
                 };
                 return circle;
             }
+
+            private static readonly SpotifyItem SpotifyDj =
+                new("dj", "37i9dQZF1EYkqdzj48dyYq", "spotify:playlist:37i9dQZF1EYkqdzj48dyYq", "DJ", "All kinds of music, picked by Spotify's AI DJ", string.Empty);
 
             private static SpotifyPlayback PlaybackFor(SpotifyItem item) =>
                 item.Kind is "track" or "episode" ? SinglePlayback(item) : new SpotifyPlayback(item.Uri, null, null);
@@ -729,7 +753,7 @@ sealed partial class WiimController
                 play.HorizontalAlignment = HorizontalAlignment.Right;
                 play.VerticalAlignment = VerticalAlignment.Bottom;
                 play.Margin = new Thickness(0, 0, 8, 8);
-                var art = new Panel { Children = { Art(item.ImageUrl, CardArt, round, IconFor(item.Kind), version), play } };
+                var art = new Panel { Children = { item.Kind == "dj" ? DjArt(CardArt) : Art(item.ImageUrl, CardArt, round, IconFor(item.Kind), version), play } };
                 var words = new StackPanel
                 {
                     Children =
@@ -763,7 +787,7 @@ sealed partial class WiimController
                 };
                 card.Tapped += async (_, _) =>
                 {
-                    if (item.Kind is "track" or "episode") await PlayAsync(PlaybackFor(item), item.Name);
+                    if (item.Kind is "track" or "episode" or "dj") await PlayAsync(PlaybackFor(item), item.Name);
                     else await OpenAsync(item);
                 };
                 return card;

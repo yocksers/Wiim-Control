@@ -21,8 +21,7 @@ sealed partial class WiimController
             ToolTip.SetTip(_cboHtFront, "The WiiM device connected to your TV");
             _cboHtFront.SelectionChanged += async (_, _) => { if (!_htFilling) await RefreshHomeTheaterAsync(reloadDevices: false); };
             _htCard = Card("Home theater",
-                Muted("Use other WiiM devices as the center and surround speakers of a WiiM Ultra, Amp Pro, Amp Ultra or Bar that's connected to your TV. " +
-                      "The WiiM Bar plays the center itself, so it only takes surround speakers."),
+                Muted("Use other WiiM devices as the center and surround speakers of a WiiM Ultra, Amp Pro, Amp Ultra or Bar that's connected to your TV."),
                 LabeledRow("Front device", _cboHtFront),
                 _htRows);
             return _htCard;
@@ -80,7 +79,7 @@ sealed partial class WiimController
                 combo.SelectedIndex = index >= 0 ? index + 1 : 0;
                 return combo;
             }
-            var centerBox = Picker(center, others.Where(d => !IsSoundbar(d.Project)).ToList());
+            var centerBox = Picker(center, others);
             var leftBox = Picker(left, others);
             var rightBox = Picker(right, others);
             var surroundLeftRow = LabeledRow("Surround left", leftBox);
@@ -95,7 +94,12 @@ sealed partial class WiimController
                 surroundLeftRow,
                 surroundRightRow
             };
-            if (!soundbar) rows.Insert(1, LabeledRow("Center", centerBox));
+            if (!soundbar)
+            {
+                var centerRow = LabeledRow("Center", centerBox);
+                ToolTip.SetTip(centerRow, "The device that plays the center channel, mostly dialogue. A WiiM Bar can be used as the center speaker too.");
+                rows.Insert(1, centerRow);
+            }
 
             var apply = Pill("Apply", accent: true);
             apply.Click += async (_, _) =>
