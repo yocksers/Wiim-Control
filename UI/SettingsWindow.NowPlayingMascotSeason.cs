@@ -20,10 +20,7 @@ sealed partial class WiimController
         private const double PartyHatWidth = 72;
         private const double PartyHatHeight = 92;
         private readonly Canvas _partyHat = new() { Width = PartyHatWidth, Height = PartyHatHeight, IsVisible = false, RenderTransformOrigin = new RelativePoint(0.5, 1, RelativeUnit.Relative), RenderTransform = new RotateTransform(12) };
-        private readonly Canvas _snowLayer = new() { IsHitTestVisible = false, IsVisible = false };
-        private readonly List<(Ellipse Flake, double Size, double Speed, double Phase, double Sway)> _snow = [];
-        private bool _snowPlaced;
-        private double _snowScale;
+        private readonly SnowLayer _snowLayer = new(SnowFlakesMost) { IsVisible = false };
         private readonly FrameTimer _mascotAmbientTimer = new();
         private DateTime _mascotAmbientLast = DateTime.UtcNow;
         private DateTime _mascotSeasonCheckedAt = DateTime.MinValue;
@@ -66,14 +63,6 @@ sealed partial class WiimController
             figure.Children.Add(Place(_santaHat, 38, -38));
             BuildPartyHat();
             figure.Children.Add(Place(_partyHat, 100 - PartyHatWidth / 2, 34 - PartyHatHeight));
-
-            for (int i = 0; i < SnowFlakesMost; i++)
-            {
-                double size = 3 + Random.Shared.NextDouble() * 5;
-                var flake = new Ellipse { Width = size, Height = size, Fill = new SolidColorBrush(Color.FromArgb((byte)(120 + Random.Shared.Next(110)), 255, 255, 255)) };
-                _snow.Add((flake, size, 28 + Random.Shared.NextDouble() * 40, Random.Shared.NextDouble() * Math.PI * 2, 10 + Random.Shared.NextDouble() * 18));
-                _snowLayer.Children.Add(flake);
-            }
 
             var colors = new[] { "#FF5A5F", "#FFD166", "#06D6A0", "#4CC9F0", "#C77DFF", "#FFFFFF" };
             for (int i = 0; i < FireworkRockets; i++)
@@ -160,32 +149,7 @@ sealed partial class WiimController
             if (width <= 0 || height <= 0) return;
             double scale = StageScale();
             int active = (int)Math.Clamp(Math.Round(SnowFlakes * (width / scale / SnowAreaWidth) * (height / scale / SnowAreaHeight)), SnowFlakes, SnowFlakesMost);
-            bool resize = Math.Abs(scale - _snowScale) > 0.001;
-            _snowScale = scale;
-            for (int i = 0; i < _snow.Count; i++)
-            {
-                var (flake, size, speed, phase, sway) = _snow[i];
-                bool shown = i < active;
-                if (flake.IsVisible != shown) flake.IsVisible = shown;
-                if (!shown) continue;
-                if (resize) flake.Width = flake.Height = size * scale;
-                double x = Canvas.GetLeft(flake), y = Canvas.GetTop(flake);
-                if (!_snowPlaced || double.IsNaN(x) || double.IsNaN(y) || x < -40 || x > width + 40)
-                {
-                    x = Random.Shared.NextDouble() * width;
-                    y = _snowPlaced && !double.IsNaN(y) ? y : Random.Shared.NextDouble() * height;
-                }
-                y += speed * scale * dt;
-                x += Math.Sin(t * 0.9 + phase) * sway * scale * dt;
-                if (y > height)
-                {
-                    y = -size * scale;
-                    x = Random.Shared.NextDouble() * width;
-                }
-                Canvas.SetTop(flake, y);
-                Canvas.SetLeft(flake, x);
-            }
-            _snowPlaced = true;
+            _snowLayer.Step(dt, t, scale, active);
         }
 
         private void ApplySeasonLook()

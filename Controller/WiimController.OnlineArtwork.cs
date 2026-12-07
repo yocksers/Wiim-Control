@@ -129,6 +129,7 @@ sealed partial class WiimController
             var names = ArtistNames(tryArtist);
             string first = names.Count > 0 ? names[0] : tryArtist.Trim();
             string cleaned = SearchTitle(tryTitle), plain = PlainTitle(tryTitle);
+            if (!bothOrders && names.Count > 1) tries.Add(new LookupTry(ArtistText(tryArtist), cleaned, tryArtist, tryTitle, tryAlbum, false));
             tries.Add(new LookupTry(first, cleaned, tryArtist, tryTitle, tryAlbum, false));
             if (plain.Length > 0 && plain != cleaned) tries.Add(new LookupTry(first, plain, tryArtist, tryTitle, tryAlbum, false));
             if (names.Count > 1) tries.Add(new LookupTry(names[1], plain.Length > 0 ? plain : cleaned, tryArtist, tryTitle, tryAlbum, false));
@@ -150,7 +151,7 @@ sealed partial class WiimController
     private async Task LookUpOnlineArtworkAsync(string key, string title, string artist, string album, bool bothOrders = false)
     {
         string url = string.Empty;
-        bool unanswered = false, limited = false;
+        bool unanswered = false, limited = false, sameAlbum = false;
         int appleSearches = 0;
         foreach (var attempt in LookupTries(title, artist, album, bothOrders))
         {
@@ -159,14 +160,21 @@ sealed partial class WiimController
             unanswered |= deezer.Url == null;
             limited |= deezer.Limited;
             url = deezer.Url ?? string.Empty;
+            sameAlbum = deezer.SameAlbum;
             if (url.Length == 0 && _onlineArtwork && appleSearches++ < MaxAppleSearches)
             {
                 var apple = await FindAppleArtworkAsync(attempt).ConfigureAwait(false);
                 unanswered |= apple.Url == null;
                 limited |= apple.Limited;
                 url = apple.Url ?? string.Empty;
+                sameAlbum = apple.SameAlbum;
             }
             if (url.Length > 0) break;
+        }
+        if (url.Length > 0 && !sameAlbum && !bothOrders && _onlineArtwork && Comparable(album).Length > 0)
+        {
+            var albumArt = await FindAlbumArtworkAsync(album, artist).ConfigureAwait(false);
+            if (albumArt.Url is { Length: > 0 } albumUrl) url = albumUrl;
         }
         if (url.Length == 0 && _onlineArtwork && bothOrders)
             foreach (var (splitArtist, _, splitAlbum) in RadioCandidates(title, artist).Where(c => c.Album.Length > 0).Take(MaxHyphenAlbumLookups))
@@ -253,34 +261,36 @@ sealed partial class WiimController
         catch (Exception) { return (null, false); }
     }
 
-    private async Task<(string? Url, bool Limited)> FindDeezerArtworkAsync(LookupTry attempt)
+    private async Task<(string? Url, bool Limited, bool SameAlbum)> FindDeezerArtworkAsync(LookupTry attempt)
     {
         string query = $"{attempt.QueryArtist} {attempt.QueryTitle}".Trim();
         var (doc, limited) = await GetOnlineJsonAsync($"https://api.deezer.com/search?limit=25&q={Uri.EscapeDataString(query)}").ConfigureAwait(false);
         using var owned = doc;
-        if (doc == null) return (null, limited);
+        if (doc == null) return (null, limited, false);
         if (doc.RootElement.ValueKind != JsonValueKind.Object || doc.RootElement.TryGetProperty("error", out _))
-            return (null, IsDeezerQuotaError(doc.RootElement));
-        if (!doc.RootElement.TryGetProperty("data", out var results) || results.ValueKind != JsonValueKind.Array) return (string.Empty, false);
-        return (BestArtwork(attempt, results.EnumerateArray().Select(r => (
+            return (null, IsDeezerQuotaError(doc.RootElement), false);
+        if (!doc.RootElement.TryGetProperty("data", out var results) || results.ValueKind != JsonValueKind.Array) return (string.Empty, false, false);
+        var (deezerArt, deezerSameAlbum) = BestArtwork(attempt, results.EnumerateArray().Select(r => (
             JsonText(r, "title"),
             r.TryGetProperty("artist", out var a) ? JsonText(a, "name") : string.Empty,
             r.TryGetProperty("album", out var al) ? JsonText(al, "title") : string.Empty,
-            r.TryGetProperty("album", out var cover) ? JsonText(cover, "cover_xl") : string.Empty))), false);
+            r.TryGetProperty("album", out var cover) ? JsonText(cover, "cover_xl") : string.Empty)));
+        return (deezerArt, false, deezerSameAlbum);
     }
 
-    private async Task<(string? Url, bool Limited)> FindAppleArtworkAsync(LookupTry attempt)
+    private async Task<(string? Url, bool Limited, bool SameAlbum)> FindAppleArtworkAsync(LookupTry attempt)
     {
         string country = ArtworkCountry.Value;
         string term = Uri.EscapeDataString($"{attempt.QueryArtist} {attempt.QueryTitle}".Trim());
         var (doc, limited) = await GetOnlineJsonAsync($"https://itunes.apple.com/search?term={term}&media=music&entity=song&limit=25&country={country}")
             .ConfigureAwait(false);
         using var owned = doc;
-        if (doc == null || doc.RootElement.ValueKind != JsonValueKind.Object) return (null, limited);
-        if (!doc.RootElement.TryGetProperty("results", out var results) || results.ValueKind != JsonValueKind.Array) return (string.Empty, false);
-        return (BestArtwork(attempt, results.EnumerateArray().Select(r => (
+        if (doc == null || doc.RootElement.ValueKind != JsonValueKind.Object) return (null, limited, false);
+        if (!doc.RootElement.TryGetProperty("results", out var results) || results.ValueKind != JsonValueKind.Array) return (string.Empty, false, false);
+        var (appleArt, appleSameAlbum) = BestArtwork(attempt, results.EnumerateArray().Select(r => (
             JsonText(r, "trackName"), JsonText(r, "artistName"), JsonText(r, "collectionName"),
-            Regex.Replace(JsonText(r, "artworkUrl100"), @"\d+x\d+bb\.", "600x600bb.")))), false);
+            Regex.Replace(JsonText(r, "artworkUrl100"), @"\d+x\d+bb\.", "600x600bb."))));
+        return (appleArt, false, appleSameAlbum);
     }
 
     private static string JsonText(JsonElement element, string name) =>
@@ -288,7 +298,7 @@ sealed partial class WiimController
             ? value.GetString() ?? string.Empty
             : string.Empty;
 
-    private static string BestArtwork(LookupTry attempt, IEnumerable<(string Title, string Artist, string Album, string Art)> results)
+    private static (string Art, bool SameAlbum) BestArtwork(LookupTry attempt, IEnumerable<(string Title, string Artist, string Album, string Art)> results)
     {
         var wantedTitles = TitleForms(attempt.Title);
         var wantedArtists = ArtistForms(attempt.Artist);
@@ -306,15 +316,15 @@ sealed partial class WiimController
             else if (!titles.Any(t => wantedTitles.Any(w => SameText(t, w))) || !ArtistForms(result.Artist).Any(a => wantedArtists.Any(w => SameArtist(a, w))))
                 continue;
             if (!wantsUnusual && (UnwantedVersion.IsMatch(result.Title) || UnwantedVersion.IsMatch(result.Album))) continue;
-            if (attempt.Soundtrack && OriginalRecording.IsMatch(result.Album)) return result.Art;
-            if (!attempt.Soundtrack && wantedAlbum.Length > 0 && SameText(Comparable(result.Album), wantedAlbum)) return result.Art;
+            if (attempt.Soundtrack && OriginalRecording.IsMatch(result.Album)) return (result.Art, wantedAlbum.Length > 0 && SameText(Comparable(result.Album), wantedAlbum));
+            if (!attempt.Soundtrack && wantedAlbum.Length > 0 && SameText(Comparable(result.Album), wantedAlbum)) return (result.Art, true);
             if (Compilation.IsMatch(result.Album))
             {
                 if (compilation.Length == 0) compilation = result.Art;
             }
             else if (fallback.Length == 0) fallback = result.Art;
         }
-        return fallback.Length > 0 ? fallback : compilation;
+        return (fallback.Length > 0 ? fallback : compilation, false);
     }
 
     private static string ArtistText(string artist) => TrailingArticle.Replace(NormalizePunctuation(artist), "$2 $1").Trim();

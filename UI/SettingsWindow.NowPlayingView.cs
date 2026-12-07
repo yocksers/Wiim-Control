@@ -173,7 +173,7 @@ sealed partial class WiimController
                     ApplyFullScreenButton();
                 });
             };
-            var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(10, 3), Children = { close, _npArtworkNotice } };
+            var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(10, 3), Children = { close, _npArtworkNotice, BuildHingeTestButton() } };
             _npTopBar.Children.Add(left);
             var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(10, 3), Children = { BuildNowPlayingDeviceButton(), _npLyricsDelayButton, _npLyricsButton, BuildControlsButton(), _npStyleButton, BuildBrightnessButton(), BuildBorderlessButton(), BuildPopOutButton(), _npFullScreen.Button } };
             Grid.SetColumn(right, 2);

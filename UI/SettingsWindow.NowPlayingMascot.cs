@@ -10,11 +10,11 @@ sealed partial class WiimController
 {
     private sealed partial class SettingsWindow
     {
-        private enum MascotState { Gone, Push, Dance, WalkOff, RushIn, PushOut, Enter, RunOff, React, Poke, Dizzy, Zip, ZipFall, FlipArt, Whoosh, Act, Stroll, Peek, Skate, Exit, Fly, Magic, Paint, Crate, Ufo, Claw, Sleeve, Jigsaw, Catapult, Held, Dropped, HighFive, Oops, SpinArt, Shutter, Crumple, Slots, Argue }
+        private enum MascotState { Gone, Push, Dance, WalkOff, RushIn, PushOut, Enter, RunOff, React, Poke, Dizzy, Zip, ZipFall, FlipArt, Whoosh, Act, Stroll, Peek, Skate, Exit, Fly, Magic, Paint, Crate, Ufo, Claw, Sleeve, Jigsaw, Catapult, Held, Dropped, HighFive, Oops, SpinArt, Shutter, Crumple, Slots, Argue, Hinge }
 
         private enum MascotVisit { Dance, Loud, Wave, Peekaboo, Polish, AirGuitar, Conductor, Paused, Selfie, Skateboard, Balloon, Superhero, Fishing, Climb, SkipRope, PaperPlane, Sweep, Karaoke, Juggling, Kite, Ironing, ShadowPuppets, Bump, Fireworks }
 
-        private enum MascotSwap { Push, Zip, Flip, Whoosh, Magic, Paint, Crate, Ufo, Claw, Sleeve, Jigsaw, Catapult, Oops, Spin, Shutter, Crumple, Slots, Argue }
+        private enum MascotSwap { Push, Zip, Flip, Whoosh, Magic, Paint, Crate, Ufo, Claw, Sleeve, Jigsaw, Catapult, Oops, Spin, Shutter, Crumple, Slots, Argue, Hinge }
 
         private enum MascotMood { Normal, Loud, Quiet }
 
@@ -110,7 +110,7 @@ sealed partial class WiimController
         private bool MascotBusy => _mascotState is MascotState.Push or MascotState.RushIn or MascotState.PushOut or MascotState.Zip or MascotState.FlipArt or MascotState.Whoosh
                                        or MascotState.Magic or MascotState.Paint or MascotState.Crate or MascotState.Ufo or MascotState.Claw or MascotState.Sleeve
                                        or MascotState.Jigsaw or MascotState.Catapult or MascotState.Oops or MascotState.SpinArt or MascotState.Shutter
-                                       or MascotState.Crumple or MascotState.Slots or MascotState.Argue ||
+                                       or MascotState.Crumple or MascotState.Slots or MascotState.Argue or MascotState.Hinge ||
                                    _mascotState == MascotState.Enter && _mascotAfterEnter is MascotState.FlipArt or MascotState.Magic or MascotState.Paint or MascotState.Crate
                                        or MascotState.Ufo or MascotState.Claw or MascotState.Sleeve or MascotState.Jigsaw or MascotState.Catapult or MascotState.Oops
                                        or MascotState.SpinArt or MascotState.Shutter or MascotState.Crumple or MascotState.Slots or MascotState.Argue;
@@ -203,6 +203,11 @@ sealed partial class WiimController
             var regular = Enum.GetValues<MascotSwap>().Where(kind => kind is not (MascotSwap.Ufo or MascotSwap.Argue)).ToArray();
             double roll = Random.Shared.NextDouble();
             _mascotSwap = roll < MascotUfoChance ? MascotSwap.Ufo : roll < MascotUfoChance + MascotArgueChance ? MascotSwap.Argue : PickOther(regular, _mascotSwap, _mascotSwapped);
+            if (_mascotTestSwap is { } test)
+            {
+                _mascotSwap = test;
+                _mascotTestSwap = null;
+            }
             if (_mascotSwap == MascotSwap.Jigsaw && !PrepareJigsaw()) _mascotSwap = MascotSwap.Crate;
             if (_mascotSwap == MascotSwap.Slots && !PrepareSlots()) _mascotSwap = MascotSwap.Crate;
             if (_mascotSwap == MascotSwap.Crumple) PrepareCrumple();
@@ -218,6 +223,11 @@ sealed partial class WiimController
                 _mascotSpinAt = Math.Max(0, (MascotCoverLeft + StageCover / 2 - MascotWidth / 2 - _mascotRunFrom) / MascotWhooshSpeed);
                 SetMascotState(MascotState.Whoosh);
                 UpdateMascotTimer();
+                return;
+            }
+            if (_mascotSwap == MascotSwap.Hinge)
+            {
+                StartMascotHinge();
                 return;
             }
             if (_mascotSwap is MascotSwap.Oops or MascotSwap.Spin)
@@ -545,6 +555,9 @@ sealed partial class WiimController
                     break;
                 case MascotState.Argue:
                     top = MascotOffsetTop() + StepMascotArgue(s);
+                    break;
+                case MascotState.Hinge:
+                    top = MascotOffsetTop() + StepMascotHinge(s);
                     break;
                 case MascotState.Held:
                     top = StepMascotHeld(s);

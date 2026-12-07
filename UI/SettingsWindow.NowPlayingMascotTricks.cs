@@ -157,6 +157,7 @@ sealed partial class WiimController
             _npCoverTurn.Angle = 0;
             _npCoverFit.ScaleX = _npCoverFit.ScaleY = 1;
             _npCoverCard.Opacity = 1;
+            _npStage.ZIndex = 0;
             _mascotScale.ScaleX = _mascotScale.ScaleY = 1;
         }
 
