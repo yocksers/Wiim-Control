@@ -73,6 +73,7 @@ sealed partial class WiimController
     {
         if (_cachedIp == ip && _cachedVolume is int volume && _cachedMuted is bool muted && DateTime.UtcNow - _cacheSyncUtc < CacheLifetime)
             return (volume, muted);
+        if (await TryUpnpVolumeReadAsync(ip).ConfigureAwait(false) is { } fast) return (fast.Volume, fast.Muted);
         return await GetPlayerStatusAsync(ip).ConfigureAwait(false);
     }
 
@@ -97,23 +98,33 @@ sealed partial class WiimController
         return Math.Clamp(next, 0, 100);
     }
 
+    private int _pendingVolumeSteps;
+
     private async Task ChangeVolumeAsync(int direction)
     {
         string ip = _deviceIp;
         if (string.IsNullOrEmpty(ip) || BlockedByLock(ip)) return;
-        if (!await _volumeGate.WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false)) return;
+        Interlocked.Add(ref _pendingVolumeSteps, direction);
+        if (!await _volumeGate.WaitAsync(0).ConfigureAwait(false)) return;
         try
         {
-            if (await GetVolumeStateAsync(ip).ConfigureAwait(false) is not { } state) return;
-            int newVol = ApplyVolumeStep(state.Volume, direction);
-            if (!await SendPlayerCommandAsync(ip, $"setPlayerCmd:vol:{newVol}").ConfigureAwait(false)) return;
-            NoteVolumeForLoudness(ip, newVol);
-            if (ip != _deviceIp) return;
-            StoreVolumeState(ip, newVol, state.Muted);
-            ShowVolumeOsd(newVol, state.Muted);
-            if (_groupVolumeKeys) _ = AdjustGroupVolumeAsync(newVol - state.Volume);
+            int steps;
+            while ((steps = Interlocked.Exchange(ref _pendingVolumeSteps, 0)) != 0)
+            {
+                if (await GetVolumeStateAsync(ip).ConfigureAwait(false) is not { } state) return;
+                int newVol = state.Volume;
+                for (int i = 0; i < Math.Abs(steps); i++) newVol = ApplyVolumeStep(newVol, Math.Sign(steps));
+                if (newVol != state.Volume && !await TryUpnpVolumeAsync(ip, newVol).ConfigureAwait(false) &&
+                    !await SendPlayerCommandAsync(ip, $"setPlayerCmd:vol:{newVol}").ConfigureAwait(false)) return;
+                if (newVol != state.Volume) NoteVolumeForLoudness(ip, newVol);
+                if (ip != _deviceIp) return;
+                StoreVolumeState(ip, newVol, state.Muted);
+                ShowVolumeOsd(newVol, state.Muted);
+                if (_groupVolumeKeys && newVol != state.Volume && !(_upnpGroupVolume && PlaybackTarget == ip)) _ = AdjustGroupVolumeAsync(newVol - state.Volume);
+            }
         }
         finally { _volumeGate.Release(); }
+        if (Volatile.Read(ref _pendingVolumeSteps) != 0) _ = ChangeVolumeAsync(0);
     }
 
     private async Task AdjustGroupVolumeAsync(int delta)
@@ -148,13 +159,15 @@ sealed partial class WiimController
         {
             if (await GetVolumeStateAsync(ip).ConfigureAwait(false) is not { } state) return;
             bool muted = !state.Muted;
-            if (!await SendPlayerCommandAsync(ip, $"setPlayerCmd:mute:{(muted ? 1 : 0)}").ConfigureAwait(false)) return;
+            if (!await TryUpnpMuteAsync(ip, muted).ConfigureAwait(false) &&
+                !await SendPlayerCommandAsync(ip, $"setPlayerCmd:mute:{(muted ? 1 : 0)}").ConfigureAwait(false)) return;
             if (ip != _deviceIp) return;
             StoreVolumeState(ip, state.Volume, muted);
             ShowVolumeOsd(state.Volume, muted);
             if (_groupVolumeKeys) _ = MuteGroupAsync(muted);
         }
         finally { _volumeGate.Release(); }
+        if (Volatile.Read(ref _pendingVolumeSteps) != 0) _ = ChangeVolumeAsync(0);
     }
 
     private void OnWiimRequestSucceeded() => _consecutiveFailures = 0;

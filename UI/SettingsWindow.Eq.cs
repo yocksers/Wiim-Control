@@ -333,7 +333,9 @@ sealed partial class WiimController
                 var currentTask = window._owner.GetEqStateAsync(ip);
                 var modesTask = window._owner.GetEqSourceModesAsync(ip);
                 var inputsTask = window._owner.GetInputsAsync(ip);
-                await Task.WhenAll(currentTask, modesTask, inputsTask);
+                var passTask = window._owner.SupportsPassFiltersAsync(ip);
+                await Task.WhenAll(currentTask, modesTask, inputsTask, passTask);
+                _peqPassFilters = passTask.Result;
                 var current = currentTask.Result;
                 var modes = current is { Source.Length: > 0 } ? modesTask.Result : null;
                 bool legacy = modes == null;

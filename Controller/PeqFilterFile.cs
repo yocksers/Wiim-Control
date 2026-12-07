@@ -64,6 +64,8 @@ static partial class PeqFilterFile
         if (!hasQ) return null;
         if (t is "LSQ" or "LSC" or "LS") return PeqFilter.LowShelf;
         if (t is "HSQ" or "HSC" or "HS") return PeqFilter.HighShelf;
+        if (t is "LPQ" or "LP" or "LPF") return PeqFilter.LowPass;
+        if (t is "HPQ" or "HP" or "HPF") return PeqFilter.HighPass;
         return null;
     }
 

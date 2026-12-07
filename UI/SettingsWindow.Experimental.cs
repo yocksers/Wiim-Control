@@ -26,6 +26,21 @@ sealed partial class WiimController
                 window.ShowPage(ampPage, SectionExperimental);
             }
 
+            private Border LoudnessTimingCard(string ip)
+            {
+                static string Seconds(int tenths) => (tenths / 10.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s";
+                var settings = window._owner.LoudnessFor(ip);
+                var up = AmpSlider(LoudnessMinDelay, LoudnessMaxDelay, settings.UpDelay, Seconds, false, out var upRow);
+                var down = AmpSlider(LoudnessMinDelay, LoudnessMaxDelay, settings.DownDelay, Seconds, false, out var downRow);
+                void Save() => window._owner.SetLoudness(ip, window._owner.LoudnessFor(ip) with { UpDelay = up.Value, DownDelay = down.Value });
+                up.ValueCommitted += (_, _) => Save();
+                down.ValueCommitted += (_, _) => Save();
+                return Card("Loudness timing",
+                    LabeledRow("Wait after turning up", upRow),
+                    LabeledRow("Wait after turning down", downRow),
+                    Muted("Loudness waits until the volume has been still this long before it changes the PEQ."));
+            }
+
             private static string OptionName(string value)
             {
                 string text = value.Replace('_', ' ').Trim();
@@ -55,6 +70,7 @@ sealed partial class WiimController
                         Muted("These settings are highly experimental and used for testing only, only use if you know what you are doing!"),
                         ToggleRow("Allow changes", allow))
                 };
+                cards.Add(LoudnessTimingCard(ip));
                 if (x == null)
                 {
                     cards.Add(Muted("The device didn't answer the experimental settings. Open this section again to try once more."));

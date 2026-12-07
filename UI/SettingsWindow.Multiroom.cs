@@ -85,7 +85,18 @@ sealed partial class WiimController
                     cards.Add(BuildOtherGroupCard(snapshot, otherLeader));            }
             if (devices.Count > 1 && snapshot != null) cards.Add(MakeGroupCard());
             if (devices.Count > 1) cards.Add(HomeTheaterCard());
+            if (devices.Count > 1) cards.Add(GroupVolumeCard());
             SetRows(_groupList, cards);
+        }
+
+        private Border GroupVolumeCard()
+        {
+            var toggle = new ToggleSwitch { IsChecked = _owner.UpnpGroupVolume };
+            toggle.IsCheckedChanged += (_, _) => _owner.UpnpGroupVolume = toggle.IsChecked == true;
+            return Card("Group volume",
+                ToggleRow("Use UPnP to control the group volume", toggle),
+                Muted("Makes volume changes faster, especially with loudness on, but the devices in a group can't be set individually: " +
+                      "changing the group leader's volume sets every device in the group to the same volume."));
         }
 
         private Border BuildLeaderChoiceCard(List<KnownDevice> devices)

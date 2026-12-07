@@ -97,7 +97,8 @@ sealed partial class WiimController
                     frequencies[band].Value = value.Frequency;
                     gains[band].Value = value.Gain;
                     qs[band].Value = value.Q;
-                    frequencies[band].IsEnabled = gains[band].IsEnabled = qs[band].IsEnabled = value.Filter != PeqFilter.Off;
+                    frequencies[band].IsEnabled = qs[band].IsEnabled = value.Filter != PeqFilter.Off;
+                    gains[band].IsEnabled = value.Filter != PeqFilter.Off && !PeqGraph.IsPassFilter(value.Filter);
                     _rfUpdating = false;
                 }
                 void Select(int band)
@@ -112,7 +113,8 @@ sealed partial class WiimController
                     if (fromGraph) ShowRow(band);
                     else
                     {
-                        frequencies[band].IsEnabled = gains[band].IsEnabled = qs[band].IsEnabled = value.Filter != PeqFilter.Off;
+                        frequencies[band].IsEnabled = qs[band].IsEnabled = value.Filter != PeqFilter.Off;
+                        gains[band].IsEnabled = value.Filter != PeqFilter.Off && !PeqGraph.IsPassFilter(value.Filter);
                         graph.InvalidateVisual();
                     }
                     Select(band);

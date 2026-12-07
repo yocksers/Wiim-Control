@@ -230,7 +230,14 @@ sealed partial class WiimController
         string? project = JsonField(statusEx.Result, "project");
         bool wired = HasSubwooferOutput(project);
         var info = ParseSubwoofer(sub.Result, wired);
-        return (true, info, ParseHighPassFilter(highPass.Result), IsWiimSub(project) ? null : wiimSubs.Result, wired);
+        var paired = IsWiimSub(project) ? null : wiimSubs.Result;
+        _wirelessSubOf.TryRemove(ip, out _);
+        if (paired?.FirstOrDefault(s => !s.Wired && s.Online) is { } wireless && await GetWirelessSubSettingsAsync(ip, wireless).ConfigureAwait(false) is { } settings)
+        {
+            _wirelessSubOf[ip] = wireless.Uuid;
+            info = settings;
+        }
+        return (true, info, ParseHighPassFilter(highPass.Result), paired ?? (PairsWirelessSub(project) ? [] : null), wired);
     }
 
     internal async Task<bool> SetMaxVolumeAsync(string ip, int maxVolume) =>

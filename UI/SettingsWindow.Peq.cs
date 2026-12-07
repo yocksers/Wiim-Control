@@ -18,7 +18,9 @@ sealed partial class WiimController
         {
             private static readonly IBrush SelectedRowBrush = Palette.NavSelectedHover;
             private static readonly (PeqFilter Filter, string Label)[] PeqFilterLabels =
-                [(PeqFilter.Off, "Off"), (PeqFilter.LowShelf, "Low shelf"), (PeqFilter.Peak, "Peak"), (PeqFilter.HighShelf, "High shelf")];
+                [(PeqFilter.Off, "Off"), (PeqFilter.LowShelf, "Low shelf"), (PeqFilter.Peak, "Peak"), (PeqFilter.HighShelf, "High shelf"),
+                 (PeqFilter.LowPass, "Low-pass"), (PeqFilter.HighPass, "High-pass")];
+            private bool _peqPassFilters = true;
 
             private readonly Button _btnGraphicEq = Segment("Graphic EQ");
             private readonly Button _btnParametricEq = Segment("Parametric EQ");
@@ -234,7 +236,8 @@ sealed partial class WiimController
                 filter.SelectionChanged += (_, _) =>
                 {
                     if (_eqLoading || (filter.SelectedItem as ComboBoxItem)?.Tag is not PeqFilter f || f == PeqEdited[band].Filter) return;
-                    OnPeqBandChanged(band, PeqEdited[band] with { Filter = f }, fromGraph: false);
+                    OnPeqBandChanged(band, PeqEdited[band] with { Filter = f, Gain = PeqGraph.IsPassFilter(f) ? 0 : PeqEdited[band].Gain }, fromGraph: false);
+                    if (PeqGraph.IsPassFilter(f)) UpdatePeqRow(band);
                 };
                 frequency.ValueChanged += (_, _) => OnPeqBandChanged(band, PeqEdited[band] with { Frequency = frequency.Value }, fromGraph: false);
                 gain.ValueChanged += (_, _) => OnPeqBandChanged(band, PeqEdited[band] with { Gain = gain.Value }, fromGraph: false);
@@ -285,7 +288,10 @@ sealed partial class WiimController
             private void UpdatePeqRowState(int band)
             {
                 bool editable = _eqAvailable && _chkEqEnabled.IsChecked == true && PeqEdited[band].Filter != PeqFilter.Off;
-                _peqFrequencies[band].IsEnabled = _peqGains[band].IsEnabled = _peqQs[band].IsEnabled = editable;
+                _peqFrequencies[band].IsEnabled = _peqQs[band].IsEnabled = editable;
+                _peqGains[band].IsEnabled = editable && !PeqGraph.IsPassFilter(PeqEdited[band].Filter);
+                foreach (var item in _peqFilters[band].Items.OfType<ComboBoxItem>())
+                    if (item.Tag is PeqFilter f && PeqGraph.IsPassFilter(f)) item.IsVisible = _peqPassFilters || PeqEdited[band].Filter == f;
             }
 
             private void UpdatePeqRowStates()

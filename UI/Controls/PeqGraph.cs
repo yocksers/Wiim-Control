@@ -114,9 +114,11 @@ sealed class PeqGraph : Control
     private static double GainAt(double y, Rect plot) =>
         MaxGain - (y - plot.Top) / plot.Height * (MaxGain - MinGain);
 
+    public static bool IsPassFilter(PeqFilter filter) => filter is PeqFilter.LowPass or PeqFilter.HighPass;
+
     public static double ResponseDb(PeqBand band, double frequency)
     {
-        if (band.Filter == PeqFilter.Off || band.Gain == 0) return 0;
+        if (band.Filter == PeqFilter.Off || band.Gain == 0 && !IsPassFilter(band.Filter)) return 0;
         double a = Math.Pow(10, band.Gain / 40);
         double w0 = 2 * Math.PI * Math.Min(band.Frequency, SampleRate * 0.49) / SampleRate;
         double cos = Math.Cos(w0), alpha = Math.Sin(w0) / (2 * Math.Max(band.Q, MinQ));
@@ -145,6 +147,22 @@ sealed class PeqGraph : Control
                 a2 = (a + 1) - (a - 1) * cos - s;
                 break;
             }
+            case PeqFilter.LowPass:
+                b0 = (1 - cos) / 2;
+                b1 = 1 - cos;
+                b2 = (1 - cos) / 2;
+                a0 = 1 + alpha;
+                a1 = -2 * cos;
+                a2 = 1 - alpha;
+                break;
+            case PeqFilter.HighPass:
+                b0 = (1 + cos) / 2;
+                b1 = -(1 + cos);
+                b2 = (1 + cos) / 2;
+                a0 = 1 + alpha;
+                a1 = -2 * cos;
+                a2 = 1 - alpha;
+                break;
             default:
                 b0 = 1 + alpha * a;
                 b1 = -2 * cos;
@@ -309,6 +327,7 @@ sealed class PeqGraph : Control
         double frequency = RoundFrequency(FrequencyAt(Math.Clamp(position.X, plot.Left, plot.Right), plot));
         double gain = Math.Round(Math.Clamp(GainAt(position.Y, plot), MinGain, MaxGain), 1);
         var band = _bands[_dragging];
+        if (IsPassFilter(band.Filter)) gain = 0;
         if (band.Frequency != frequency || band.Gain != gain) Change(_dragging, band with { Frequency = frequency, Gain = gain });
     }
 

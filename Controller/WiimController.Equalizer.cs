@@ -145,6 +145,27 @@ sealed partial class WiimController
     private Task<string?> SendEqJsonAsync(string ip, string command, object payload) =>
         SendEqCommandAsync(ip, $"{command}:{JsonSerializer.Serialize(payload, EqJson)}");
 
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> _peqPassFilters = new();
+
+    internal static bool HasPassFilters(string? acousticCapability)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(acousticCapability ?? string.Empty);
+            return doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("PEQ", out var peq) &&
+                   peq.ValueKind == JsonValueKind.Object && peq.TryGetProperty("Filters", out var filters) && filters.ValueKind == JsonValueKind.Array &&
+                   filters.EnumerateArray().Any(f => f.GetString() is "LP" or "HP");
+        }
+        catch (JsonException) { return false; }
+    }
+
+    internal async Task<bool> SupportsPassFiltersAsync(string ip)
+    {
+        if (_peqPassFilters.TryGetValue(ip, out bool known)) return known;
+        if (await SendToDeviceAsync(ip, "GetAcousticCapability").ConfigureAwait(false) is not { } reply) return false;
+        return _peqPassFilters[ip] = HasPassFilters(reply);
+    }
+
     internal async Task<bool> SetEqTypeAsync(string ip, string source, string pluginUri)
     {
         if (source.Length == 0) return pluginUri == DefaultEqPlugin && await SetEqEnabledAsync(ip, true).ConfigureAwait(false);

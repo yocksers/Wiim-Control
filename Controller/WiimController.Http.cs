@@ -30,7 +30,7 @@ sealed partial class WiimController
     private static HttpClient CreateHttpClient(double timeoutSeconds = 5) => new(new SocketsHttpHandler
     {
         ConnectTimeout = TimeSpan.FromSeconds(3),
-        PooledConnectionIdleTimeout = TimeSpan.FromSeconds(4),
+        PooledConnectionIdleTimeout = TimeSpan.FromSeconds(6),
         SslOptions = { RemoteCertificateValidationCallback = (_, _, _, _) => true }
     })
     {

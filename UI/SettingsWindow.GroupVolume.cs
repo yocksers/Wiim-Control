@@ -59,6 +59,11 @@ sealed partial class WiimController
                 int delta = slider.Value - group.Shown;
                 group.Shown = slider.Value;
                 if (delta == 0) return;
+                if (_owner.UpnpGroupVolume && FollowsGroupVolume(leader))
+                {
+                    QueueVolume(leader, Math.Clamp(CurrentVolume(leader) + delta, 0, 100));
+                    return;
+                }
                 foreach (var ip in members.Where(FollowsGroupVolume))
                     QueueVolume(ip, Math.Clamp(CurrentVolume(ip) + delta, 0, 100));
             };

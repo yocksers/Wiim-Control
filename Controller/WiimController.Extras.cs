@@ -21,8 +21,12 @@ sealed partial class WiimController
     private static bool ReplyIsOk(string? reply) =>
         reply != null && (reply.Trim() == "OK" || reply.Contains("\"OK\"", StringComparison.Ordinal));
 
-    internal async Task<bool> SetSubwooferAsync(string ip, string key, double value) =>
-        ReplyIsOk(await SendToDeviceAsync(ip, $"setSubLPF:{key}:{value.ToString("0.###", CultureInfo.InvariantCulture)}").ConfigureAwait(false));
+    internal async Task<bool> SetSubwooferAsync(string ip, string key, double value)
+    {
+        if (_wirelessSubOf.TryGetValue(ip, out var sub))
+            return ReplyIsOk(await SendToDeviceAsync(ip, "setMRMSubLPF:" + WirelessSubSetting(sub, key, value)).ConfigureAwait(false));
+        return ReplyIsOk(await SendToDeviceAsync(ip, $"setSubLPF:{key}:{value.ToString("0.###", CultureInfo.InvariantCulture)}").ConfigureAwait(false));
+    }
 
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime Fetched, int Seconds)> _sleepCache = new();
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime Fetched, int Mode)> _lastModes = new();
@@ -204,7 +208,12 @@ sealed partial class WiimController
         ["WiiM_Ultra"] = "WiiM Ultra",
         ["WiiM_Sound"] = "WiiM Sound",
         ["WiiM_CI_MOD_S"] = "WiiM CI MOD S",
-        ["WiiM_CI_MOD_A80"] = "WiiM CI MOD A80"
+        ["WiiM_CI_MOD_A80"] = "WiiM CI MOD A80",
+        ["WiiM_Bar"] = "WiiM Bar",
+        ["WiiM_Bar_CN"] = "WiiM Bar",
+        ["WiiM_Bar_Demo"] = "WiiM Bar",
+        ["WiiM_Sub_Pro"] = "WiiM Sub Pro",
+        ["WiiM_SUB"] = "WiiM Sub Pro"
     };
 
     private static readonly string[] SubwooferProjects = ["WiiM_Amp", "WiiM_AMP", "WiiM_Ultra", "WiiM_CI_AMP", "WiiM_CI_MOD_A80"];

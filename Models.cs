@@ -15,7 +15,7 @@ sealed record EqPresetList(List<string> Custom, List<string> BuiltIn);
 
 sealed record EqSourceMode(string Source, string PluginUri, bool Enabled);
 
-enum PeqFilter { Off = -1, LowShelf = 0, Peak = 1, HighShelf = 2 }
+enum PeqFilter { Off = -1, LowShelf = 0, Peak = 1, HighShelf = 2, LowPass = 3, HighPass = 4 }
 
 readonly record struct PeqBand(PeqFilter Filter, double Frequency, double Q, double Gain);
 

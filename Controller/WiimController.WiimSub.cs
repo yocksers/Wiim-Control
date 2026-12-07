@@ -13,6 +13,43 @@ sealed partial class WiimController
     private const string WiredSubType = "local";
     private const string WirelessSubType = "wireless";
     private static readonly TimeSpan SubPairTimeout = TimeSpan.FromSeconds(40);
+    private static readonly string[] WirelessSubProjects = ["WiiM_Bar"];
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _wirelessSubOf = new();
+
+    internal static bool PairsWirelessSub(string? project) =>
+        project is { Length: > 0 } && WirelessSubProjects.Any(p => project.StartsWith(p, StringComparison.OrdinalIgnoreCase));
+
+    internal static string WirelessSubRequest(string subUuid) => new JsonObject { ["uuid"] = subUuid }.ToJsonString();
+
+    internal static string WirelessSubSetting(string subUuid, string key, double value) =>
+        new JsonObject
+        {
+            ["uuid"] = subUuid,
+            ["SubLPF"] = new JsonObject { [key] = key == "sub_delay" ? JsonValue.Create(Math.Round(value, 3)) : JsonValue.Create((int)Math.Round(value)) }
+        }.ToJsonString();
+
+    internal static string? WirelessSubSettings(string? json, string subUuid)
+    {
+        try
+        {
+            if (JsonNode.Parse(json ?? string.Empty) is not JsonObject root) return null;
+            if (root["devList"] is JsonArray list)
+            {
+                var items = list.OfType<JsonObject>().ToList();
+                var match = items.FirstOrDefault(i => i["uuid"]?.ToString().Equals(subUuid, StringComparison.OrdinalIgnoreCase) == true) ?? items.FirstOrDefault();
+                return match?["SubLPF"] is JsonObject settings ? settings.ToJsonString() : null;
+            }
+            if (root["SubLPF"] is JsonObject direct) return direct.ToJsonString();
+            return root["cross"] != null ? root.ToJsonString() : null;
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidOperationException) { return null; }
+    }
+
+    private async Task<SubwooferInfo?> GetWirelessSubSettingsAsync(string ip, PairedSub sub)
+    {
+        string? reply = await SendToDeviceAsync(ip, "getMRMSubLPF:" + WirelessSubRequest(sub.Uuid)).ConfigureAwait(false);
+        return ParseSubwoofer(WirelessSubSettings(reply, sub.Uuid), knownModel: true);
+    }
 
     internal static bool IsWiimSub(string? project) =>
         project is { Length: > 0 } && (project.Contains("WiiM_SUB", StringComparison.OrdinalIgnoreCase) ||
@@ -68,7 +105,8 @@ sealed partial class WiimController
         string? project = JsonField(status.Result, "project");
         _highPassSupport[ip] = !IsWiimSub(project) && HasHighPass(capability.Result, highPass.Result);
         if (IsWiimSub(project)) return _subwooferSupport[ip] = false;
-        bool supported = HasSubwooferOutput(project) || HasSubwooferCapability(capability.Result) || ParsePairedSubs(pairing.Result) != null;
+        bool supported = HasSubwooferOutput(project) || PairsWirelessSub(project) || HasSubwooferCapability(capability.Result) ||
+                         ParsePairedSubs(pairing.Result) != null;
         return _subwooferSupport[ip] = supported;
     }
 
