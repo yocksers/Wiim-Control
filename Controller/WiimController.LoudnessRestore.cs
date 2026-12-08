@@ -54,6 +54,25 @@ sealed partial class WiimController
         return changed;
     }
 
+    private void RememberWholePeq(string ip, string source, PeqState peq, EqSourceMode? mode)
+    {
+        string key = SavedPeqKey(ip, source);
+        var saved = new SavedPeq { Plugin = mode?.PluginUri ?? string.Empty, Enabled = mode?.Enabled ?? false, Split = peq.Split };
+        int count = (peq.Split ? peq.Left : peq.Stereo).Length;
+        for (int i = 0; i < count; i++) saved.Bands[i] = ChannelBands(peq, i);
+        lock (_loudnessSavedLock) _loudnessSaved[key] = saved;
+    }
+
+    private async Task<PeqState?> FlattenPeqAsync(string ip, string source, PeqState peq)
+    {
+        int count = (peq.Split ? peq.Left : peq.Stereo).Length;
+        var flat = Enumerable.Range(0, count).Select(i => i < PeqDefaults.Length ? PeqDefaults[i] : new PeqBand(PeqFilter.Off, 1000, 1, 0)).ToArray();
+        bool ok = true;
+        foreach (int channel in peq.Split ? new[] { 1, 2 } : [0])
+            ok &= await SetPeqBandsAsync(ip, source, peq.Split, channel, flat.Select((band, i) => (i, band))).ConfigureAwait(false);
+        return ok ? peq with { Stereo = flat, Left = flat, Right = flat } : null;
+    }
+
     private void NoteLoudnessWritten(string ip, string source, LoudnessSettings settings, PeqBand low, PeqBand high)
     {
         string key = SavedPeqKey(ip, source);

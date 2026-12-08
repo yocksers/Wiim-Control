@@ -114,7 +114,8 @@ sealed record AmpSettings(int? MaxVolume, double? Balance, bool? Fade, bool? Sta
 sealed record RemoteInfo(bool Connected, string Name, int? Battery, string Version, int? Signal);
 
 sealed record MediaServer(string Name, string Udn, string ContentDirectoryUrl, string IconUrl, bool OnThisComputer = false,
-    bool IsLyrion = false, bool IsRoon = false, bool IsShare = false, bool IsEmbyJellyfin = false, bool IsPlex = false);
+    bool IsLyrion = false, bool IsRoon = false, bool IsShare = false, bool IsEmbyJellyfin = false, bool IsPlex = false, string UsbDevice = "",
+    bool UsbPending = false);
 
 sealed record InputsPage(bool Reachable, List<InputVisibility>? Inputs, InputSettings? Options);
 

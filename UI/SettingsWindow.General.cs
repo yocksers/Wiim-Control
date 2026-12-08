@@ -264,7 +264,7 @@ sealed partial class WiimController
                 foreach (var (argument, label) in new[]
                 {
                     ("--volume-up", "Volume up"), ("--volume-down", "Volume down"), ("--mute", "Mute"),
-                    ("--play-pause", "Play/pause"), ("--next", "Next track"), ("--previous", "Previous track")
+                    ("--play-pause", "Play/pause"), ("--next", "Next track"), ("--previous", "Previous track"), ("--dynamic-eq", "Dynamic-EQ on/off")
                 })
                 {
                     var row = new Grid { ColumnDefinitions = new ColumnDefinitions("140,*"), Margin = new Thickness(0, 3) };

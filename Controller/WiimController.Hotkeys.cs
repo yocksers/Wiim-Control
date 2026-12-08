@@ -12,7 +12,10 @@ sealed partial class WiimController
         (HotkeyAction.PlayPause, "Play / pause", "playpause"),
         (HotkeyAction.Next, "Next track", "next"),
         (HotkeyAction.Previous, "Previous track", "prev"),
-        (HotkeyAction.OpenSettings, "Open settings", "show")
+        (HotkeyAction.OpenSettings, "Open settings", "show"),
+        (HotkeyAction.DynamicEq, "Dynamic-EQ on / off", "dynamic-eq"),
+        (HotkeyAction.MiniPlayer, "Open the mini player", "mini-player"),
+        (HotkeyAction.BigPlayer, "Open the big player", "big-player")
     ];
 
     private readonly Dictionary<HotkeyAction, Hotkey> _hotkeys = new();
@@ -34,7 +37,9 @@ sealed partial class WiimController
     private void OnHotkeyPressed(int id) => Dispatcher.UIThread.Post(() =>
     {
         var action = HotkeyActions.FirstOrDefault(a => (int)a.Action == id);
-        if (action.Command != null) HandleCommand(action.Command);
+        if (action.Command == null) return;
+        if (action.Command is "mini-player" or "big-player") _ = HandleCommandLineAsync(action.Command);
+        else HandleCommand(action.Command);
     });
 
     internal async Task ApplyHotkeysAsync()

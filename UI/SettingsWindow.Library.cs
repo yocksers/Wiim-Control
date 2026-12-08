@@ -96,9 +96,11 @@ sealed partial class WiimController
                 ToolTip.SetTip(_btnRemoveShare, "Remove this server or shared folder from the list");
                 _btnRemoveShare.Click += async (_, _) => await RemoveLibraryServerAsync();
                 _btnRemoveShare.IsVisible = false;
+                BuildUsbDriveButton();
                 _cboLibraryServer.SelectionChanged += async (_, _) =>
                 {
                     _btnRemoveShare.IsVisible = RemovableServer;
+                    ShowUsbDriveButton();
                     if (_libraryFilling || SelectedLibraryServer is not { } server) return;
                     window._owner.SetLibraryServer(server.Udn);
                     await OpenLibraryRootAsync(server);
@@ -148,7 +150,7 @@ sealed partial class WiimController
                 window.HostLibraryPlayer(body, 3);
 
                 HookRoonStatus();
-                var page = window.Page("Library", _lblLibraryStatus, [window.AppFullScreenButton(), window.IdleBigPlayerButton(), btnFind, btnAddShare, btnAddEmby, _btnAddPlex, _btnRemoveShare], body,
+                var page = window.Page("Library", _lblLibraryStatus, [window.AppFullScreenButton(), window.IdleBigPlayerButton(), btnFind, btnAddShare, btnAddEmby, _btnAddPlex, _btnRemoveShare, _btnUsbDrive], body,
                     scroll: false, subtitleBelow: true, secondRow: [_cboLibraryAmp, _cboLibraryServer]);
                 page.PropertyChanged += async (_, e) =>
                 {
@@ -176,7 +178,10 @@ sealed partial class WiimController
                 : server.IsEmbyJellyfin ? window._owner.BrowseEmbyAsync(server, id, start, count)
                 : server.IsPlex ? window._owner.BrowsePlexAsync(server, id, start, count)
                 : server.IsLyrion ? Lms.BrowseAsync(server, id, start, count)
-                : Upnp.BrowseAsync(server, id, start, count);
+                : UpnpOrUsbBrowseAsync(server, id, start, count);
+
+            private async Task<BrowsePage?> UpnpOrUsbBrowseAsync(MediaServer server, string id, int start, int count) =>
+                HideUsbExtras(server, id, await Upnp.BrowseAsync(server, id, start, count));
 
             private async Task FindLibraryServersAsync(bool force)
             {
@@ -197,7 +202,7 @@ sealed partial class WiimController
                         .ToList();
                     window._owner._mediaServers = servers;
                 }
-                servers = window._owner.ShareServers.Concat(window._owner.EmbyServers).Concat(window._owner.PlexServers).Concat(servers).ToList();
+                servers = await WithUsbDrivesAsync(window._owner.ShareServers.Concat(window._owner.EmbyServers).Concat(window._owner.PlexServers).Concat(servers).ToList());
                 string selected = SelectedLibraryServer?.Udn ?? window._owner.LibraryServer;
                 _libraryFilling = true;
                 _cboLibraryServer.Items.Clear();
@@ -206,6 +211,7 @@ sealed partial class WiimController
                 _cboLibraryServer.SelectedIndex = index >= 0 ? index : servers.Count > 0 ? 0 : -1;
                 _libraryFilling = false;
                 _btnRemoveShare.IsVisible = RemovableServer;
+                ShowUsbDriveButton();
 
                 if (SelectedLibraryServer is not { } server)
                 {
@@ -228,6 +234,11 @@ sealed partial class WiimController
 
             private async Task OpenLibraryRootAsync(MediaServer server)
             {
+                if (server.UsbPending)
+                {
+                    ShowUsbNotScanned(server);
+                    return;
+                }
                 if (server.IsRoon) window._owner.UseRoonCore(server.ContentDirectoryUrl);
                 _ = ShowLibrarySearchAsync(server);
                 _libraryPath.Clear();

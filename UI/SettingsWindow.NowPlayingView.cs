@@ -291,6 +291,8 @@ sealed partial class WiimController
             _npDeviceMenuLabel.Text = NowPlayingMenuText();
         }
 
+        internal void OpenBigPlayer(string ip) => ShowNowPlayingView(ip);
+
         private void ShowNowPlayingView(string ip)
         {
             _npIp = ip;

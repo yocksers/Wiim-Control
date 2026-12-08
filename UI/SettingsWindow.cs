@@ -406,6 +406,7 @@ sealed partial class WiimController
             Reloaded += mediaKeys.Load;
             var mediaKeysPage = new LazyPage(mediaKeys.Build);
             var themesPage = new LazyPage(new ThemesPage(this).Build);
+            var documentationPage = new LazyPage(BuildDocumentationPage);
             var output = new OutputPage(this);
             Reloaded += output.FillDevices;
             var outputPage = new LazyPage(output.Build);
@@ -466,7 +467,7 @@ sealed partial class WiimController
             sidebarItems.Children.Add(NavSection("General", general));
             sidebarItems.Children.Add(NavSection("Wiim Control", NavGroup(
                 Nav("Media keys", Icons.Keyboard, mediaKeysPage), Nav("General", Icons.Settings, generalPage), Nav("Updates", Icons.Update, updatesPage),
-                Nav("Themes", Icons.Palette, themesPage))));
+                Nav("Themes", Icons.Palette, themesPage), Nav("Documentation", Icons.Info, documentationPage))));
 
             var menuScroll = MenuScroller(sidebarItems);
             var (toTop, toTopIcon) = IconButton(Icons.ToTop);

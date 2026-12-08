@@ -2,7 +2,7 @@ using Avalonia.Input;
 
 namespace WiimControl;
 
-enum HotkeyAction { VolumeUp, VolumeDown, Mute, PlayPause, Next, Previous, OpenSettings }
+enum HotkeyAction { VolumeUp, VolumeDown, Mute, PlayPause, Next, Previous, OpenSettings, DynamicEq, MiniPlayer, BigPlayer }
 
 readonly record struct Hotkey(Key Key, KeyModifiers Modifiers)
 {
