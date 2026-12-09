@@ -53,6 +53,9 @@ sealed partial class WiimController
                     choices.Add(DropdownHeading("Flip clock"));
                     choices.Add(DropdownAction("Show the clock", () => SetSplitClock(true), _owner.NowPlayingSplitClock));
                     choices.Add(DropdownAction("Hide the clock", () => SetSplitClock(false), !_owner.NowPlayingSplitClock));
+                    choices.Add(DropdownHeading("Album details"));
+                    choices.Add(DropdownAction("Show album details", () => SetAlbumDetails(true), _owner.NowPlayingAlbumDetails));
+                    choices.Add(DropdownAction("Hide album details", () => SetAlbumDetails(false), !_owner.NowPlayingAlbumDetails));
                 }
                 choices.Add(DropdownHeading("Style"));
                 choices.AddRange(Enum.GetValues<NowPlayingControlsStyle>().Select(style =>
@@ -85,6 +88,7 @@ sealed partial class WiimController
         {
             if (shown != _owner.NowPlayingTextShown) _owner.NowPlayingTextShown = shown;
             ArrangeNowPlayingParts();
+            RefreshAlbumDetails();
             ApplyNowPlayingControls();
             LayoutLyrics();
             return Task.CompletedTask;

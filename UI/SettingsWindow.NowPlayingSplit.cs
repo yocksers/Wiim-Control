@@ -35,7 +35,7 @@ sealed partial class WiimController
             var old = new Rectangle { Opacity = 0, IsHitTestVisible = false };
             _npArtShapes.Add((art, old));
             _npSplit.Children.Add(new Panel { ClipToBounds = true, Children = { art, old } });
-            _npSplitRight.Child = new StackPanel { Width = SplitColumnWidth, Children = { _npSplitClock, _npSplitText } };
+            _npSplitRight.Child = new StackPanel { Width = SplitColumnWidth, Children = { _npSplitClock, _npSplitText, AlbumDetailsBox() } };
             _npSplitBottom.Child = _npSplitRows;
             ApplySplitClock();
             var right = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Children = { _npSplitRight, _npSplitBottom } };
@@ -48,6 +48,7 @@ sealed partial class WiimController
         {
             _npSplitClock.IsVisible = _owner.NowPlayingSplitClock;
             _npSplitClock.Running = _npOverlay.IsVisible && IsSplit(NpStyle) && _owner.NowPlayingSplitClock;
+            RefreshAlbumDetails();
         }
 
         private Task SetSplitClock(bool shown)

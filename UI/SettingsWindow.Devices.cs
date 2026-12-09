@@ -585,6 +585,7 @@ sealed partial class WiimController
                 CheckVuStyle();
                 UpdateLyricsTrack(status);
                 UpdateGatefoldTrack(status);
+                UpdateAlbumDetailsTrack(status);
                 _npArtworkNotice.IsVisible = _owner.ArtworkLookupLimited(status);
             }
             bool deviceCopy = sameSong && c.Art.ImageUrl.Length > 0 && !IsOnDevice(c.Art.ImageUrl, leaderIp) && IsOnDevice(status.ArtUrl, leaderIp);

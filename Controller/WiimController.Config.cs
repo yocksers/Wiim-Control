@@ -141,6 +141,7 @@ sealed partial class WiimController
         Flag("mascotHolidays", () => _mascotHolidays, value => _mascotHolidays = value, onUnlessFalse: true),
         Flag("vuFollowVolume", () => _vuFollowVolume, value => _vuFollowVolume = value),
         Flag("nowPlayingSplitClock", () => _nowPlayingSplitClock, value => _nowPlayingSplitClock = value, onUnlessFalse: true),
+        Flag("nowPlayingAlbumDetails", () => _nowPlayingAlbumDetails, value => _nowPlayingAlbumDetails = value),
         Flag("nowPlayingControlsUnder", () => _nowPlayingControlsUnder, value => _nowPlayingControlsUnder = value),
         Flag("nowPlayingText", () => _nowPlayingTextShown, value => _nowPlayingTextShown = value, onUnlessFalse: true),
         Flag("nowPlayingTextUnder", () => _nowPlayingTextUnder, value => _nowPlayingTextUnder = value),
