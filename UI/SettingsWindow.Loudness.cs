@@ -16,7 +16,7 @@ sealed partial class WiimController
 
         internal void OnLoudnessToggled(string ip) => _loudnessView?.OnLoudnessToggled(ip);
 
-        private sealed class LoudnessPage(SettingsWindow window)
+        private sealed partial class LoudnessPage(SettingsWindow window)
         {
             private static readonly int[] PreviewSteps = [5, 10, 20, 35, 50];
             private readonly ComboBox _cboDevice = new() { Width = DevicePickerWidth };
@@ -174,7 +174,8 @@ sealed partial class WiimController
                             Described(ToggleRow("Put my PEQ back when Dynamic-EQ is turned off", _chkRestore),
                                 "Dynamic-EQ remembers the two PEQ bands it uses and how EQ was set for each input before it started. When Dynamic-EQ is " +
                                 "turned off, or Wiim Control closes, they're put back. When this is off, the two bands are reset to 0 dB and PEQ is turned off."),
-                            _settingsRows, _effect)
+                            _settingsRows, _effect),
+                        BuildFitCard()
                     }
                 };
                 var page = window.Page("Dynamic-EQ", _status, [_cboDevice], body);
@@ -214,6 +215,7 @@ sealed partial class WiimController
             private void Load()
             {
                 if (_filling) return;
+                if (_fitPlan != null && _fitPlan.Ip != Ip) ClearFit();
                 _filling = true;
                 if (Ip is not { } ip)
                 {

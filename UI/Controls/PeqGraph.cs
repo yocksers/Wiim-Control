@@ -20,6 +20,7 @@ sealed class PeqGraph : Control
     private static readonly IPen CurveDimPen = new Pen(Palette.TextDim, 2);
     private static readonly IPen BandPen = new Pen(Palette.AccentHover, 1.5);
     private static readonly IPen PointPen = new Pen(Palette.TextMuted, 1.5);
+    private static readonly IPen ComparePen = new Pen(Palette.AccentText, 2, new DashStyle([3, 2], 0));
 
     private PeqBand[] _bands = [];
     private int _selected = -1;
@@ -43,6 +44,14 @@ sealed class PeqGraph : Control
     }
 
     public bool Editable { get; set; } = true;
+
+    private PeqBand[]? _compare;
+
+    public PeqBand[]? CompareBands
+    {
+        get => _compare;
+        set { _compare = value; InvalidateVisual(); }
+    }
 
     public void ResetZoom()
     {
@@ -210,6 +219,7 @@ sealed class PeqGraph : Control
             var label = Label(db > 0 ? $"+{db:0}" : $"{db:0}", Palette.TextMuted);
             context.DrawText(label, new Point(plot.Left - label.Width - 8, y - label.Height / 2));
         }
+        if (_compare is { Length: > 0 } compare) context.DrawGeometry(null, ComparePen, Curve(plot, f => compare.Sum(b => ResponseDb(b, f))));
         if (_bands.Length == 0) return;
 
         if (_selected >= 0 && _selected < _bands.Length && _bands[_selected].Filter != PeqFilter.Off && enabled)
