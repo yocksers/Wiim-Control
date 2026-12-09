@@ -326,18 +326,18 @@ sealed partial class WiimController
         if (_mnuDevices == null) return;
         _mnuDevices.Items.Clear();
 
-        foreach (var dev in _knownDevices)
+        var devices = AllDevices;
+        foreach (var dev in devices)
         {
             var d = dev;
             _mnuDevices.Add(Radio($"{d.Name} ({d.Ip})", d.Ip == _deviceIp, () => SwitchDevice(d)));
         }
 
-        if (_knownDevices.Count > 0) _mnuDevices.Add(new NativeMenuItemSeparator());
+        if (devices.Count > 0) _mnuDevices.Add(new NativeMenuItemSeparator());
 
         _mnuDevices.Add(MenuAction("Discover devices…", async () =>
         {
-            int added = await DiscoverAndMergeDevicesAsync();
-            Notify(added > 0 ? $"Found {added} new Wiim device(s)" : "No new Wiim devices found");
+            if (await DiscoverAndChooseAsync(null) is { } added) Notify(DiscoveryMessage(added));
             BuildDevicesMenu();
         }));
         _mnuDevices.Add(MenuAction("Add device manually…", async () =>
@@ -345,11 +345,11 @@ sealed partial class WiimController
             if (await AddDeviceAsync(null)) BuildDevicesMenu();
         }));
 
-        if (_knownDevices.Count > 1)
+        if (devices.Count > 1)
         {
             _mnuDevices.Add(MenuAction("Remove current device", () =>
             {
-                var current = _knownDevices.FirstOrDefault(k => k.Ip == _deviceIp);
+                var current = AllDevices.FirstOrDefault(k => k.Ip == _deviceIp);
                 if (current.Ip != null) RemoveDevice(current);
             }));
         }

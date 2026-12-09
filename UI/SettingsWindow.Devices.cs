@@ -20,11 +20,14 @@ sealed partial class WiimController
             {
                 btnDiscover.IsEnabled = false;
                 btnDiscover.Content = "Searching…";
-                int added = await _owner.DiscoverAndMergeDevicesAsync();
-                btnDiscover.Content = "Discover";
-                btnDiscover.IsEnabled = true;
-                await Dialogs.MessageAsync(this, added > 0 ? $"Found {added} new Wiim device(s)" : "No new Wiim devices found", _scale);
-                LoadFromOwner();
+                int? added;
+                try { added = await _owner.DiscoverAndChooseAsync(this); }
+                finally
+                {
+                    btnDiscover.Content = "Discover";
+                    btnDiscover.IsEnabled = true;
+                }
+                if (added == 0) await Dialogs.MessageAsync(this, DiscoveryMessage(0), _scale);
             };
             btnAdd.Click += async (_, _) =>
             {
@@ -126,8 +129,9 @@ sealed partial class WiimController
 
         private async Task RenameDeviceAsync(KnownDevice device)
         {
-            string? name = await Dialogs.PromptAsync(this,
-                $"New name for {device.Name}. The device keeps it, so the WiiM Home app, AirPlay and other apps show it too:", device.Name, _scale);
+            string? name = await Dialogs.PromptAsync(this, _owner.AbilitiesOf(device.Ip).RenameOnDevice
+                ? $"New name for {device.Name}. The device keeps it, so the WiiM Home app, AirPlay and other apps show it too:"
+                : $"New name for {device.Name} in Wiim Control:", device.Name, _scale);
             name = name?.Trim();
             if (string.IsNullOrEmpty(name) || name == device.Name) return;
             if (name.Length > MaxDeviceNameLength)
@@ -155,7 +159,8 @@ sealed partial class WiimController
             var members = GroupMembers(d.Ip);
             var memberText = string.Join(",", members.Select(ip => $"{ip}:{MemberName(ip)}:{_owner.IsDeviceLocked(ip)}"));
             return $"{_owner.DeviceLayout}|{d.Name}|{_owner.ModelOf(d.Ip)}|{d.Ip == _owner._deviceIp}|{members.Contains(_owner._deviceIp)}|" +
-                $"{_owner.FirmwareUpdateFor(d.Ip)?.Summary}|{GroupDescription(d.Ip)?.Text}|{position == 0}|{position == count - 1}|{count > 1}|{memberText}";
+                $"{_owner.FirmwareUpdateFor(d.Ip)?.Summary}|{GroupDescription(d.Ip)?.Text}|{position == 0}|{position == count - 1}|{count > 1}|{memberText}|" +
+                $"{_owner.AbilitiesOf(d.Ip)}";
         }
 
         private void RebuildDeviceCards()
@@ -168,7 +173,7 @@ sealed partial class WiimController
             UpdateDevicesGroupMenuLabel();
             UpdatePlayerBar();
             _positions.Clear();
-            var devices = _owner._knownDevices.ToList();
+            var devices = _owner.AllDevices;
             var cards = new List<(string Ip, CachedCard Card)>();
             bool dashboard = _owner.DeviceLayout == DeviceLayout.Dashboard;
             if (!dashboard) ForgetDashboard();
@@ -181,7 +186,7 @@ sealed partial class WiimController
                 if (card?.Key != key)
                 {
                     var members = GroupMembers(d.Ip);
-                    var slot = CardSlot(d.Ip, _owner.CompactDevices ? CompactDeviceCard(d) : DeviceCard(d, position, devices.Count));
+                    var slot = CardSlot(d.Ip, _owner.CompactDevices ? CompactDeviceCard(d) : DeviceCard(d, position, _owner._knownDevices.Count));
                     card = new CachedCard(key, slot, !_owner.CompactDevices && members.Count > 1 ? BuildGroupMembersCard(members) : null);
                     if (card.Members != null && slot.Children.FirstOrDefault() is Border deviceCard)
                     {
@@ -215,7 +220,7 @@ sealed partial class WiimController
             if (rows.Count == 0) rows.Add(Muted("No devices yet. Use Discover or Add Device."));
             if (!_deviceList.Children.SequenceEqual(rows)) SetRows(_deviceList, rows);
 
-            int n = _owner._knownDevices.Count;
+            int n = devices.Count;
             _lblDeviceCount.Text = $"{n} device{(n == 1 ? "" : "s")}";
             foreach (var ip in _volumeControls.Keys) ApplyVolume(ip);
             foreach (var ip in _nowPlayingControls.Keys) ApplyNowPlaying(ip);
@@ -231,6 +236,7 @@ sealed partial class WiimController
             Forget(_inputLabels, Inside);
             Forget(_channelButtons, Inside);
             Forget(_deviceCards, c => Inside(c.Slot));
+            Forget(_powerButtons, p => Inside(p.Button));
         }
 
         private static void Forget<T>(Dictionary<string, T> entries, Func<T, bool> inside)
@@ -243,9 +249,16 @@ sealed partial class WiimController
             var members = GroupMembers(d.Ip);
             bool active = d.Ip == _owner._deviceIp;
             bool locked = _owner.IsDeviceLocked(d.Ip);
+            var abilities = _owner.AbilitiesOf(d.Ip);
 
             var title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
             title.Children.Add(new TextBlock { Text = d.Name, Classes = { "device" } });
+            if (abilities.Power)
+            {
+                var power = PowerButton(d.Ip, 16, 26);
+                power.Margin = new Thickness(-6, 0, -8, 0);
+                title.Children.Add(power);
+            }
             var (rename, renameIcon) = IconButton(Icons.Edit);
             renameIcon.Width = renameIcon.Height = 14;
             rename.Width = rename.Height = 24;
@@ -279,9 +292,12 @@ sealed partial class WiimController
                 ItemSpacing = 4, LineSpacing = 8, ItemsAlignment = WrapPanelItemsAlignment.End, VerticalAlignment = VerticalAlignment.Top,
                 HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(16, 0, 0, 0)
             };
-            var input = InputButton(d.Ip);
-            input.IsEnabled = !locked;
-            actions.Children.Add(input);
+            if (abilities.Inputs || HasSourceButton(d.Ip))
+            {
+                var input = InputButton(d.Ip);
+                input.IsEnabled = !locked;
+                actions.Children.Add(input);
+            }
             var (remove, _) = IconPill(Icons.Delete, "Remove this device from the list");
             remove.IsEnabled = !locked;
             remove.Click += async (_, _) =>
@@ -294,7 +310,7 @@ sealed partial class WiimController
             };
             var lockButton = LockButton(d.Ip, 18);
             var orderButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Children = { lockButton } };
-            if (count > 1) orderButtons.Children.Add(DeviceDragHandle(d.Ip));
+            if (count > 1 && abilities.Reorder) orderButtons.Children.Add(DeviceDragHandle(d.Ip));
 
             var (mini, _) = IconPill(Icons.MiniPlayer, "Open or close the mini player for this device");
             mini.Click += (_, _) => _owner.ToggleMiniPlayer(d.Ip);
@@ -310,6 +326,7 @@ sealed partial class WiimController
             var (link, linkIcon) = IconPill(Icons.Link, null);
             HookLinkButton(link, linkIcon, d.Ip);
             link.IsEnabled = !locked;
+            link.IsVisible = abilities.Grouping;
             foreach (var button in new[] { remove, mini, link }) button.Classes.Add("flat");
             var linkRow = new StackPanel
             {
@@ -368,6 +385,14 @@ sealed partial class WiimController
 
         private async Task ShowInputMenuAsync(string ip, Button button)
         {
+            if (await ShowDenonInputMenuAsync(ip, button)) return;
+            if (_owner.IsOtherDevice(ip))
+            {
+                bool sending = PcAudioSupported && _owner.IsPlayingPcAudio(ip);
+                if (PcAudioSupported)
+                    ShowDropdown(button, [DropdownAction(sending ? "Stop streaming from computer" : "Stream from computer", () => SetPcAudioAsync(ip, !sending))]);
+                return;
+            }
             button.IsEnabled = false;
             var inputs = await _owner.GetInputsAsync(ip);
             button.IsEnabled = true;
@@ -528,17 +553,20 @@ sealed partial class WiimController
 
         internal void OnComputerPlaybackChanged() => Dispatcher.UIThread.Post(() =>
         {
-            foreach (var ip in _owner._knownDevices.Select(d => d.Ip).Where(_statuses.ContainsKey).ToList()) ApplyNowPlaying(ip);
+            foreach (var ip in _owner.AllDevices.Select(d => d.Ip).Where(_statuses.ContainsKey).ToList()) ApplyNowPlaying(ip);
         });
 
         private void ApplyNowPlaying(string ip)
         {
             string inputText = !_statuses.TryGetValue(ip, out var known) ? "Input"
                 : _owner.IsPlayingPcAudio(ip) && IsNetworkMode(known.Mode) ? "This computer"
+                : known.InputLabel.Length > 0 ? known.InputLabel
+                : _owner.IsOtherDevice(ip) ? "Network"
                 : InputOfMode(known.Mode) is { } input ? _owner.InputName(ip, input)
                 : SourceName(known.Mode) is { Length: > 0 } name ? name
                 : "Input";
             if (_inputLabels.TryGetValue(ip, out var inputLabel)) inputLabel.Text = inputText;
+            ApplyPower(ip);
             if (_nowPlayingControls.TryGetValue(ip, out var card)) ApplyNowPlayingTo(ip, card);
             if (_npIp == ip && _npControls != null) ApplyNowPlayingTo(ip, _npControls);
             ApplyPlayerBarNowPlaying(ip, inputText);

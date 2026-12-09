@@ -55,6 +55,12 @@ sealed record DeviceStatus(DeviceVolume Volume, string PlayState, int Mode, stri
 
     public string StationName { get; init; } = "";
 
+    public string InputLabel { get; init; } = "";
+
+    public bool Transport { get; init; } = true;
+
+    public bool? PowerOn { get; init; }
+
     public int PositionNow
     {
         get
@@ -144,3 +150,25 @@ readonly record struct KnownDevice(string Name, string Ip, string Uuid)
 {
     public override string ToString() => $"{Name} ({Ip})";
 }
+
+enum DeviceKind { Wiim, Upnp }
+
+sealed record DeviceAbilities(bool Inputs, bool Grouping, bool RenameOnDevice, bool ShuffleRepeat, bool Reorder, bool Queue, bool Power)
+{
+    public static readonly DeviceAbilities Wiim = new(true, true, true, true, true, true, false);
+    public static readonly DeviceAbilities Upnp = new(false, false, false, false, false, false, false);
+    public static readonly DeviceAbilities Denon = Upnp with { Inputs = true, Power = true };
+
+    public static DeviceAbilities Of(DeviceKind kind) => kind == DeviceKind.Upnp ? Upnp : Wiim;
+}
+
+sealed record UpnpRenderer(string Name, string Ip, string Udn, string Location, string Manufacturer, string Model)
+{
+    public KnownDevice AsKnown => new(Name, Ip, Udn);
+
+    public string Description =>
+        Model.StartsWith(Manufacturer, StringComparison.OrdinalIgnoreCase) || Manufacturer.Length == 0 ? Model.Trim()
+        : $"{Manufacturer} {Model}".Trim();
+}
+
+sealed record DiscoveryResult(List<KnownDevice> Wiims, List<UpnpRenderer> Others);

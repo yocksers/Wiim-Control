@@ -56,7 +56,7 @@ sealed partial class WiimController
             public void FillDevices()
             {
                 bool here = AmpOf(_cboAmp) == ThisComputer;
-                window.FillAmpCombo(_cboAmp);
+                window.FillAmpCombo(_cboAmp, window.HeosDevice);
                 _cboAmp.Items.Add(ComboItem(ThisComputer, "This computer"));
                 if (here || _cboAmp.SelectedIndex < 0) _cboAmp.SelectedIndex = _cboAmp.Items.Count - 1;
             }
@@ -506,6 +506,7 @@ sealed partial class WiimController
                     ShowProblem(window._owner.TidalFailure("TIDAL didn't answer. Check your internet connection and try again."));
                     return;
                 }
+                _shownDetail = detail;
                 var shown = detail.Item;
                 bool round = shown.Kind == "artist";
                 var header = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(0, 4, 0, 20) };
@@ -598,11 +599,14 @@ sealed partial class WiimController
                     await Dialogs.MessageAsync(window, $"{item.Name} has no tracks to play.", window._scale);
                     return;
                 }
-                await PlayAsync(detail.Item.Name, detail.Item.ImageUrl, detail.Tracks, 0);
+                await PlayAsync(detail.Item.Name, detail.Item.ImageUrl, detail.Tracks, 0, detail.Item);
             }
 
-            private async Task PlayAsync(string what, string pictureUrl, IReadOnlyList<TidalItem> tracks, int start)
+            private TidalDetail? _shownDetail;
+
+            private async Task PlayAsync(string what, string pictureUrl, IReadOnlyList<TidalItem> tracks, int start, TidalItem? container = null)
             {
+                container ??= _shownDetail is { } shownDetail && ReferenceEquals(tracks, shownDetail.Tracks) ? shownDetail.Item : null;
                 if (OnComputer)
                 {
                     if (tracks.Count > start) await OpenHereAsync(tracks[start]);
@@ -614,10 +618,20 @@ sealed partial class WiimController
                     return;
                 }
                 string target = window.TargetOf(ip);
+                if (await window.RefuseLockedAsync(ip, target)) return;
                 string name = window.DeviceName(target);
                 string first = tracks.Count > start ? tracks[start].Name : what;
                 _status.Text = $"Starting {first} on {name}…";
-                if (!await window._owner.PlayTidalAsync(target, what, pictureUrl, tracks, start))
+                if (window._owner.IsDenon(target))
+                {
+                    if (await window._owner.PlayTidalOnHeosAsync(target, tracks, start, container) is { } problem)
+                    {
+                        _status.Text = string.Empty;
+                        await Dialogs.MessageAsync(window, problem, window._scale);
+                        return;
+                    }
+                }
+                else if (!await window._owner.PlayTidalAsync(target, what, pictureUrl, tracks, start))
                 {
                     _status.Text = string.Empty;
                     await Dialogs.MessageAsync(window, "The device didn't accept the tracks. Check that it's switched on and reachable.", window._scale);

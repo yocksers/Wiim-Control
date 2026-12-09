@@ -37,7 +37,7 @@ sealed partial class WiimController
 
             private string RadioCountryName => RadioDirectory.CountryName(window._owner.RadioCountryCode);
 
-            public void FillDevices() => window.FillAmpCombo(_cboRadioAmp);
+            public void FillDevices() => window.FillAmpCombo(_cboRadioAmp, AnyOtherDevice);
 
             public Control Build()
             {
@@ -80,7 +80,9 @@ sealed partial class WiimController
                     }
                 };
 
-                var page = window.Page("Radio", _lblRadioStatus, [_cboRadioAmp], body);
+                var host = PlayerBarHost(body);
+                var page = window.Page("Radio", _lblRadioStatus, [_cboRadioAmp], host, scroll: false);
+                window.HookPlayerBar(page, host, _cboRadioAmp);
                 page.PropertyChanged += async (_, e) =>
                 {
                     if (e.Property != IsVisibleProperty || !page.IsVisible || _radioLoaded) return;
@@ -334,6 +336,7 @@ sealed partial class WiimController
                 }
                 if (_radioPlaying) return;
                 string target = window.TargetOf(ip);
+                if (await window.RefuseLockedAsync(ip, target)) return;
                 _lblRadioStatus.Text = $"Starting {station.Name}…";
                 _radioPlaying = true;
                 bool played;
@@ -346,7 +349,7 @@ sealed partial class WiimController
                     return;
                 }
                 window._owner.AddRecent(new RecentItem(station.Name, station.Detail, station.ArtUrl, DateTime.Now, station, null));
-                string name = window._owner._knownDevices.FirstOrDefault(d => d.Ip == target).Name ?? target;
+                string name = window.DeviceName(target);
                 _lblRadioStatus.Text = $"Playing {station.Name} on {name}";
                 await Task.Delay(2000);
                 _ = window._owner.RefreshNowPlayingAsync();

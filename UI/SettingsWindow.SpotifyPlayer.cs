@@ -43,6 +43,20 @@ sealed partial class WiimController
             private readonly Button _barDjPicks = Pill("Different picks");
             private Button? _barQueue;
             private const int QueueShown = 20;
+            private const double BarVolumeWidth = 120;
+            private static readonly TimeSpan VolumeHold = TimeSpan.FromSeconds(4);
+            private readonly LevelSlider _barVolume = new()
+            {
+                Width = BarVolumeWidth, MinWidth = 0, Margin = new Thickness(4, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center, WheelChangesValue = false
+            };
+            private readonly TextBlock _barVolumeValue = new() { Classes = { "muted", "small" }, MinWidth = 26, VerticalAlignment = VerticalAlignment.Center };
+            private StackPanel? _barVolumeRow;
+            private readonly Panel _barDeviceVolume = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
+            private PathIcon? _barVolumeIcon;
+            private DateTime _barVolumeTouched = DateTime.MinValue;
+            private bool _barVolumeShowing;
+            private int _barVolumeBeforeMute;
+            private bool _barDeviceLocked;
 
             private Control BuildPlayerBar()
             {
@@ -53,9 +67,9 @@ sealed partial class WiimController
                 };
                 var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0), Children = { _barTitle, _barArtist } };
                 var (shuffle, shuffleIcon) = BarButton(Icons.Shuffle, "Shuffle", ToggleShuffleAsync);
-                var (previous, _) = BarButton(Icons.Previous, "Previous", () => CommandAsync(window._owner.SpotifyPreviousAsync));
+                var (previous, _) = BarButton(Icons.Previous, "Previous", () => PlaybackCommandAsync(window._owner.SpotifyPreviousAsync));
                 var play = PlayCircle(38, TogglePlayingAsync, light: true);
-                var (next, _) = BarButton(Icons.Next, "Next", () => CommandAsync(window._owner.SpotifyNextAsync));
+                var (next, _) = BarButton(Icons.Next, "Next", () => PlaybackCommandAsync(window._owner.SpotifyNextAsync));
                 var (repeat, repeatIcon) = BarButton(Icons.Repeat, "Repeat", CycleRepeatAsync);
                 var (queue, _) = BarButton(Icons.Queue, "Up next", ShowQueueAsync);
                 _barQueue = queue;
@@ -70,12 +84,28 @@ sealed partial class WiimController
                 {
                     if (_player is not { DeviceName.Length: > 0 } player) return;
                     _status.Text = "Asking the DJ for different picks…";
-                    await CommandAsync(() => window._owner.SpotifyPlayAsync(player.DeviceName, PlaybackFor(SpotifyDj)));
+                    await PlaybackCommandAsync(() => window._owner.SpotifyPlayAsync(player.DeviceName, PlaybackFor(SpotifyDj)));
                     _status.Text = string.Empty;
                 };
+                var (mute, muteIcon) = BarButton(Icons.Volume, "Mute", ToggleBarMuteAsync);
+                _barVolumeIcon = muteIcon;
+                _barVolume.ValueChanged += (_, _) =>
+                {
+                    _barVolumeValue.Text = _barVolume.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    if (_barVolumeShowing) return;
+                    _barVolumeTouched = DateTime.UtcNow;
+                };
+                _barVolume.ValueCommitted += async (_, _) => await SetBarVolumeAsync(_barVolume.Value);
+                _barVolumeRow = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0), IsVisible = false,
+                    Children = { mute, _barVolume, _barVolumeValue }
+                };
+                ToolTip.SetTip(_barVolumeRow, "Spotify's volume for the device it's playing on");
                 var controls = new StackPanel
                 {
-                    Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Children = { _barDjPicks, shuffle, previous, play, next, repeat, queue }
+                    Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center,
+                    Children = { _barDjPicks, shuffle, previous, play, next, repeat, queue, _barDeviceVolume, _barVolumeRow }
                 };
                 var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Children = { art, words, controls } };
                 Grid.SetColumn(words, 1);
@@ -169,6 +199,7 @@ sealed partial class WiimController
                     _barRepeat.Foreground = player.Repeat == "off" ? Palette.Text : Green;
                     if (item.ImageUrl != _barArtUrl) _ = LoadBarArtAsync(item.ImageUrl);
                 }
+                ApplyBarVolume(player?.Volume);
                 _barShuffle.Foreground = ShuffleOn ? Green : Palette.Text;
                 foreach (var (uri, title) in _rowTitles) title.Foreground = item?.Uri == uri ? Green : Palette.Text;
                 if (_detailActions is var (context, play, shuffle))
@@ -176,6 +207,74 @@ sealed partial class WiimController
                     play.Data = IsCurrent(context) && player?.Playing == true ? Icons.Pause : Icons.Play;
                     shuffle.Foreground = ShuffleOn ? Green : Palette.TextMuted;
                 }
+            }
+
+            private string? SpotifyDeviceIp(string? deviceName) =>
+                string.IsNullOrEmpty(deviceName) ? null
+                : window._owner.AllDevices.FirstOrDefault(d => d.Name.Equals(deviceName, StringComparison.OrdinalIgnoreCase)).Ip;
+
+            private void ApplyDeviceVolume(string? ip)
+            {
+                bool locked = ip != null && window._owner.IsDeviceLocked(ip);
+                if (ip != window._spotifyVolumeIp || (ip != null && window._spotifyVolume == null) || locked != _barDeviceLocked)
+                {
+                    _barDeviceLocked = locked;
+                    window._spotifyVolumeIp = ip;
+                    window._spotifyVolume = null;
+                    _barDeviceVolume.Children.Clear();
+                    if (ip != null)
+                    {
+                        var controls = window.CreateVolumeControls(ip);
+                        controls.Slider.Width = BarVolumeWidth;
+                        controls.Slider.MinWidth = 0;
+                        controls.Slider.Margin = new Thickness(4, 0, 6, 0);
+                        controls.Value.MinWidth = 26;
+                        var row = VolumeRow(controls);
+                        row.Margin = default;
+                        row.IsEnabled = !window._owner.IsDeviceLocked(ip);
+                        ToolTip.SetTip(row, $"Volume of {window.DeviceName(ip)}");
+                        _barDeviceVolume.Children.Add(row);
+                        window._spotifyVolume = controls;
+                        _ = window.RefreshVolumesAsync();
+                    }
+                }
+                _barDeviceVolume.IsVisible = ip != null;
+                if (ip != null && window._spotifyVolume != null) window.ApplyVolumeTo(ip, window._spotifyVolume);
+            }
+
+            private void ApplyBarVolume(int? volume)
+            {
+                if (_barVolumeRow == null) return;
+                string? ip = SpotifyDeviceIp(_player?.DeviceName);
+                ApplyDeviceVolume(ip);
+                if (ip != null) volume = null;
+                _barVolumeRow.IsVisible = volume != null;
+                if (volume is not { } level || _barVolume.IsDragging || DateTime.UtcNow - _barVolumeTouched < VolumeHold) return;
+                _barVolumeShowing = true;
+                _barVolume.Value = level;
+                _barVolumeShowing = false;
+                _barVolumeValue.Text = level.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                if (_barVolumeIcon != null) _barVolumeIcon.Data = level == 0 ? Icons.Mute : Icons.Volume;
+            }
+
+            private async Task SetBarVolumeAsync(int volume)
+            {
+                _barVolumeTouched = DateTime.UtcNow;
+                if (_barVolumeIcon != null) _barVolumeIcon.Data = volume == 0 ? Icons.Mute : Icons.Volume;
+                if (await window._owner.SpotifyVolumeAsync(volume) is { } problem) _status.Text = problem;
+                _barVolumeTouched = DateTime.UtcNow;
+            }
+
+            private async Task ToggleBarMuteAsync()
+            {
+                int now = _barVolume.Value;
+                int target = now > 0 ? 0 : Math.Max(_barVolumeBeforeMute, 1);
+                if (now > 0) _barVolumeBeforeMute = now;
+                _barVolumeShowing = true;
+                _barVolume.Value = target;
+                _barVolumeShowing = false;
+                _barVolumeValue.Text = target.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                await SetBarVolumeAsync(target);
             }
 
             private async Task LoadBarArtAsync(string url)
@@ -202,6 +301,12 @@ sealed partial class WiimController
                 _barArtUrl = string.Empty;
             }
 
+            private async Task PlaybackCommandAsync(Func<Task<string?>> command, string? done = null)
+            {
+                if (SpotifyDeviceIp(_player?.DeviceName) is { } ip && await window.RefuseLockedAsync(ip)) return;
+                await CommandAsync(command, done);
+            }
+
             private async Task CommandAsync(Func<Task<string?>> command, string? done = null)
             {
                 string? problem = await command();
@@ -217,7 +322,7 @@ sealed partial class WiimController
             private async Task TogglePlayingAsync()
             {
                 if (_player?.Item == null) return;
-                await CommandAsync(_player.Playing ? window._owner.SpotifyPauseAsync : window._owner.SpotifyResumeAsync);
+                await PlaybackCommandAsync(_player.Playing ? window._owner.SpotifyPauseAsync : window._owner.SpotifyResumeAsync);
             }
 
             private async Task ToggleShuffleAsync()
@@ -230,13 +335,13 @@ sealed partial class WiimController
                     return;
                 }
                 _pendingShuffle = null;
-                await CommandAsync(() => window._owner.SpotifyShuffleAsync(wanted));
+                await PlaybackCommandAsync(() => window._owner.SpotifyShuffleAsync(wanted));
             }
 
             private async Task CycleRepeatAsync()
             {
                 string next = (_player?.Repeat ?? "off") switch { "off" => "context", "context" => "track", _ => "off" };
-                await CommandAsync(() => window._owner.SpotifyRepeatAsync(next));
+                await PlaybackCommandAsync(() => window._owner.SpotifyRepeatAsync(next));
             }
 
             private async Task AfterPlayStartedAsync()
@@ -253,7 +358,7 @@ sealed partial class WiimController
             {
                 if (IsCurrent(context) && _player != null)
                 {
-                    await CommandAsync(_player.Playing ? window._owner.SpotifyPauseAsync : window._owner.SpotifyResumeAsync);
+                    await PlaybackCommandAsync(_player.Playing ? window._owner.SpotifyPauseAsync : window._owner.SpotifyResumeAsync);
                     return;
                 }
                 await PlayAsync(context, what);
@@ -263,7 +368,7 @@ sealed partial class WiimController
             {
                 if (_player?.Item?.Uri == track.Uri)
                 {
-                    await CommandAsync(_player.Playing ? window._owner.SpotifyPauseAsync : window._owner.SpotifyResumeAsync);
+                    await PlaybackCommandAsync(_player.Playing ? window._owner.SpotifyPauseAsync : window._owner.SpotifyResumeAsync);
                     return;
                 }
                 await PlayAsync(playback, track.Name);
@@ -310,7 +415,7 @@ sealed partial class WiimController
                 choices.Add(DropdownAction(episode ? saved ? "Remove from Your Episodes" : "Save to Your Episodes" : saved ? "Remove from Liked Songs" : "Add to Liked Songs",
                     () => CommandAsync(() => window._owner.SpotifySaveAsync(track.Uri, !saved),
                         saved ? $"Removed {track.Name} from {(episode ? "Your Episodes" : "Liked Songs")}" : $"Added {track.Name} to {(episode ? "Your Episodes" : "Liked Songs")}")));
-                choices.Add(DropdownAction("Add to queue", () => CommandAsync(() => window._owner.SpotifyQueueAsync([track.Uri]), $"Added {track.Name} to the queue")));
+                choices.Add(DropdownAction("Add to queue", () => PlaybackCommandAsync(() => window._owner.SpotifyQueueAsync([track.Uri]), $"Added {track.Name} to the queue")));
                 if (track.ArtistId.Length > 0)
                     choices.Add(DropdownAction("Go to artist", () => OpenAsync(new SpotifyItem("artist", track.ArtistId, $"spotify:artist:{track.ArtistId}", track.ArtistName, "Artist", string.Empty))));
                 if (!inAlbum && track.AlbumId.Length > 0)
@@ -331,7 +436,7 @@ sealed partial class WiimController
                 var choices = new List<DropdownChoice>();
                 var uris = detail.Tracks.Select(t => t.Uri).ToList();
                 if (uris.Count > 0)
-                    choices.Add(DropdownAction("Add to queue", () => CommandAsync(() => window._owner.SpotifyQueueAsync(uris), $"Added {shown.Name} to the queue")));
+                    choices.Add(DropdownAction("Add to queue", () => PlaybackCommandAsync(() => window._owner.SpotifyQueueAsync(uris), $"Added {shown.Name} to the queue")));
                 if (shown.Kind is "album" && uris.Count > 0)
                     choices.Add(DropdownAction("Add to playlist…", () => ShowPlaylistPickerAsync(anchor, uris, shown.Name)));
                 if (window._owner.SpotifyCanEdit(shown))

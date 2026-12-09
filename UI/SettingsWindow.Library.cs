@@ -59,7 +59,7 @@ sealed partial class WiimController
                 _fillingDevices = true;
                 try
                 {
-                    window.FillAmpCombo(_cboLibraryAmp);
+                    window.FillAmpCombo(_cboLibraryAmp, AnyOtherDevice);
                     if (LocalPlayerSupported)
                     {
                         var item = ComboItem(ThisComputer, "This computer");

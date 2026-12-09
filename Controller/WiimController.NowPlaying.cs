@@ -36,6 +36,7 @@ sealed partial class WiimController
     internal async Task<DeviceStatus?> GetDeviceStatusAsync(string ip)
     {
         if (IsLocalIp(ip)) return LocalStatus();
+        if (IsOtherDevice(ip)) return await OtherStatusAsync(ip).ConfigureAwait(false);
         var statusTask = SendToDeviceAsync(ip, "getPlayerStatus");
         var metaTask = SendToDeviceAsync(ip, "getMetaInfo");
         var sleepTask = GetSleepSecondsAsync(ip);
@@ -213,7 +214,7 @@ sealed partial class WiimController
 
     internal async Task<Dictionary<string, DeviceStatus?>> GetAllDeviceStatusesAsync()
     {
-        var devices = _knownDevices.Select(d => d.Ip).Distinct().ToList();
+        var devices = AllDevices.Select(d => d.Ip).Distinct().ToList();
         var statuses = await Task.WhenAll(devices.Select(GetDeviceStatusAsync)).ConfigureAwait(false);
         return devices.Zip(statuses).ToDictionary(p => p.First, p => p.Second);
     }
@@ -349,7 +350,8 @@ sealed partial class WiimController
 
     internal string DeviceNameOf(string ip) =>
         IsLocalIp(ip) ? LocalName :
-        _knownDevices.FindIndex(d => d.Ip == ip) is var index and >= 0 ? _knownDevices[index].Name : ip;
+        _knownDevices.FindIndex(d => d.Ip == ip) is var index and >= 0 ? _knownDevices[index].Name :
+        OtherDevice(ip)?.Name ?? ip;
 
     internal string SourceText(DeviceStatus status, string leaderIp, bool following)
     {

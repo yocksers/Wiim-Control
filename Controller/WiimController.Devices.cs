@@ -65,6 +65,7 @@ sealed partial class WiimController
 
     internal async Task<bool> RenameDeviceAsync(string ip, string name)
     {
+        if (IsOtherDevice(ip)) return RenameOtherDevice(ip, name);
         string hex = Convert.ToHexString(System.Text.Encoding.UTF8.GetBytes(name));
         if (!CommandSucceeded(await SendToDeviceAsync(ip, $"setHexDeviceName:{hex}")) &&
             !(_multiroomCache is { } group && group.LeaderOf.TryGetValue(ip, out var leader) &&
@@ -95,11 +96,13 @@ sealed partial class WiimController
     internal void RemoveDevice(KnownDevice d)
     {
         _knownDevices.RemoveAll(k => k.Ip == d.Ip);
+        RemoveOtherDevice(d.Ip);
         CloseMiniPlayer(d.Ip);
         if (IsPlayingPcAudio(d.Ip)) StopPcAudio();
-        if (d.Ip == _deviceIp && _knownDevices.Count > 0)
+        if (d.Ip == _deviceIp && AllDevices.FirstOrDefault() is { Ip: not null } next)
         {
-            SwitchDevice(_knownDevices[0]);
+            SwitchDevice(next);
+            SaveConfig();
             return;
         }
         if (d.Ip == _deviceIp)

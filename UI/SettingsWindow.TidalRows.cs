@@ -419,6 +419,7 @@ sealed partial class WiimController
                 }
                 if (AmpOf(_cboAmp) is not { } ip) return;
                 string target = window.TargetOf(ip);
+                if (await window.RefuseLockedAsync(ip, target)) return;
                 string name = window.DeviceName(target);
                 bool? added = await window._owner.QueueTidalAsync(target, tracks, next);
                 if (added == true)

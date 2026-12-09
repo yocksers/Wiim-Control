@@ -52,7 +52,7 @@ sealed partial class WiimController
         return state?.Profiles.Contains(name) != true;
     }
 
-    internal async Task<bool> SetRoomFitBandsAsync(string ip, bool split, int channel, IEnumerable<(int Index, PeqBand Band)> bands)
+    internal async Task<bool> SetRoomFitBandsAsync(string ip, bool split, int channel, IEnumerable<(int Index, PeqBand Band)> bands, string? keepName = null)
     {
         var payload = new Dictionary<string, object>
         {
@@ -62,6 +62,7 @@ sealed partial class WiimController
             ["channelMode"] = split ? "L/R" : "Stereo",
             [PeqChannelKey(channel)] = PeqBandParameters(bands)
         };
+        if (!string.IsNullOrEmpty(keepName)) payload["Name"] = keepName;
         return CommandSucceeded(await SendEqJsonAsync(ip, "EQSetLV2SourceBand", payload).ConfigureAwait(false));
     }
 

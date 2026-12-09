@@ -680,10 +680,11 @@ sealed partial class WiimController
 
             bool network = IsNetworkMode(status.Mode);
             bool radio = IsInternetRadio(status);
-            _shuffle.IsVisible = _repeat.IsVisible = network && !radio;
-            _previous.IsVisible = _next.IsVisible = !radio;
+            _shuffle.IsVisible = _repeat.IsVisible = network && !radio && status.Transport && _owner.AbilitiesOf(Ip).ShuffleRepeat;
+            _previous.IsVisible = _next.IsVisible = !radio && status.Transport;
+            _playPause.IsVisible = status.Transport;
             ShowLoop(status.Loop);
-            bool seekable = (network || _owner.PlaysFromComputer(status.Mode)) && status.DurationMs > 0;
+            bool seekable = (network || _owner.PlaysFromComputer(status.Mode)) && status.DurationMs > 0 && status.Transport;
             _positionRow.IsVisible = seekable;
             if (seekable)
             {

@@ -64,6 +64,7 @@ sealed partial class WiimController
                 }
                 if (_libraryPlaying) return;
                 string target = window.TargetOf(ip);
+                if (await window.RefuseLockedAsync(ip, target)) return;
                 string name = window.DeviceName(target);
                 _libraryPlaying = true;
                 string? error;

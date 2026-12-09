@@ -41,6 +41,16 @@ sealed partial class WiimController
                     Muted("Dynamic-EQ waits until the volume has been still this long before it changes the PEQ."));
             }
 
+            private Border OtherDevicesCard()
+            {
+                var otherDevices = new ToggleSwitch { IsChecked = window._owner.AllowOtherDevices };
+                otherDevices.IsCheckedChanged += (_, _) => window._owner.AllowOtherDevices = otherDevices.IsChecked == true;
+                return Card("Other devices",
+                    ToggleRow("Allow adding other UPnP devices", otherDevices),
+                    Muted("Discover also lists other network players, such as AV receivers and TVs. They're controlled with UPnP: volume, " +
+                          "playback and what's playing. Turning this off removes the ones already added, so only WiiM devices are left."));
+            }
+
             private static string OptionName(string value)
             {
                 string text = value.Replace('_', ' ').Trim();
@@ -71,6 +81,7 @@ sealed partial class WiimController
                         ToggleRow("Allow changes", allow))
                 };
                 cards.Add(LoudnessTimingCard(ip));
+                cards.Add(OtherDevicesCard());
                 if (x == null)
                 {
                     cards.Add(Muted("The device didn't answer the experimental settings. Open this section again to try once more."));

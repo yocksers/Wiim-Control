@@ -45,6 +45,7 @@ sealed partial class WiimController
     internal async Task<bool> PlayTracksAsync(string ip, IReadOnlyList<QueueTrack> tracks, int startIndex, MediaServer server)
     {
         if (tracks.Count == 0) return false;
+        if (IsOtherDevice(ip)) return await PlayOnOtherAsync(ip, tracks, startIndex, radio: false).ConfigureAwait(false);
         string context = Didl.QueueContext("WiimControl", tracks, Math.Clamp(startIndex, 0, tracks.Count - 1), radio: false,
             LibrarySourceName(server));
         bool ok = await Upnp.CallAsync(await GetPlayQueueUrlAsync(ip).ConfigureAwait(false), PlayQueueService, "CreateQueue",
@@ -59,6 +60,12 @@ sealed partial class WiimController
     internal async Task<bool> PlayStationAsync(string ip, RadioStation station)
     {
         var track = new QueueTrack(station.Url, station.Name, station.Name, "Internet radio", station.ArtUrl, TimeSpan.Zero, "http-get:*:audio/mpeg:*");
+        if (IsOtherDevice(ip))
+        {
+            bool played = await PlayOnOtherAsync(ip, [track], 0, radio: true).ConfigureAwait(false);
+            if (played) _ = RadioDirectory.CountClickAsync(station.Uuid);
+            return played;
+        }
         string context = Didl.QueueContext("WiimControlRadio", [track], 0, radio: true);
         bool ok = await Upnp.CallAsync(await GetPlayQueueUrlAsync(ip).ConfigureAwait(false), PlayQueueService, "CreateQueue",
             ("QueueContext", context)).ConfigureAwait(false) != null;

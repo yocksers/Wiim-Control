@@ -10,13 +10,14 @@ sealed partial class WiimController
     internal string? FindDeviceByName(string name)
     {
         string wanted = name.Trim();
-        if (_knownDevices.Any(d => d.Ip == wanted)) return wanted;
-        var exact = _knownDevices.Where(d => d.Name.Equals(wanted, StringComparison.OrdinalIgnoreCase)).ToList();
+        var devices = AllDevices;
+        if (devices.Any(d => d.Ip == wanted)) return wanted;
+        var exact = devices.Where(d => d.Name.Equals(wanted, StringComparison.OrdinalIgnoreCase)).ToList();
         if (exact.Count > 0) return exact[0].Ip;
         string key = CommandKey(wanted);
-        var loose = _knownDevices.Where(d => CommandKey(d.Name) == key).ToList();
+        var loose = devices.Where(d => CommandKey(d.Name) == key).ToList();
         if (loose.Count > 0) return loose[0].Ip;
-        var starts = _knownDevices.Where(d => key.Length > 0 && CommandKey(d.Name).StartsWith(key, StringComparison.Ordinal)).ToList();
+        var starts = devices.Where(d => key.Length > 0 && CommandKey(d.Name).StartsWith(key, StringComparison.Ordinal)).ToList();
         return starts.Count == 1 ? starts[0].Ip : null;
     }
 

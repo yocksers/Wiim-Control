@@ -110,10 +110,17 @@ sealed partial class WiimController
         for (int c = 0; c < channels.Length && indices.Count > 0; c++)
         {
             int channel = c;
-            ok &= await SetPeqBandsAsync(ip, source, saved.Split, channels[channel],
-                indices.Select(i => (i, saved.Bands[i][Math.Min(channel, saved.Bands[i].Length - 1)]))).ConfigureAwait(false);
+            var bands = indices.Select(i => (i, saved.Bands[i][Math.Min(channel, saved.Bands[i].Length - 1)])).ToList();
+            ok &= IsRoomFitTarget(source)
+                ? await SetRoomFitBandsAsync(ip, saved.Split, channels[channel], bands, saved.Enabled ? _loudnessRoomFitProfile.GetValueOrDefault(ip) : null)
+                    .ConfigureAwait(false)
+                : await SetPeqBandsAsync(ip, source, saved.Split, channels[channel], bands).ConfigureAwait(false);
         }
-        if (onlyBands == null && ok)
+        if (onlyBands == null && ok && IsRoomFitTarget(source))
+        {
+            if (!saved.Enabled) ok &= await SetRoomFitEnabledAsync(ip, false).ConfigureAwait(false);
+        }
+        else if (onlyBands == null && ok)
         {
             if (!saved.Enabled) ok &= await TurnEqOffAsync(ip, source, PeqPlugin).ConfigureAwait(false);
             else if (saved.Plugin.Length > 0 && saved.Plugin != PeqPlugin) ok &= await SetEqTypeAsync(ip, source, saved.Plugin).ConfigureAwait(false);
@@ -145,7 +152,7 @@ sealed partial class WiimController
     {
         lock (_loudnessSavedLock)
             return string.Join('\u0002', _loudnessSaved.Select(entry => string.Join('\u0001',
-                entry.Key.Replace('\n', '\u0003'), entry.Value.Plugin, entry.Value.Enabled ? "1" : "0", entry.Value.Split ? "1" : "0",
+                entry.Key.Replace('\n', '\u0003').Replace('\u0001', '\u0004'), entry.Value.Plugin, entry.Value.Enabled ? "1" : "0", entry.Value.Split ? "1" : "0",
                 string.Join(';', entry.Value.Bands.Select(band => $"{band.Key}:{string.Join('|', band.Value.Select(BandText))}")))));
     }
 
@@ -170,7 +177,7 @@ sealed partial class WiimController
                 if (channels.Count != (saved.Split ? 2 : 1) || channels.Any(c => c == null)) continue;
                 saved.Bands[index] = channels.Select(c => c!.Value).ToArray();
             }
-            _loudnessSaved[parts[0].Replace('\u0003', '\n')] = saved;
+            _loudnessSaved[parts[0].Replace('\u0003', '\n').Replace('\u0004', '\u0001')] = saved;
         }
     }
 }

@@ -57,13 +57,14 @@ sealed partial class WiimController
 
         private bool IsDraggingVolume(string ip) =>
             (_volumeControls.TryGetValue(ip, out var c) && c.Slider.IsDragging) || (_npIp == ip && _npVolume?.Slider.IsDragging == true) ||
-            (_libraryPlayerIp == ip && _libraryVolume?.Slider.IsDragging == true);
+            (_libraryPlayerIp == ip && _libraryVolume?.Slider.IsDragging == true) || (_spotifyVolumeIp == ip && _spotifyVolume?.Slider.IsDragging == true);
 
         private void ApplyVolume(string ip)
         {
             if (_volumeControls.TryGetValue(ip, out var card)) ApplyVolumeTo(ip, card);
             if (_npIp == ip && _npVolume != null) ApplyVolumeTo(ip, _npVolume);
             if (_libraryPlayerIp == ip && _libraryVolume != null) ApplyVolumeTo(ip, _libraryVolume);
+            if (_spotifyVolumeIp == ip && _spotifyVolume != null) ApplyVolumeTo(ip, _spotifyVolume);
             ApplyGroupVolume(ip);
             ApplyPlayerBarVolume(ip);
             if (_npIp != null && TargetOf(_npIp) == TargetOf(ip)) MascotVolumeChanged();
@@ -174,7 +175,7 @@ sealed partial class WiimController
             try
             {
                 var started = DateTime.UtcNow;
-                var ips = _owner._knownDevices.Select(d => d.Ip).Distinct().ToList();
+                var ips = _owner.AllDevices.Select(d => d.Ip).Distinct().ToList();
                 var others = RefreshOtherFollowerVolumesAsync(started);
                 var volumes = await Task.WhenAll(ips.Select(ip => _owner.GetVolumeAsync(ip)));
                 await others;

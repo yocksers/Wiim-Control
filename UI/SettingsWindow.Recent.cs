@@ -22,7 +22,7 @@ sealed partial class WiimController
             private bool _recentPlaying;
             private int _recentVersion;
 
-            public void FillDevices() => window.FillAmpCombo(_cboRecentAmp);
+            public void FillDevices() => window.FillAmpCombo(_cboRecentAmp, AnyOtherDevice);
 
             public Control Build()
             {
@@ -34,7 +34,9 @@ sealed partial class WiimController
                     window._owner.ClearRecent();
                 };
                 var body = new StackPanel { Children = { _recentRows } };
-                var page = window.Page("Recent", _lblRecentStatus, [_cboRecentAmp, clear], body);
+                var host = PlayerBarHost(body);
+                var page = window.Page("Recent", _lblRecentStatus, [_cboRecentAmp, clear], host, scroll: false);
+                window.HookPlayerBar(page, host, _cboRecentAmp);
                 _recentPage = page;
                 page.PropertyChanged += (_, e) =>
                 {
@@ -169,6 +171,7 @@ sealed partial class WiimController
             private async Task PlayRecentStationAsync(string ip, RadioStation station)
             {
                 string target = window.TargetOf(ip);
+                if (await window.RefuseLockedAsync(ip, target)) return;
                 _lblRecentStatus.Text = $"Starting {station.Name}…";
                 if (!await window._owner.PlayStationAsync(target, station))
                 {
@@ -177,7 +180,7 @@ sealed partial class WiimController
                     return;
                 }
                 window._owner.AddRecent(new RecentItem(station.Name, station.Detail, station.ArtUrl, DateTime.Now, station, null));
-                string name = window._owner._knownDevices.FirstOrDefault(d => d.Ip == target).Name ?? target;
+                string name = window.DeviceName(target);
                 _lblRecentStatus.Text = $"Playing {station.Name} on {name}";
                 await Task.Delay(2000);
                 _ = window._owner.RefreshNowPlayingAsync();
@@ -224,6 +227,7 @@ sealed partial class WiimController
             private async Task PlayRecentRoonAsync(string ip, RecentItem item, RecentLibrary library)
             {
                 string target = window.TargetOf(ip);
+                if (await window.RefuseLockedAsync(ip, target)) return;
                 string name = window.DeviceName(target);
                 _lblRecentStatus.Text = "Asking Roon…";
                 window._owner.UseRoonCore(library.ServerUrl);

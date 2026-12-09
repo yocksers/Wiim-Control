@@ -54,7 +54,7 @@ sealed partial class WiimController
                 var channels = _rfSplit
                     ? new[] { (Channel: 1, Label: "Left", Bands: state.Left!), (Channel: 2, Label: "Right", Bands: state.Right!) }
                     : [(Channel: 0, Label: string.Empty, Bands: state.Stereo)];
-                foreach (var (channel, _, bands) in channels) _rfChannels[channel] = [.. bands];
+                foreach (var (channel, _, bands) in channels) _rfChannels[channel] = [.. bands.Take(RoomFitUsableBands)];
 
                 var content = new StackPanel { Spacing = 6 };
                 var heading = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
@@ -118,6 +118,7 @@ sealed partial class WiimController
                         graph.InvalidateVisual();
                     }
                     Select(band);
+                    _rfEditedAt = DateTime.UtcNow;
                     _rfDirty.Add((channel, band));
                     _rfUnsaved = RoomFitEditKey(_rfProfile);
                     ShowRoomFitSaved(false);

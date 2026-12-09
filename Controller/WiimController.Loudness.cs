@@ -5,7 +5,7 @@ namespace WiimControl;
 
 sealed record LoudnessSettings(bool On, int Reference, int Strength, int BassBand, int TrebleBand, bool Fixed = false, int Level = 20, bool CutMids = false, bool Group = false, int UpDelay = 5, int DownDelay = 5, bool RestorePeq = true,
     int BassFrequency = 180, int TrebleFrequency = 10000, bool Iso = false, int ReferenceSpl = 80, bool UseRoomFit = false,
-    int RoomFitBass = 11, int RoomFitTreble = 12)
+    int RoomFitBass = 9, int RoomFitTreble = 10)
 {
     public static readonly LoudnessSettings Default = new(false, 50, 100, 9, 10, CutMids: true);
 }
@@ -202,12 +202,14 @@ sealed partial class WiimController
             bool known = _loudnessSeen.TryGetValue(device.Ip, out var seen);
             _loudnessSeen[device.Ip] = (volume, mode);
             if (known && seen.Mode != mode) _loudnessTargets.Remove(device.Ip);
-            if (!known || seen != (volume, mode) || !_loudnessTargets.ContainsKey(device.Ip)) RequestLoudness(device.Ip, volume);
+            if (!known || seen != (volume, mode) || !_loudnessTargets.ContainsKey(device.Ip) || EffectiveLoudness(device.Ip).UseRoomFit)
+                RequestLoudness(device.Ip, volume);
         }
     }
 
     internal void NoteVolumeForLoudness(string ip, int volume) => Dispatcher.UIThread.Post(() =>
     {
+        if (IsOtherDevice(ip)) return;
         _loudnessOwnChange[ip] = DateTime.UtcNow;
         RequestLoudness(ip, volume, settle: true, VolumeSettle(ip, volume));
     });
@@ -291,7 +293,7 @@ sealed partial class WiimController
 
     private async Task<LoudnessTarget?> CachedLoudnessTargetAsync(string ip, LoudnessSettings settings)
     {
-        if (_loudnessTargets.TryGetValue(ip, out var cached)) return cached;
+        if (!settings.UseRoomFit && _loudnessTargets.TryGetValue(ip, out var cached)) return cached;
         if (settings.UseRoomFit && await RoomFitLoudnessTargetAsync(ip, settings) is { } roomFit)
         {
             _loudnessTargets[ip] = roomFit;
@@ -371,7 +373,7 @@ sealed partial class WiimController
                     if (ok)
                     {
                         _loudnessTargets[ip] = target with { Low = low, High = high };
-                        if (!IsRoomFitTarget(target.Source)) NoteLoudnessWritten(ip, target.Source, settings, low, high);
+                        NoteLoudnessWritten(ip, target.Source, IsRoomFitTarget(target.Source) ? RoomFitAsPeq(settings) : settings, low, high);
                     }
                     else _loudnessTargets.Remove(ip);
                     EqualizerChangedBehindPage(ip);
@@ -402,7 +404,7 @@ sealed partial class WiimController
         {
             if (IsRoomFitTarget(source))
             {
-                await RestoreRoomFitAsync(ip, old);
+                await RestoreRoomFitAsync(ip, old, bandsOnly: next is { UseRoomFit: true });
                 continue;
             }
             if (restore && HasSavedPeq(ip, source) && await RestoreSavedPeqAsync(ip, source, next == null ? null : oldBands)) continue;
@@ -491,8 +493,8 @@ sealed partial class WiimController
                     Iso = parts.Length >= 18 && parts[16] == "1",
                     ReferenceSpl = parts.Length >= 18 ? Part(17, d.ReferenceSpl, LoudnessMinReferenceSpl, LoudnessMaxReferenceSpl) : d.ReferenceSpl,
                     UseRoomFit = parts.Length >= 19 && parts[18] == "1",
-                    RoomFitBass = parts.Length >= 21 ? Part(19, d.RoomFitBass, 1, RoomFitBandCount) : d.RoomFitBass,
-                    RoomFitTreble = parts.Length >= 21 ? Part(20, d.RoomFitTreble, 1, RoomFitBandCount) : d.RoomFitTreble }
+                    RoomFitBass = parts.Length >= 21 ? Part(19, d.RoomFitBass, 1, RoomFitUsableBands) : d.RoomFitBass,
+                    RoomFitTreble = parts.Length >= 21 ? Part(20, d.RoomFitTreble, 1, RoomFitUsableBands) : d.RoomFitTreble }
                 : settings with { CutMids = d.CutMids };
             if (settings.BassBand == settings.TrebleBand) settings = settings with { BassBand = d.BassBand, TrebleBand = d.TrebleBand };
             if (settings.RoomFitBass == settings.RoomFitTreble) settings = settings with { RoomFitBass = d.RoomFitBass, RoomFitTreble = d.RoomFitTreble };

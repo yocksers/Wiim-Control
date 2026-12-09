@@ -28,7 +28,7 @@ sealed partial class WiimController
     {
         if (!force && DateTime.UtcNow - _spotifyConnectLearned < SpotifyConnectRelearn) return;
         _spotifyConnectLearned = DateTime.UtcNow;
-        var devices = _knownDevices.Where(d => !IsLocalIp(d.Ip)).ToList();
+        var devices = AllDevices.Where(d => !IsLocalIp(d.Ip)).ToList();
         await Task.WhenAll(devices.Select(async device =>
         {
             if (await SpotifyConnectInfoAsync(device.Ip).ConfigureAwait(false) is { } info && JsonText(info, "deviceID") is { Length: > 0 } id)
@@ -39,9 +39,10 @@ sealed partial class WiimController
     private async Task<string?> WakeSpotifyDeviceAsync(string deviceName)
     {
         if (!SpotifyCanWakeDevices || _spotifyUserId.Length == 0) return null;
-        int index = _knownDevices.FindIndex(d => d.Name.Equals(deviceName, StringComparison.OrdinalIgnoreCase));
-        if (index < 0 || IsLocalIp(_knownDevices[index].Ip)) return null;
-        var device = _knownDevices[index];
+        var all = AllDevices;
+        int index = all.FindIndex(d => d.Name.Equals(deviceName, StringComparison.OrdinalIgnoreCase));
+        if (index < 0 || IsLocalIp(all[index].Ip)) return null;
+        var device = all[index];
         if (await SpotifyConnectInfoAsync(device.Ip).ConfigureAwait(false) is not { } info) return null;
         if (JsonText(info, "tokenType") != "accesstoken") return null;
         string connectId = JsonText(info, "deviceID");

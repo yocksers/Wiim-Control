@@ -35,6 +35,32 @@ sealed partial class WiimController
         private NowPlayingControls? _libraryPlayerControls;
         private VolumeControls? _libraryVolume;
 
+        private readonly List<Control> _playerPages = [];
+
+        private static Grid PlayerBarHost(Control body)
+        {
+            body.Margin = new Thickness(body.Margin.Left, body.Margin.Top, body.Margin.Right + 12, body.Margin.Bottom);
+            var host = new Grid { RowDefinitions = new RowDefinitions("*,Auto") };
+            host.Children.Add(new ScrollViewer { Content = body });
+            return host;
+        }
+
+        private void HookPlayerBar(Control page, Grid host, ComboBox picker)
+        {
+            _playerPages.Add(page);
+            picker.SelectionChanged += (_, _) =>
+            {
+                if (page.IsVisible) ShowLibraryPlayer(AmpOf(picker));
+            };
+            page.PropertyChanged += (_, e) =>
+            {
+                if (e.Property != IsVisibleProperty || !page.IsVisible) return;
+                HostLibraryPlayer(host, 1);
+                ShowLibraryPlayer(AmpOf(picker));
+                _ = RefreshDeviceStatusesAsync();
+            };
+        }
+
         private void HostLibraryPlayer(Panel host, int row)
         {
             if (_libraryPlayer.Parent == host) return;

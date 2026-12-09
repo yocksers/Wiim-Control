@@ -26,9 +26,6 @@ sealed partial class WiimController
             private readonly ToggleSwitch _chkRestore = new();
             private readonly ComboBox _cboMode = new() { Width = 240 };
             private readonly ComboBox _cboCurve = new() { Width = 240 };
-            private readonly ComboBox _cboTarget = new() { Width = 240 };
-            private Control? _bassBandRow;
-            private Control? _trebleBandRow;
             private readonly NumberBox _referenceSpl = new(LoudnessMinReferenceSpl, LoudnessMaxReferenceSpl,
                 db => string.Create(CultureInfo.InvariantCulture, $"{db:0} dB SPL"), (db, step) => Math.Round(db) + step) { Width = 120 };
             private Control? _referenceSplRow;
@@ -37,12 +34,9 @@ sealed partial class WiimController
             private LevelSlider? _level;
             private Control? _referenceRow;
             private Control? _levelRow;
+            private readonly ComboBox _cboTarget = new() { Width = 240 };
             private readonly ComboBox _cboBass = new() { Width = 120 };
             private readonly ComboBox _cboTreble = new() { Width = 120 };
-            private readonly ComboBox _cboRoomFitBass = new() { Width = 120 };
-            private readonly ComboBox _cboRoomFitTreble = new() { Width = 120 };
-            private Control? _roomFitBassRow;
-            private Control? _roomFitTrebleRow;
             private readonly NumberBox _bassFrequency = FrequencyBox(LoudnessMinBassFrequency, LoudnessMaxBassFrequency);
             private readonly NumberBox _trebleFrequency = FrequencyBox(LoudnessMinTrebleFrequency, LoudnessMaxTrebleFrequency);
             private readonly Button _resetFrequencies = Pill("Reset to default");
@@ -65,11 +59,6 @@ sealed partial class WiimController
                 _level = AmpSlider(0, LoudnessMaxLevel, LoudnessSettings.Default.Level, v => v == 0 ? "Off" : $"{v} dB quieter", false, out var levelRow);
                 _cboMode.Items.Add(ComboItem(false, "The WiiM volume"));
                 _cboMode.Items.Add(ComboItem(true, "A fixed level"));
-                _cboTarget.Items.Add(ComboItem(false, "PEQ bands"));
-                _cboTarget.Items.Add(ComboItem(true, "RoomFit bands 11 and 12"));
-                ToolTip.SetTip(_cboTarget, "RoomFit leaves its last two bands unused. Using them keeps your own PEQ untouched and lets you use GEQ alongside " +
-                                           "Dynamic-EQ. If RoomFit is off, Dynamic-EQ turns it on with a flat curve and switches it off again when Dynamic-EQ is turned off; " +
-                                           "if it's on, your current RoomFit profile is kept. The same goes for the PEQ bands: PEQ is turned on with a flat curve if it was off.");
                 _cboCurve.Items.Add(ComboItem(false, "Simple"));
                 _cboCurve.Items.Add(ComboItem(true, "ISO 226 equal-loudness"));
                 ToolTip.SetTip(_cboCurve, "Simple adds a set amount of bass and treble per dB. ISO 226 follows the equal-loudness curves of human hearing.");
@@ -78,24 +67,21 @@ sealed partial class WiimController
                                               "your ears hear the bass and treble.");
                 ToolTip.SetTip(_cboMode, "Follow the WiiM volume, or use a fixed amount when the volume is set on an amplifier or the WiiM uses fixed volume");
                 ToolTip.SetTip(_level, "How much quieter than normal you listen. Raise it when you turn the amplifier down.");
-                for (int band = 1; band <= PeqBandCount; band++)
+                _cboTarget.Items.Add(ComboItem(false, "PEQ"));
+                _cboTarget.Items.Add(ComboItem(true, "RoomFit"));
+                ToolTip.SetTip(_cboTarget, "The EQ Dynamic-EQ uses, with the bands chosen below. RoomFit keeps your own PEQ untouched and lets you use GEQ " +
+                                           "alongside Dynamic-EQ, but the chosen RoomFit bands replace that part of your room correction while Dynamic-EQ is on. " +
+                                           "It comes back when Dynamic-EQ is turned off. If the chosen EQ is off, Dynamic-EQ turns it on with a flat curve and " +
+                                           "switches it off again when Dynamic-EQ is turned off.");
+                for (int band = 1; band <= Math.Min(PeqBandCount, RoomFitUsableBands); band++)
                 {
                     _cboBass.Items.Add(ComboItem(band, $"Band {band}"));
                     _cboTreble.Items.Add(ComboItem(band, $"Band {band}"));
                 }
                 ToolTip.SetTip(_reference, "The volume where music already sounds balanced. Below it, Dynamic-EQ adds bass and treble.");
                 ToolTip.SetTip(_strength, "How much bass and treble to add. 100 % follows the equal-loudness curves.");
-                for (int band = 1; band <= RoomFitBandCount; band++)
-                {
-                    _cboRoomFitBass.Items.Add(ComboItem(band, $"Band {band}"));
-                    _cboRoomFitTreble.Items.Add(ComboItem(band, $"Band {band}"));
-                }
-                const string roomFitBandTip = "Bands 11 and 12 are normally unused by RoomFit. Bands 1 to 10 hold your room correction, so using one of them " +
-                                              "replaces that part of the correction while Dynamic-EQ is on. It comes back when Dynamic-EQ is turned off.";
-                ToolTip.SetTip(_cboRoomFitBass, "The RoomFit band used for the bass shelf. " + roomFitBandTip);
-                ToolTip.SetTip(_cboRoomFitTreble, "The RoomFit band used for the treble shelf. " + roomFitBandTip);
-                ToolTip.SetTip(_cboBass, "The PEQ band used for the bass shelf");
-                ToolTip.SetTip(_cboTreble, "The PEQ band used for the treble shelf");
+                ToolTip.SetTip(_cboBass, "The band used for the bass shelf, in the EQ chosen above");
+                ToolTip.SetTip(_cboTreble, "The band used for the treble shelf, in the EQ chosen above");
                 ToolTip.SetTip(_bassFrequency, $"Where the bass shelf starts, {LoudnessMinBassFrequency} to {LoudnessMaxBassFrequency} Hz. When cutting the mids, " +
                                                "everything above it is lowered; when boosting, everything below it is raised. Type a value or use the arrow keys.");
                 ToolTip.SetTip(_trebleFrequency, $"Where the treble shelf starts, {LoudnessMinTrebleFrequency / 1000} to {LoudnessMaxTrebleFrequency / 1000} kHz. " +
@@ -115,14 +101,12 @@ sealed partial class WiimController
                 _level.ValueChanged += (_, _) => { ShowPreview(); Save(); };
                 _cboMode.SelectionChanged += (_, _) => { ShowModeRows(); ShowPreview(); Save(); };
                 _cboCurve.SelectionChanged += (_, _) => { ShowModeRows(); ShowPreview(); Save(); };
-                _cboTarget.SelectionChanged += (_, _) => { ShowModeRows(); Save(); };
                 _referenceSpl.ValueChanged += (_, _) => { ShowPreview(); Save(); };
                 _chkCutMids.IsCheckedChanged += (_, _) => PickCurve(cutMids: _chkCutMids.IsChecked == true);
                 _chkBoost.IsCheckedChanged += (_, _) => PickCurve(cutMids: _chkBoost.IsChecked != true);
+                _cboTarget.SelectionChanged += (_, _) => Save();
                 _cboBass.SelectionChanged += (_, _) => Save();
                 _cboTreble.SelectionChanged += (_, _) => Save();
-                _cboRoomFitBass.SelectionChanged += (_, _) => Save();
-                _cboRoomFitTreble.SelectionChanged += (_, _) => Save();
                 _bassFrequency.ValueChanged += (_, _) => { ShowFrequencyReset(); Save(); };
                 _trebleFrequency.ValueChanged += (_, _) => { ShowFrequencyReset(); Save(); };
                 ToolTip.SetTip(_resetFrequencies, $"Sets the shelf frequencies back to {LoudnessSettings.Default.BassFrequency} Hz and {LoudnessSettings.Default.TrebleFrequency / 1000} kHz");
@@ -155,10 +139,8 @@ sealed partial class WiimController
                             Classes = { "accent" }, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 6)
                         },
                         LabeledRow("Dynamic-EQ uses", _cboTarget),
-                        (_bassBandRow = LabeledRow("Bass shelf uses PEQ", _cboBass)),
-                        (_trebleBandRow = LabeledRow("Treble shelf uses PEQ", _cboTreble)),
-                        (_roomFitBassRow = LabeledRow("Bass shelf uses RoomFit", _cboRoomFitBass)),
-                        (_roomFitTrebleRow = LabeledRow("Treble shelf uses RoomFit", _cboRoomFitTreble)),
+                        LabeledRow("Bass shelf uses", _cboBass),
+                        LabeledRow("Treble shelf uses", _cboTreble),
                         LabeledRow("Bass shelf frequency", _bassFrequency),
                         LabeledRow("Treble shelf frequency", _trebleFrequency),
                         LabeledRow("Shelf frequencies", _resetFrequencies),
@@ -213,7 +195,7 @@ sealed partial class WiimController
                 _chkOn.IsEnabled = accepted;
                 ToolTip.SetTip(_chkOn, accepted
                     ? "Add bass and treble as the volume goes down, so music sounds balanced at low volume. " +
-                      "Please note that GEQ will not be available while this feature is enabled, unless Dynamic-EQ uses the RoomFit bands."
+                      "Please note that GEQ will not be available while this feature is enabled, unless the shelves use RoomFit bands."
                     : "Press \"I understand\" in the warning above first");
             }
 
@@ -249,15 +231,11 @@ sealed partial class WiimController
                 _level!.Value = settings.Level;
                 _cboMode.SelectedIndex = settings.Fixed ? 1 : 0;
                 _cboCurve.SelectedIndex = settings.Iso ? 1 : 0;
-                _cboTarget.SelectedIndex = settings.UseRoomFit ? 1 : 0;
                 _referenceSpl.Value = settings.ReferenceSpl;
                 _chkCutMids.IsChecked = settings.CutMids;
                 _chkBoost.IsChecked = !settings.CutMids;
                 ShowModeRows();
-                _cboBass.SelectedIndex = settings.BassBand - 1;
-                _cboTreble.SelectedIndex = settings.TrebleBand - 1;
-                _cboRoomFitBass.SelectedIndex = settings.RoomFitBass - 1;
-                _cboRoomFitTreble.SelectedIndex = settings.RoomFitTreble - 1;
+                SelectShelves(settings);
                 SelectFrequencies(settings);
                 _filling = false;
                 ShowFrequencyReset();
@@ -267,16 +245,25 @@ sealed partial class WiimController
             private LoudnessSettings Current()
             {
                 var saved = Ip is { } ip ? window._owner.LoudnessFor(ip) : LoudnessSettings.Default;
+                int bass = (_cboBass.SelectedItem as ComboBoxItem)?.Tag as int? ?? LoudnessSettings.Default.BassBand;
+                int treble = (_cboTreble.SelectedItem as ComboBoxItem)?.Tag as int? ?? LoudnessSettings.Default.TrebleBand;
                 return new(_chkOn.IsChecked == true, _reference!.Value, _strength!.Value,
-                    (_cboBass.SelectedItem as ComboBoxItem)?.Tag as int? ?? LoudnessSettings.Default.BassBand,
-                    (_cboTreble.SelectedItem as ComboBoxItem)?.Tag as int? ?? LoudnessSettings.Default.TrebleBand,
+                    bass,
+                    treble,
                     (_cboMode.SelectedItem as ComboBoxItem)?.Tag is true, _level!.Value, _chkCutMids.IsChecked == true, _chkGroup.IsChecked == true,
                     saved.UpDelay, saved.DownDelay, _chkRestore.IsChecked == true,
                     (int)Math.Round(_bassFrequency.Value), (int)Math.Round(_trebleFrequency.Value),
                     (_cboCurve.SelectedItem as ComboBoxItem)?.Tag is true, (int)Math.Round(_referenceSpl.Value),
                     (_cboTarget.SelectedItem as ComboBoxItem)?.Tag is true,
-                    (_cboRoomFitBass.SelectedItem as ComboBoxItem)?.Tag as int? ?? LoudnessSettings.Default.RoomFitBass,
-                    (_cboRoomFitTreble.SelectedItem as ComboBoxItem)?.Tag as int? ?? LoudnessSettings.Default.RoomFitTreble);
+                    bass,
+                    treble);
+            }
+
+            private void SelectShelves(LoudnessSettings settings)
+            {
+                _cboTarget.SelectedIndex = settings.UseRoomFit ? 1 : 0;
+                _cboBass.SelectedIndex = (settings.UseRoomFit ? settings.RoomFitBass : settings.BassBand) - 1;
+                _cboTreble.SelectedIndex = (settings.UseRoomFit ? settings.RoomFitTreble : settings.TrebleBand) - 1;
             }
 
 
@@ -304,11 +291,6 @@ sealed partial class WiimController
                 if (_levelRow != null) _levelRow.IsVisible = fixedLevel;
                 bool iso = (_cboCurve.SelectedItem as ComboBoxItem)?.Tag is true;
                 if (_referenceSplRow != null) _referenceSplRow.IsVisible = iso;
-                bool roomFit = (_cboTarget.SelectedItem as ComboBoxItem)?.Tag is true;
-                if (_bassBandRow != null) _bassBandRow.IsVisible = !roomFit;
-                if (_trebleBandRow != null) _trebleBandRow.IsVisible = !roomFit;
-                if (_roomFitBassRow != null) _roomFitBassRow.IsVisible = roomFit;
-                if (_roomFitTrebleRow != null) _roomFitTrebleRow.IsVisible = roomFit;
             }
 
             private static NumberBox FrequencyBox(int min, int max) =>
@@ -332,24 +314,12 @@ sealed partial class WiimController
             {
                 if (_filling || Ip is not { } ip) return;
                 var settings = Current();
-                if (settings.BassBand == settings.TrebleBand)
+                if (settings.BassBand == settings.TrebleBand || settings.RoomFitBass == settings.RoomFitTreble)
                 {
-                    var old = window._owner.LoudnessFor(ip);
                     _filling = true;
-                    _cboBass.SelectedIndex = old.BassBand - 1;
-                    _cboTreble.SelectedIndex = old.TrebleBand - 1;
+                    SelectShelves(window._owner.LoudnessFor(ip));
                     _filling = false;
-                    _status.Text = "Bass and treble need two different PEQ bands.";
-                    return;
-                }
-                if (settings.RoomFitBass == settings.RoomFitTreble)
-                {
-                    var old = window._owner.LoudnessFor(ip);
-                    _filling = true;
-                    _cboRoomFitBass.SelectedIndex = old.RoomFitBass - 1;
-                    _cboRoomFitTreble.SelectedIndex = old.RoomFitTreble - 1;
-                    _filling = false;
-                    _status.Text = "Bass and treble need two different RoomFit bands.";
+                    _status.Text = "Bass and treble need two different bands.";
                     return;
                 }
                 if (settings == window._owner.LoudnessFor(ip)) return;

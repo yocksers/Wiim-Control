@@ -23,7 +23,9 @@ static class WiimDiscovery
     })
     { Timeout = ProbeTimeout };
 
-    public static async Task<List<KnownDevice>> DiscoverAsync(TimeSpan timeout)
+    public static async Task<List<KnownDevice>> DiscoverAsync(TimeSpan timeout) => (await DiscoverAllAsync(timeout)).Wiims;
+
+    public static async Task<DiscoveryResult> DiscoverAllAsync(TimeSpan timeout)
     {
         var hosts = GetSubnetHostAddresses();
         var ssdpTask = DiscoverViaSsdpAsync(timeout);
@@ -31,7 +33,7 @@ static class WiimDiscovery
         await Task.WhenAll(ssdpTask, scanTask);
 
         var merged = new Dictionary<string, KnownDevice>();
-        foreach (var d in ssdpTask.Result) merged[d.Ip] = d;
+        foreach (var d in ssdpTask.Result.Wiims) merged[d.Ip] = d;
         foreach (var d in scanTask.Result)
         {
             if (!merged.TryGetValue(d.Ip, out var existing)) merged[d.Ip] = d;
@@ -40,7 +42,14 @@ static class WiimDiscovery
 
         var withIds = await Task.WhenAll(merged.Values.Select(async d =>
             d.Uuid.Length > 0 ? d : d with { Uuid = await FetchUuidAsync(d.Ip) ?? string.Empty }));
-        return withIds.ToList();
+        var own = GetCandidateLocalAddresses().Select(a => a.ToString()).ToHashSet();
+        var others = ssdpTask.Result.Others
+            .Where(o => !merged.ContainsKey(o.Ip) && !own.Contains(o.Ip))
+            .GroupBy(o => o.Ip)
+            .Select(g => g.First())
+            .OrderBy(o => o.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+        return new DiscoveryResult(withIds.ToList(), others);
     }
 
     public static async Task<string?> FetchUuidAsync(string ip)
@@ -57,7 +66,7 @@ static class WiimDiscovery
         }
     }
 
-    private static async Task<List<KnownDevice>> DiscoverViaSsdpAsync(TimeSpan timeout)
+    private static async Task<(List<KnownDevice> Wiims, List<UpnpRenderer> Others)> DiscoverViaSsdpAsync(TimeSpan timeout)
     {
         var confirmed = new ConcurrentDictionary<string, string?>();
         var candidateLocations = new ConcurrentDictionary<string, byte>();
@@ -86,7 +95,7 @@ static class WiimDiscovery
             }
         }
 
-        if (clients.Count == 0) return [];
+        if (clients.Count == 0) return ([], []);
 
         try { await Task.WhenAll(listenTasks); } catch { }
         foreach (var c in clients) c.Dispose();
@@ -95,8 +104,9 @@ static class WiimDiscovery
         foreach (var (ip, location) in confirmed)
             results[ip] = new KnownDevice(await TryGetFriendlyNameAsync(location) ?? UnnamedDevice, ip, string.Empty);
 
-        await ResolveUnconfirmedAsync(candidateLocations.Keys, results);
-        return results.Values.ToList();
+        var others = new ConcurrentDictionary<string, UpnpRenderer>();
+        await ResolveUnconfirmedAsync(candidateLocations.Keys, results, others);
+        return (results.Values.ToList(), others.Values.Where(o => !results.ContainsKey(o.Ip)).ToList());
     }
 
     private static byte[] BuildSearchMessage(string searchTarget) => Encoding.ASCII.GetBytes(
@@ -142,7 +152,8 @@ static class WiimDiscovery
         catch { return null; }
     }
 
-    private static async Task ResolveUnconfirmedAsync(IEnumerable<string> locations, ConcurrentDictionary<string, KnownDevice> results)
+    private static async Task ResolveUnconfirmedAsync(IEnumerable<string> locations, ConcurrentDictionary<string, KnownDevice> results,
+        ConcurrentDictionary<string, UpnpRenderer> others)
     {
         var tasks = locations.Select(async location =>
         {
@@ -162,10 +173,29 @@ static class WiimDiscovery
                 {
                     results[uri.Host] = new KnownDevice(friendlyName, uri.Host, string.Empty);
                 }
+                else if (RendererFrom(doc, uri) is { } renderer) others.TryAdd(renderer.Udn.Length > 0 ? renderer.Udn : location, renderer);
             }
             catch { }
         });
         await Task.WhenAll(tasks);
+    }
+
+    internal static UpnpRenderer? RendererFrom(XDocument doc, Uri location)
+    {
+        var ns = doc.Root?.GetDefaultNamespace() ?? XNamespace.Get("urn:schemas-upnp-org:device-1-0");
+        var devices = doc.Descendants(ns + "device").ToList();
+        var renderer = devices.FirstOrDefault(d => (d.Element(ns + "deviceType")?.Value ?? string.Empty).Contains(":MediaRenderer:", StringComparison.Ordinal));
+        if (renderer == null) return null;
+        var services = renderer.Element(ns + "serviceList")?.Elements(ns + "service")
+            .Select(s => s.Element(ns + "serviceType")?.Value ?? string.Empty).ToList() ?? [];
+        if (!services.Any(s => s.Contains(":AVTransport:", StringComparison.Ordinal)) ||
+            !services.Any(s => s.Contains(":RenderingControl:", StringComparison.Ordinal))) return null;
+        var root = devices.FirstOrDefault();
+        string Field(string name) =>
+            (renderer.Element(ns + name)?.Value is { Length: > 0 } own ? own : root?.Element(ns + name)?.Value ?? string.Empty).Trim();
+        string name = Field("friendlyName");
+        return new UpnpRenderer(name.Length > 0 ? name : location.Host, location.Host, Field("UDN"), location.ToString(), Field("manufacturer"),
+            Field("modelName"));
     }
 
     private static List<IPAddress> GetCandidateLocalAddresses()

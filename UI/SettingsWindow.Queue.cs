@@ -38,7 +38,9 @@ sealed partial class WiimController
                 _clear.Click += async (_, _) => await ClearUpNextAsync();
                 _amp.SelectionChanged += async (_, _) => await ReloadAsync(force: true);
                 _timer.Tick += async (_, _) => await ReloadAsync(force: false);
-                var page = window.Page("Queue", _status, [_amp, _clear], _rows);
+                var host = PlayerBarHost(_rows);
+                var page = window.Page("Queue", _status, [_amp, _clear], host, scroll: false);
+                window.HookPlayerBar(page, host, _amp);
                 page.PropertyChanged += async (_, e) =>
                 {
                     if (e.Property != IsVisibleProperty) return;
@@ -241,7 +243,7 @@ sealed partial class WiimController
 
             private async Task RunAsync(Func<Task<bool>> action)
             {
-                if (_busy) return;
+                if (_busy || await window.RefuseLockedAsync(AmpOf(_amp), _ip)) return;
                 _busy = true;
                 bool ok;
                 try { ok = await action(); }

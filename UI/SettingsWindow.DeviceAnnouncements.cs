@@ -5,6 +5,7 @@ sealed partial class WiimController
     private sealed partial class SettingsWindow
     {
         private LazyPage? _eqPageRef;
+        private LazyPage? _roomFitPageRef;
         private LazyPage? _outputPageRef;
         private OutputPage? _outputView;
         private LazyPage? _ampPageRef;
@@ -15,6 +16,7 @@ sealed partial class WiimController
         internal void OnEqualizerChanged(string ip)
         {
             if (_eqPageRef is { IsVisible: true } && _eq.EqIp == ip) _ = _eq.RefreshEqAsync();
+            if (_roomFitPageRef is { IsVisible: true, Child: not null } && _eq.RoomFitIp == ip && !_eq.RoomFitEditing) _ = _eq.RefreshRoomFitAsync(quiet: true);
         }
 
         internal void OnOutputChanged(string ip)

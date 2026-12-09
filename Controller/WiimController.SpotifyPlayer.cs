@@ -19,8 +19,18 @@ sealed partial class WiimController
             SpotifyText(player, "repeat_state") is { Length: > 0 } repeat ? repeat : "off",
             SpotifyText(SpotifyObject(player, "context"), "uri"),
             ParseSpotifyItem(SpotifyObject(player, "item")),
-            SpotifyDeviceShownName(SpotifyText(SpotifyObject(player, "device"), "name")));
+            SpotifyDeviceShownName(SpotifyText(SpotifyObject(player, "device"), "name")),
+            SpotifyDeviceVolume(SpotifyObject(player, "device")));
     }
+
+    private static int? SpotifyDeviceVolume(JsonElement device) =>
+        SpotifyObject(device, "supports_volume").ValueKind != JsonValueKind.False &&
+        SpotifyObject(device, "volume_percent") is { ValueKind: JsonValueKind.Number } volume && volume.TryGetInt32(out int percent)
+            ? Math.Clamp(percent, 0, 100)
+            : null;
+
+    internal Task<string?> SpotifyVolumeAsync(int percent) =>
+        SpotifyCommandAsync(HttpMethod.Put, $"/me/player/volume?volume_percent={Math.Clamp(percent, 0, 100)}");
 
     private async Task<string?> SpotifyCommandAsync(HttpMethod method, string path, object? body = null)
     {

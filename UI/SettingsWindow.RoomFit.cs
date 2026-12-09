@@ -23,6 +23,17 @@ sealed partial class WiimController
             private bool _roomFitLoading;
             private bool _roomFitBuilt;
             private int _roomFitVersion;
+            private string _roomFitShown = string.Empty;
+            private DateTime _rfEditedAt = DateTime.MinValue;
+            private static readonly TimeSpan RoomFitEditQuiet = TimeSpan.FromSeconds(3);
+
+            public string RoomFitIp => AmpOf(_cboRoomFitAmp) ?? window._owner._deviceIp;
+
+            public bool RoomFitEditing => _rfDirty.Count > 0 || _rfSendTimer.IsEnabled || DateTime.UtcNow - _rfEditedAt < RoomFitEditQuiet;
+
+            private static string RoomFitKey(RoomFitState state) =>
+                string.Join("|", state.Enabled, state.Active, string.Join(",", state.Profiles), string.Join(",", state.Stereo),
+                    string.Join(",", state.Left ?? []), string.Join(",", state.Right ?? []));
 
             public Control BuildRoomFit()
             {
@@ -89,14 +100,17 @@ sealed partial class WiimController
                 _cboRoomFitAmp.SelectedIndex = index >= 0 ? index : _cboRoomFitAmp.Items.Count > 0 ? 0 : -1;
             }
 
-            public async Task RefreshRoomFitAsync()
+            public async Task RefreshRoomFitAsync(bool quiet = false)
             {
                 if (!_roomFitBuilt) return;
                 int version = ++_roomFitVersion;
-                _lblRoomFitStatus.Text = "Loading…";
-                string ip = AmpOf(_cboRoomFitAmp) ?? window._owner._deviceIp;
+                if (!quiet) _lblRoomFitStatus.Text = "Loading…";
+                string ip = RoomFitIp;
                 var state = await window._owner.GetRoomFitStateAsync(ip);
                 if (version != _roomFitVersion) return;
+                string key = state == null ? string.Empty : RoomFitKey(state);
+                if (quiet && (RoomFitEditing || (key == _roomFitShown && ip == _roomFitIp))) return;
+                _roomFitShown = key;
                 _roomFitIp = ip;
                 _roomFitLoading = true;
                 _cboRoomFit.Items.Clear();

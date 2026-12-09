@@ -5,6 +5,14 @@ sealed partial class WiimController
     private async Task<bool> SendPlayerCommandAsync(string ip, string command)
     {
         if (string.IsNullOrEmpty(ip)) return false;
+        if (IsOtherDevice(ip))
+        {
+            if (await OtherCommandAsync(ip, command).ConfigureAwait(false) != null) return true;
+            Notify(command.StartsWith("setPlayerCmd:", StringComparison.Ordinal)
+                ? $"{DeviceNameOf(ip)} didn't respond. Check that it's switched on and reachable."
+                : $"{DeviceNameOf(ip)} can't do that.");
+            return false;
+        }
         try
         {
             using var response = await _http.GetAsync($"https://{ip}/httpapi.asp?command={Uri.EscapeDataString(command)}").ConfigureAwait(false);
@@ -51,6 +59,7 @@ sealed partial class WiimController
 
     private async Task<(int Volume, bool Muted)?> GetPlayerStatusAsync(string ip)
     {
+        if (IsOtherDevice(ip)) return null;
         try
         {
             var json = await GetAmpStringAsync($"https://{ip}/httpapi.asp?command=getPlayerStatus").ConfigureAwait(false);

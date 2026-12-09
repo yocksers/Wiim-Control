@@ -87,15 +87,16 @@ sealed partial class WiimController
             bool network = IsNetworkSource(status);
             var (shuffle, repeat) = ParseLoop(status.Loop);
             bool radio = IsInternetRadio(status);
-            c.Shuffle.IsVisible = c.Repeat.IsVisible = network && !radio;
-            c.Previous.IsVisible = c.Next.IsVisible = !radio;
+            c.Shuffle.IsVisible = c.Repeat.IsVisible = network && !radio && status.Transport && _owner.AbilitiesOf(ip).ShuffleRepeat;
+            c.Previous.IsVisible = c.Next.IsVisible = !radio && status.Transport;
+            c.PlayPause.IsVisible = status.Transport;
             SetActive(c.ShuffleIcon, shuffle);
             SetActive(c.RepeatIcon, repeat > 0);
             c.RepeatIcon.Data = repeat == 1 ? Icons.RepeatOnce : Icons.Repeat;
             ToolTip.SetTip(c.Shuffle, shuffle ? "Shuffle is on" : "Shuffle is off");
             ToolTip.SetTip(c.Repeat, repeat switch { 1 => "Repeat one", 2 => "Repeat all", _ => "Repeat is off" });
 
-            bool seekable = (network || _owner.PlaysFromComputer(status.Mode)) && status.DurationMs > 0;
+            bool seekable = (network || _owner.PlaysFromComputer(status.Mode)) && status.DurationMs > 0 && status.Transport;
             c.PositionRow.IsVisible = seekable && (!ReferenceEquals(c, _npControls) || _owner.NowPlayingControlsShown);
             if (seekable)
             {

@@ -84,8 +84,8 @@ sealed partial class WiimController
         private void UpdatePlayerBar()
         {
             UpdateMinimumWidth();
-            string? ip = _owner.CompactDevices && _owner._deviceIp is { Length: > 0 } active && _owner._knownDevices.Any(d => d.Ip == active) ? active : null;
-            string? key = ip == null ? null : $"{ip}|{_owner.IsDeviceLocked(ip)}";
+            string? ip = _owner.CompactDevices && _owner._deviceIp is { Length: > 0 } active && _owner.AllDevices.Any(d => d.Ip == active) ? active : null;
+            string? key = ip == null ? null : $"{ip}|{_owner.IsDeviceLocked(ip)}|{_owner.AbilitiesOf(ip)}";
             if (key == _barKey) return;
             _barKey = key;
             _barIp = ip;
@@ -160,6 +160,9 @@ sealed partial class WiimController
 
             var left = new DockPanel { Children = { art, text } };
             DockPanel.SetDock(art, Dock.Left);
+            var abilities = _owner.AbilitiesOf(ip);
+            input.IsVisible = abilities.Inputs || HasSourceButton(ip);
+            queue.IsVisible = abilities.Queue;
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, Children = { input, queue, volume } };
             var right = new DockPanel { Children = { buttons, positionRow } };
             DockPanel.SetDock(buttons, Dock.Right);

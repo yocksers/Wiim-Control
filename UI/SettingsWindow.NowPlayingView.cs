@@ -265,7 +265,7 @@ sealed partial class WiimController
             {
                 var groups = await LoadGroupChoicesAsync(button, _npDeviceMenuLabel, NowPlayingMenuText);
                 var choices = new List<DropdownChoice> { DropdownHeading("Devices") };
-                choices.AddRange(_owner._knownDevices.Select(device => new DropdownChoice(device.Name, device.Ip == _npIp, true, () =>
+                choices.AddRange(_owner.AllDevices.Select(device => new DropdownChoice(device.Name, device.Ip == _npIp, true, () =>
                     {
                         if (device.Ip != _npIp) ShowNowPlayingView(device.Ip);
                         return Task.CompletedTask;

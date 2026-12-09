@@ -118,6 +118,7 @@ sealed partial class WiimController
             var members = GroupMembers(d.Ip);
             bool active = members.Contains(_owner._deviceIp);
             bool locked = _owner.IsDeviceLocked(d.Ip);
+            var abilities = _owner.AbilitiesOf(d.Ip);
 
             var name = new TextBlock { Text = members.Count > 1 ? $"{d.Name} +{members.Count - 1}" : d.Name, FontWeight = FontWeight.Bold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
             var input = InputButton(d.Ip);
@@ -125,11 +126,13 @@ sealed partial class WiimController
             input.Padding = new Thickness(10, 3);
             input.Width = CompactInputWidth;
             input.MinHeight = 0;
+            input.IsVisible = abilities.Inputs || HasSourceButton(d.Ip);
             var lockButton = LockButton(d.Ip, 16);
             var (link, linkIcon) = IconButton(Icons.Link);
             linkIcon.Width = linkIcon.Height = 16;
             HookLinkButton(link, linkIcon, d.Ip);
             link.IsEnabled = !locked;
+            link.IsVisible = abilities.Grouping;
             var linkShift = new TranslateTransform();
             link.RenderTransform = linkShift;
             lockButton.SizeChanged += (_, e) => linkShift.Y = e.NewSize.Height;
@@ -140,12 +143,19 @@ sealed partial class WiimController
             };
             DockPanel.SetDock(tools, Dock.Right);
             var header = new DockPanel { Children = { tools } };
-            if (_owner._knownDevices.Count > 1)
+            if (_owner._knownDevices.Count > 1 && abilities.Reorder)
             {
                 var handle = DeviceDragHandle(d.Ip, 24, 16);
                 handle.Margin = new Thickness(-8, -4, 4, -4);
                 DockPanel.SetDock(handle, Dock.Left);
                 header.Children.Add(handle);
+            }
+            if (abilities.Power)
+            {
+                var power = PowerButton(d.Ip, 14, 22);
+                power.Margin = new Thickness(-4, -4, 4, -4);
+                DockPanel.SetDock(power, Dock.Left);
+                header.Children.Add(power);
             }
             header.Children.Add(name);
 

@@ -48,6 +48,7 @@ sealed partial class WiimController
                     return;
                 }
                 string target = window.TargetOf(ip!);
+                if (await window.RefuseLockedAsync(ip, target)) return;
                 var added = await window._owner.AddToQueueAsync(target, server, tracks, next);
                 if (added == null)
                 {
@@ -238,6 +239,14 @@ sealed partial class WiimController
                 if (tracks.Count == 0 || _libraryPlaying) return false;
                 var server = source.Server;
                 string target = window.TargetOf(ip);
+                if (await window.RefuseLockedAsync(ip, target)) return false;
+                if (window._owner.IsOtherDevice(target) && (server.IsLyrion || server.IsShare))
+                {
+                    await Dialogs.MessageAsync(window, server.IsShare
+                        ? $"{window.DeviceName(target)} can't play from shared folders. Pick a WiiM device or This computer for them."
+                        : $"{window.DeviceName(target)} can't play from Lyrion. Pick a WiiM device for it.", window._scale);
+                    return false;
+                }
                 var queue = tracks.Take(MaxQueueTracks).Select(ToQueueTrack).ToList();
                 start = Math.Clamp(start, 0, queue.Count - 1);
                 _libraryPlaying = true;
@@ -260,7 +269,7 @@ sealed partial class WiimController
                 var first = queue[start];
                 AddLibraryRecent(source, queue, start);
 
-                string name = window._owner._knownDevices.FirstOrDefault(d => d.Ip == target).Name ?? target;
+                string name = window.DeviceName(target);
                 status.Text = string.Create(CultureInfo.InvariantCulture, $"Playing {first.Title} on {name}");
                 await Task.Delay(1500);
                 _ = window._owner.RefreshNowPlayingAsync();

@@ -70,7 +70,7 @@ sealed partial class WiimController : IDisposable
         DeleteOldInstallers();
         AutoStart.MigrateLegacy();
 
-        if (_knownDevices.Count == 0 && !string.IsNullOrWhiteSpace(_deviceIp))
+        if (_knownDevices.Count == 0 && !string.IsNullOrWhiteSpace(_deviceIp) && !IsOtherDevice(_deviceIp))
             _knownDevices.Add(new KnownDevice("WiiM device", _deviceIp, _deviceUuid));
 
         if (string.IsNullOrWhiteSpace(_deviceIp))

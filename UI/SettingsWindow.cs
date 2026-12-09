@@ -132,8 +132,8 @@ sealed partial class WiimController
             _positionTimer.Tick += (_, _) => AdvancePositions();
             _volumePollTimer.Tick += async (_, _) =>
             {
-                if (!PlayerWindowShowing && (_devicesPage is not { IsVisible: true } && _libraryPage is not { IsVisible: true } && _tidalPage is not { IsVisible: true } && _deezerPage is not { IsVisible: true } || WindowState == WindowState.Minimized)) return;
-                bool instant = _owner._knownDevices.Count > 0 && _owner._knownDevices.All(d => _owner.HasInstantUpdates(d.Ip));
+                if (!PlayerWindowShowing && (_devicesPage is not { IsVisible: true } && _libraryPage is not { IsVisible: true } && _tidalPage is not { IsVisible: true } && _deezerPage is not { IsVisible: true } && _spotifyPage is not { IsVisible: true } && !_playerPages.Any(p => p.IsVisible) || WindowState == WindowState.Minimized)) return;
+                bool instant = _owner._knownDevices.Count > 0 && _owner.OtherDevices.Count == 0 && _owner._knownDevices.All(d => _owner.HasInstantUpdates(d.Ip));
                 if (instant)
                 {
                     if (++_pollTick % InstantPollTicks == 0) await RefreshDeviceStatusesAsync();
@@ -366,6 +366,7 @@ sealed partial class WiimController
             var spotify = new SpotifyPage(this);
             Reloaded += spotify.FillDevices;
             var spotifyPage = new LazyPage(spotify.Build);
+            _spotifyPage = spotifyPage;
             _spotifyNav = Nav("Spotify", Icons.Spotify, spotifyPage);
             _spotifyNav.IsVisible = _owner.SpotifyEnabled;
             var tidal = new TidalPage(this);
@@ -402,6 +403,7 @@ sealed partial class WiimController
             };
             Reloaded += _eq.FillRoomFitAmpCombo;
             var roomFitPage = new LazyPage(_eq.BuildRoomFit, () => _ = _eq.RefreshRoomFitAsync());
+            _roomFitPageRef = roomFitPage;
             var mediaKeys = new MediaKeysPage(this);
             Reloaded += mediaKeys.Load;
             var mediaKeysPage = new LazyPage(mediaKeys.Build);
@@ -434,7 +436,7 @@ sealed partial class WiimController
             _devicePages.AddRange([
                 (presetsPage, _presets.RefreshPresetsAsync), (audioSettingsPage, audioSettings.RefreshAudioSettingsAsync), (outputPage, () => output.RefreshOutputAsync()),
                 (inputsPage, () => inputs.RefreshInputsAsync()), (subwooferPage, () => subwoofer.RefreshSubwooferAsync()),
-                (roomFitPage, _eq.RefreshRoomFitAsync)
+                (roomFitPage, () => _eq.RefreshRoomFitAsync())
             ]);
 
             var hideMenu = MenuButton(Icons.HideMenu, "Hide the menu", hidden: true);
@@ -658,6 +660,9 @@ sealed partial class WiimController
 
         private Button? _tidalNav;
         private Control? _tidalPage;
+        private Control? _spotifyPage;
+        private string? _spotifyVolumeIp;
+        private VolumeControls? _spotifyVolume;
         private Button? _deezerNav;
         private Control? _deezerPage;
 
@@ -704,6 +709,16 @@ sealed partial class WiimController
 
         internal void OnActiveDeviceChanged() => ReloadSoon(refreshEq: true);
 
+        internal void OnDevicesAdded()
+        {
+            ReloadSoon(refreshEq: false);
+            Dispatcher.UIThread.Post(() =>
+            {
+                _ = RefreshDeviceStatusesAsync();
+                _ = RefreshMultiroomAsync();
+            });
+        }
+
         private void RefreshVisibleDevicePages()
         {
             foreach (var (page, refresh) in _devicePages)
@@ -717,7 +732,7 @@ sealed partial class WiimController
             bool activeChanged = _followActive && _comboActive != null;
             _comboActive = _owner._deviceIp;
 
-            var current = _owner._knownDevices.FirstOrDefault(d => d.Ip == _owner._deviceIp);
+            var current = _owner.AllDevices.FirstOrDefault(d => d.Ip == _owner._deviceIp);
             _lblDeviceName.Text = current.Name ?? "No device";
             _lblDeviceIp.Text = _owner._deviceIp;
             RebuildDeviceCards();

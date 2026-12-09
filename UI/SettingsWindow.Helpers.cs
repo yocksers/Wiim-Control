@@ -223,14 +223,20 @@ sealed partial class WiimController
 
         private static string? AmpOf(ComboBox combo) => (combo.SelectedItem as ComboBoxItem)?.Tag as string;
 
-        private void FillAmpCombo(ComboBox combo)
+        private void FillAmpCombo(ComboBox combo, Func<string, bool>? others = null)
         {
             string selected = (_followActive ? null : AmpOf(combo)) ?? _owner._deviceIp;
             combo.Items.Clear();
-            foreach (var d in _owner._knownDevices) combo.Items.Add(ComboItem(d.Ip, d.Name));
-            int index = _owner._knownDevices.FindIndex(d => d.Ip == selected);
+            var devices = _owner._knownDevices.ToList();
+            if (others != null) devices.AddRange(_owner.OtherDevices.Where(o => others(o.Ip)).Select(o => o.AsKnown));
+            foreach (var d in devices) combo.Items.Add(ComboItem(d.Ip, d.Name));
+            int index = devices.FindIndex(d => d.Ip == selected);
             combo.SelectedIndex = index >= 0 ? index : combo.Items.Count > 0 ? 0 : -1;
         }
+
+        private static bool AnyOtherDevice(string ip) => true;
+
+        private bool HeosDevice(string ip) => _owner.IsDenon(ip);
 
         private static StackPanel ShareField(string label, Control input) =>
             new() { Spacing = 4, Children = { new TextBlock { Text = label, Classes = { "muted", "small" } }, input } };

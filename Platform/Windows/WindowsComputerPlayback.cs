@@ -22,13 +22,13 @@ sealed class WindowsComputerPlayback : IComputerPlayback
         _manager ??= await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
         var all = _manager.GetSessions();
         var session = new[] { _manager.GetCurrentSession() }.Concat(all).FirstOrDefault(s => s != null && !IsOwnSession(s.SourceAppUserModelId) &&
-            s.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing);
+            s.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing && SoundsHere(s, playing: true));
         bool playing = session != null;
         if (session == null && _shown != null)
         {
             string shownId = _shown.SourceAppUserModelId;
             session = all.FirstOrDefault(s => s.SourceAppUserModelId == shownId &&
-                s.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Paused);
+                s.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Paused && SoundsHere(s, playing: false));
         }
         _shown = session;
         if (session == null) return null;
@@ -58,6 +58,14 @@ sealed class WindowsComputerPlayback : IComputerPlayback
         int position = duration > 0 ? (int)Math.Clamp((timeline.Position - timeline.StartTime).TotalMilliseconds, 0, duration) : 0;
         return new ComputerTrack(key, properties.Title, artist, album, playing, position, duration, updatedKnown ? updated : now, string.Empty, _art);
     }
+
+    private static bool SoundsHere(GlobalSystemMediaTransportControlsSession session, bool playing) =>
+        AudioSessions.AudioOf(session.SourceAppUserModelId) switch
+        {
+            AppAudio.None => false,
+            AppAudio.Idle => !playing,
+            _ => true
+        };
 
     public async Task<bool> ControlAsync(string action)
     {

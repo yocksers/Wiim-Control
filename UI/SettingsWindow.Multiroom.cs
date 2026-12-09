@@ -33,11 +33,11 @@ sealed partial class WiimController
             await homeTheater;
         }
 
-        private string DeviceName(string ip) => IsLocalIp(ip) ? LocalName : _owner._knownDevices.FirstOrDefault(d => d.Ip == ip).Name ?? ip;
+        private string DeviceName(string ip) => _owner.DeviceNameOf(ip);
 
         private (string Text, IBrush Brush)? GroupDescription(string ip)
         {
-            if (_multiroom == null) return null;
+            if (_multiroom == null || !_owner.AbilitiesOf(ip).Grouping) return null;
             if (!_multiroom.Online.Contains(ip)) return ("Not reachable", Palette.TextDim);
             string status = LinkStatus(_multiroom, ip);
             return status == "Not linked" ? null : (status, Palette.AccentText);

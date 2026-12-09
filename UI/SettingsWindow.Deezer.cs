@@ -48,7 +48,7 @@ sealed partial class WiimController
             public void FillDevices()
             {
                 bool here = AmpOf(_cboAmp) == ThisComputer;
-                window.FillAmpCombo(_cboAmp);
+                window.FillAmpCombo(_cboAmp, window.HeosDevice);
                 _cboAmp.Items.Add(ComboItem(ThisComputer, "This computer"));
                 if (here || _cboAmp.SelectedIndex < 0) _cboAmp.SelectedIndex = _cboAmp.Items.Count - 1;
             }
@@ -475,9 +475,13 @@ sealed partial class WiimController
                     return;
                 }
                 string target = window.TargetOf(ip);
+                if (await window.RefuseLockedAsync(ip, target)) return;
                 string name = window.DeviceName(target);
                 _status.Text = $"Starting {what} on {name}…";
-                string? problem = await window._owner.PlayDeezerAsync(target, context.Kind, context.Id, context.Name, start);
+                string? problem = window._owner.IsDenon(target)
+                    ? await window._owner.PlayDeezerOnHeosAsync(target, context.Kind, context.Id, context.Name,
+                        context.ArtistName.Length > 0 ? context.ArtistName : context.Subtitle, start)
+                    : await window._owner.PlayDeezerAsync(target, context.Kind, context.Id, context.Name, start);
                 if (problem != null)
                 {
                     _status.Text = string.Empty;

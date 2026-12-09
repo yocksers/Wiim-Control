@@ -70,7 +70,7 @@ sealed partial class WiimController
             public void FillDevices()
             {
                 bool here = AmpOf(_cboAmp) == ThisComputer;
-                window.FillAmpCombo(_cboAmp);
+                window.FillAmpCombo(_cboAmp, AnyOtherDevice);
                 _cboAmp.Items.Add(ComboItem(ThisComputer, "This computer"));
                 if (here || _cboAmp.SelectedIndex < 0) _cboAmp.SelectedIndex = _cboAmp.Items.Count - 1;
                 MarkSpotifyDevices();
@@ -93,7 +93,7 @@ sealed partial class WiimController
                 var listed = await window._owner.SpotifyDeviceListAsync();
                 if (version != _deviceListVersion || listed == null) return;
                 var ids = new Dictionary<string, string>();
-                foreach (var device in window._owner._knownDevices)
+                foreach (var device in window._owner.AllDevices)
                     if (MatchSpotifyDevice(listed, device.Name) is { } id) ids[device.Ip] = id;
                 _spotifyIds = ids;
                 MarkSpotifyDevices();
@@ -962,6 +962,7 @@ sealed partial class WiimController
                 string name = here ? "this computer" : window.DeviceName(window.TargetOf(ip));
                 _status.Text = $"Starting {what} on {name}…";
                 string target = here ? ThisComputer : window.TargetOf(ip);
+                if (!here && await window.RefuseLockedAsync(ip, target)) return;
                 string? problem = here ? await window._owner.SpotifyPlayHereAsync(playback)
                     : _spotifyIds?.GetValueOrDefault(target) is { } deviceId ? await window._owner.SpotifyPlayOnAsync(deviceId, name, playback)
                     : await window._owner.SpotifyPlayAsync(name, playback);
