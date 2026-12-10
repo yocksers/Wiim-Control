@@ -109,6 +109,18 @@ sealed partial class WiimController
     }
 
     private bool _vuFollowVolume;
+    private bool _taskbarPlayer = true;
+
+    internal bool TaskbarPlayer
+    {
+        get => _taskbarPlayer;
+        set
+        {
+            if (_taskbarPlayer == value) return;
+            _taskbarPlayer = value;
+            SaveConfig();
+        }
+    }
 
     internal bool VuFollowVolume
     {

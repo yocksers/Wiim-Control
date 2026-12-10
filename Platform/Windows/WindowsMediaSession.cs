@@ -63,12 +63,12 @@ sealed class WindowsMediaSession : IMediaSession
             display.MusicProperties.Title = status.Title.Length > 0 ? status.Title : WiimController.SourceName(status.Mode);
             display.MusicProperties.Artist = status.Artist;
             display.MusicProperties.AlbumTitle = status.Album;
-            bool web = Uri.TryCreate(status.ArtUrl, UriKind.Absolute, out var art) && art.Scheme is "http" or "https";
-            display.Thumbnail = web ? RandomAccessStreamReference.CreateFromUri(art) : null;
+            if (status.ArtUrl != _shownArt) display.Thumbnail = null;
             display.Update();
             _shownTrack = track;
+            bool newArt = status.ArtUrl != _shownArt;
             _shownArt = status.ArtUrl;
-            if (!web && status.ArtUrl.Length > 0) _ = ShowLoadedArtworkAsync(status.ArtUrl);
+            if (newArt && status.ArtUrl.Length > 0) _ = ShowLoadedArtworkAsync(status.ArtUrl);
         }
 
         _controls.PlaybackStatus = status.PlayState.ToLowerInvariant() switch

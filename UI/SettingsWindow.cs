@@ -85,6 +85,7 @@ sealed partial class WiimController
         {
             _owner = owner;
             _scale = owner.UiScale;
+            SetUpTaskbar();
             Title = "Wiim Control";
             Icon = new WindowIcon(AssetLoader.Open(new Uri(
                 $"avares://WiimControl/Assets/{(OperatingSystem.IsWindows() ? "logo.ico" : "tray.png")}")));
@@ -707,7 +708,11 @@ sealed partial class WiimController
             }
         }
 
-        internal void OnActiveDeviceChanged() => ReloadSoon(refreshEq: true);
+        internal void OnActiveDeviceChanged()
+        {
+            ReloadSoon(refreshEq: true);
+            UpdateTaskbar();
+        }
 
         internal void OnDevicesAdded()
         {

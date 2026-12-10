@@ -572,6 +572,7 @@ sealed partial class WiimController
             ApplyPlayerBarNowPlaying(ip, inputText);
             ApplyLibraryPlayer(ip);
             ApplyDashboardSource(ip);
+            if (ip == _owner._deviceIp) UpdateTaskbar();
         }
 
         private void ApplyNowPlayingTo(string ip, NowPlayingControls c)

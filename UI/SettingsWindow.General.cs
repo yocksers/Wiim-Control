@@ -120,12 +120,22 @@ sealed partial class WiimController
                 var startFullScreenRow = ToggleRow("Open in full screen (borderless window)", _chkStartFullScreen);
                 _chkMediaControls.IsCheckedChanged += (_, _) => { if (window._loading) return; window._owner.SetMediaControls(_chkMediaControls.IsChecked == true); };
                 ToolTip.SetTip(_chkMediaControls, (OperatingSystem.IsWindows()
-                    ? "Shows the track in the media pop-up next to the Windows volume, with play/pause, next and previous for the device."
+                    ? "Shows the track and cover in the media pop-up next to the Windows volume and on the lock screen, with play/pause, next and previous for the device."
                     : OperatingSystem.IsMacOS()
                         ? "Shows the track in Now Playing in Control Center and the menu bar, with play/pause, next, previous and the position bar for the device."
                         : "Shows the track in the desktop's media controls (MPRIS), with play/pause, next, previous and the position bar for the device.") +
                     " While the Library plays music on this computer, that is shown instead.");
-                var mediaControlsRow = ToggleRow($"Show the device in the {MediaControlsName}", _chkMediaControls);
+                var mediaControlsRow = ToggleRow(OperatingSystem.IsWindows() ? "Show the device in the Windows media controls and on the lock screen"
+                    : $"Show the device in the {MediaControlsName}", _chkMediaControls);
+                var taskbarPlayer = new ToggleSwitch { IsChecked = window._owner.TaskbarPlayer };
+                taskbarPlayer.IsCheckedChanged += (_, _) =>
+                {
+                    window._owner.TaskbarPlayer = taskbarPlayer.IsChecked == true;
+                    window.UpdateTaskbar();
+                };
+                var taskbarRow = ToggleRow("Show the cover and player buttons in the taskbar", taskbarPlayer);
+                ToolTip.SetTip(taskbarRow, "When you point at Wiim Control in the taskbar, the preview shows the active device's album cover, " +
+                                           "with previous, play/pause and next buttons underneath.");
                 _chkForwardMedia.IsCheckedChanged += async (_, _) =>
                 {
                     if (window._loading) return;
@@ -142,7 +152,8 @@ sealed partial class WiimController
                         ToggleRow(AutoStart.Label, _chkAutoStart),
                         ToggleRow(startMinimizedLabel, _chkStartMinimized),
                         startFullScreenRow,
-                        mediaControlsRow));
+                        mediaControlsRow,
+                        taskbarRow));
                 }
                 else if (OperatingSystem.IsLinux())
                 {

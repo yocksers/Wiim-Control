@@ -4,7 +4,7 @@ namespace WiimControl;
 
 sealed partial class WiimController
 {
-    private bool _mediaControls;
+    private bool _mediaControls = true;
     private IMediaSession? _mediaSession;
 
     private void UpdateMediaSession()
@@ -38,6 +38,16 @@ sealed partial class WiimController
         if (OperatingSystem.IsMacOS()) return MacMediaSession.Create(OnMediaSessionCommand, OnMediaSessionSeek, LoadMediaArtworkAsync);
         return null;
 #endif
+    }
+
+    private DeviceStatus SessionStatus(DeviceStatus status, string target)
+    {
+        var fromComputer = WithComputerPlayback(status);
+        bool computer = !ReferenceEquals(fromComputer, status);
+        var shown = WithOnlineArtwork(fromComputer);
+        if (!computer && !IsNetworkMode(status.Mode)) shown = shown with { PositionMs = 0, DurationMs = 0 };
+        if (shown.Title.Length == 0) shown = shown with { Title = NowPlayingTexts(shown, target, following: false).Title };
+        return shown;
     }
 
     private DeviceStatus? _sessionStatus;
