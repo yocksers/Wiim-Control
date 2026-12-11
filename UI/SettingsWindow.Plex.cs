@@ -6,7 +6,7 @@ sealed partial class WiimController
     {
         private sealed partial class LibraryPage
         {
-            private bool RemovableServer => SelectedLibraryServer is { IsShare: true } or { IsEmbyJellyfin: true };
+            private bool RemovableServer => SelectedLibraryServer is { IsShare: true };
         }
     }
 }

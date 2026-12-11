@@ -9,7 +9,7 @@ sealed partial class WiimController
 {
     private sealed partial class SettingsWindow
     {
-        private const double LibraryArtSize = 48;
+        private const double LibraryArtSize = 72;
         private const double LibraryPlayButtonSize = 38;
         private const double LibraryVolumeSliderWidth = 120;
 
@@ -53,20 +53,34 @@ sealed partial class WiimController
             return row;
         }
 
-        private static Control PlayerBarLayout(ArtworkView art, TextBlock title, TextBlock artist, StackPanel controls)
+        private static Control PlayerBarLayout(ArtworkView art, TextBlock title, TextBlock artist, StackPanel controls, Grid progress, Control volume)
         {
             art.Width = art.Height = LibraryArtSize;
             art.PlaceholderSize = 20;
             art.CornerRadius = new CornerRadius(4);
             art.VerticalAlignment = VerticalAlignment.Center;
-            var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0), Children = { title, artist } };
+            var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { title, artist } };
             controls.Orientation = Orientation.Horizontal;
             controls.Spacing = 6;
             controls.VerticalAlignment = VerticalAlignment.Center;
-            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Children = { art, words, controls } };
-            Grid.SetColumn(words, 1);
-            Grid.SetColumn(controls, 2);
-            return grid;
+            return BarLayout(art, words, controls, progress, volume);
+        }
+
+        private static Grid BarLayout(Control art, Control words, Control controls, Grid progress, Control volume)
+        {
+            words.Margin = new Thickness(0, 0, 12, 0);
+            var top = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { words, controls } };
+            Grid.SetColumn(controls, 1);
+            progress.Margin = default;
+            volume.Margin = new Thickness(16, 0, 0, 0);
+            volume.VerticalAlignment = VerticalAlignment.Center;
+            var bottom = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 4, 0, 0), Children = { progress, volume } };
+            Grid.SetColumn(volume, 1);
+            var right = new StackPanel { Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Children = { top, bottom } };
+            art.VerticalAlignment = VerticalAlignment.Center;
+            var layout = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Children = { art, right } };
+            Grid.SetColumn(right, 1);
+            return layout;
         }
 
         private readonly Border _libraryPlayer = new()
@@ -165,7 +179,7 @@ sealed partial class WiimController
             _libraryVolume = CreateVolumeControls(ip);
             var volumeRow = BarVolume(_libraryVolume, $"Volume of {DeviceName(ip)}");
             var buttons = new StackPanel { Children = { shuffle, previous, playPause, next, repeat, queue } };
-            var controls = new StackPanel { Children = { buttons, volumeRow } };
+            var controls = new StackPanel { Children = { buttons } };
             buttons.Orientation = Orientation.Horizontal;
             buttons.Spacing = 6;
 
@@ -178,7 +192,7 @@ sealed partial class WiimController
             _libraryPlayerControls = new NowPlayingControls(art, title, artist, detail, playing, playPause, playPauseIcon, previous, next,
                 shuffle, shuffleIcon, repeat, repeatIcon, positionRow, position, elapsed, total);
             buttons.IsEnabled = volumeRow.IsEnabled = !_owner.IsDeviceLocked(ip);
-            return PlayerBarLayout(art, title, artist, controls);
+            return PlayerBarLayout(art, title, artist, controls, positionRow, volumeRow);
         }
 
         private void ApplyLibraryPlayer(string ip)

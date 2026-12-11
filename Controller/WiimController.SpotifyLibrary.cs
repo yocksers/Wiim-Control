@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
@@ -77,6 +78,25 @@ sealed partial class WiimController
     internal Task<string?> SpotifyMoveInPlaylistAsync(string playlistId, int from, int to) =>
         SpotifyCommandAsync(HttpMethod.Put, $"/playlists/{Uri.EscapeDataString(playlistId)}/items",
             new Dictionary<string, object> { ["range_start"] = from, ["insert_before"] = to > from ? to + 1 : to, ["range_length"] = 1 });
+
+    internal async Task<(List<SpotifyItem> Tracks, int Total)?> SpotifyLikedSongsAsync(int offset, int limit)
+    {
+        string path = string.Create(CultureInfo.InvariantCulture, $"/me/tracks?limit={limit}&offset={offset}&market=from_token");
+        if (await SpotifyGetAsync(path).ConfigureAwait(false) is not { } json) return null;
+        var tracks = SpotifyArray(json, "items").Select(i => ParseSpotifyItem(SpotifyObject(i, "track"))).OfType<SpotifyItem>().ToList();
+        return (tracks, Math.Max(SpotifyNumber(json, "total"), offset + tracks.Count));
+    }
+
+    internal async Task<(List<SpotifyItem> Artists, int Total, string? After)?> SpotifyFollowedArtistsAsync(string? after, int limit)
+    {
+        string path = string.Create(CultureInfo.InvariantCulture, $"/me/following?type=artist&limit={limit}") +
+                      (after is { Length: > 0 } ? "&after=" + Uri.EscapeDataString(after) : string.Empty);
+        if (await SpotifyGetAsync(path).ConfigureAwait(false) is not { } json) return null;
+        var artists = SpotifyObject(json, "artists");
+        var items = SpotifyArray(artists, "items").Select(i => ParseSpotifyItem(i)).OfType<SpotifyItem>().ToList();
+        string next = SpotifyText(SpotifyObject(artists, "cursors"), "after");
+        return (items, Math.Max(SpotifyNumber(artists, "total"), items.Count), next.Length > 0 ? next : null);
+    }
 
     internal async Task<SpotifyQueue?> SpotifyQueueListAsync()
     {

@@ -20,8 +20,12 @@ sealed partial class WiimController
             SpotifyText(SpotifyObject(player, "context"), "uri"),
             ParseSpotifyItem(SpotifyObject(player, "item")),
             SpotifyDeviceShownName(SpotifyText(SpotifyObject(player, "device"), "name")),
-            SpotifyDeviceVolume(SpotifyObject(player, "device")));
+            SpotifyDeviceVolume(SpotifyObject(player, "device")),
+            SpotifyNumber(player, "progress_ms"));
     }
+
+    internal Task<string?> SpotifySeekAsync(int positionMs) =>
+        SpotifyCommandAsync(HttpMethod.Put, $"/me/player/seek?position_ms={Math.Max(0, positionMs).ToString(System.Globalization.CultureInfo.InvariantCulture)}");
 
     private static int? SpotifyDeviceVolume(JsonElement device) =>
         SpotifyObject(device, "supports_volume").ValueKind != JsonValueKind.False &&

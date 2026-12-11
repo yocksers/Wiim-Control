@@ -11,19 +11,10 @@ sealed record PlexSignIn(List<PlexServer> Servers, string? Problem);
 sealed partial class WiimController
 {
     private const string PlexTv = "https://plex.tv/api/v2";
-    private const string PlexRootId = "0";
-    private const string PlexPlaylistsId = "playlists";
-    private const string PlexSectionPrefix = "section:";
-    private const string PlexAlbumsPrefix = "albums:";
-    private const string PlexArtistsPrefix = "artists:";
-    private const string PlexFoldersPrefix = "folders:";
     private const string PlexAlbumPrefix = "album:";
     private const string PlexArtistPrefix = "artist:";
     private const string PlexPlaylistPrefix = "playlist:";
     private const string PlexFolderPrefix = "folder:";
-    private const string PlexTracksPrefix = "tracks:";
-    private const string PlexGenresPrefix = "genres:";
-    private const string PlexGenrePrefix = "genre:";
     private const int PlexArtSize = 600;
     private static readonly TimeSpan PlexPinPoll = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan PlexPinWait = TimeSpan.FromMinutes(10);
@@ -209,9 +200,6 @@ sealed partial class WiimController
         SaveConfig();
     }
 
-    internal async Task<bool> PlexServerAnswersAsync(MediaServer server) =>
-        PlexOf(server) is { } s && (await PlexSendAsync(PlexRequest(HttpMethod.Get, s.Url + "/identity", s.Token)).ConfigureAwait(false)).Body != null;
-
     internal async Task<bool> ReconnectPlexAsync(MediaServer server)
     {
         if (PlexOf(server) is not { } s || s.AccountToken.Length == 0) return false;
@@ -259,31 +247,9 @@ sealed partial class WiimController
     internal async Task<BrowsePage?> BrowsePlexAsync(MediaServer server, string id, int start, int count)
     {
         if (PlexOf(server) is not { } s) return null;
-        if (id == PlexRootId || id.StartsWith(PlexSectionPrefix, StringComparison.Ordinal))
-        {
-            var sections = await PlexMusicSectionsAsync(s).ConfigureAwait(false);
-            if (sections == null) return null;
-            List<MediaEntry> folders;
-            if (id.StartsWith(PlexSectionPrefix, StringComparison.Ordinal)) folders = PlexSectionFolders(id[PlexSectionPrefix.Length..], false);
-            else if (sections.Count == 1) folders = PlexSectionFolders(sections[0].Key, true);
-            else
-            {
-                folders = sections.Select(x => PlexFolder(PlexSectionPrefix + x.Key, x.Title)).ToList();
-                folders.Add(PlexFolder(PlexPlaylistsId, "Playlists"));
-            }
-            return new BrowsePage(folders.Skip(start).Take(count).ToList(), folders.Count);
-        }
         string Tail(string prefix) => Uri.EscapeDataString(id[prefix.Length..]);
-        if (id.StartsWith(PlexGenresPrefix, StringComparison.Ordinal)) return await PlexGenresAsync(s, id[PlexGenresPrefix.Length..], start, count).ConfigureAwait(false);
         string? query = id switch
         {
-            PlexPlaylistsId => "/playlists?playlistType=audio",
-            _ when id.StartsWith(PlexTracksPrefix, StringComparison.Ordinal) => $"/library/sections/{Tail(PlexTracksPrefix)}/all?type=10&sort=titleSort",
-            _ when id.StartsWith(PlexGenrePrefix, StringComparison.Ordinal) && id[PlexGenrePrefix.Length..].Split('/') is [{ Length: > 0 } section, { Length: > 0 } genre] =>
-                $"/library/sections/{Uri.EscapeDataString(section)}/all?type=9&genre={Uri.EscapeDataString(genre)}&sort=titleSort",
-            _ when id.StartsWith(PlexAlbumsPrefix, StringComparison.Ordinal) => $"/library/sections/{Tail(PlexAlbumsPrefix)}/all?type=9&sort=titleSort",
-            _ when id.StartsWith(PlexArtistsPrefix, StringComparison.Ordinal) => $"/library/sections/{Tail(PlexArtistsPrefix)}/all?type=8&sort=titleSort",
-            _ when id.StartsWith(PlexFoldersPrefix, StringComparison.Ordinal) => $"/library/sections/{Tail(PlexFoldersPrefix)}/folder",
             _ when id.StartsWith(PlexArtistPrefix, StringComparison.Ordinal) => $"/library/metadata/{Tail(PlexArtistPrefix)}/children",
             _ when id.StartsWith(PlexAlbumPrefix, StringComparison.Ordinal) => $"/library/metadata/{Tail(PlexAlbumPrefix)}/children",
             _ when id.StartsWith(PlexPlaylistPrefix, StringComparison.Ordinal) => $"/playlists/{Tail(PlexPlaylistPrefix)}/items",
@@ -294,42 +260,6 @@ sealed partial class WiimController
         return await FetchPlexPageAsync(s, query, start, count).ConfigureAwait(false);
     }
 
-    private async Task<BrowsePage?> PlexGenresAsync(PlexServer s, string section, int start, int count)
-    {
-        if (await PlexGetAsync(s, $"/library/sections/{Uri.EscapeDataString(section)}/genre?type=9", start, count).ConfigureAwait(false) is not { } container) return null;
-        var entries = new List<MediaEntry>();
-        foreach (var item in PlexItems(container))
-        {
-            string key = PlexText(item, "key") ?? string.Empty;
-            int at = key.IndexOf("genre=", StringComparison.Ordinal);
-            string genre = at >= 0 ? key[(at + 6)..].Split('&')[0] : key;
-            if (genre.Length == 0 || genre.Contains('/')) continue;
-            entries.Add(new MediaEntry($"{PlexGenrePrefix}{section}/{Uri.UnescapeDataString(genre)}", PlexText(item, "title") ?? genre, true, null,
-                "object.container.genre.musicGenre", string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, TimeSpan.Zero));
-        }
-        int total = PlexNumber(container, "totalSize") ?? PlexNumber(container, "size") ?? entries.Count;
-        return new BrowsePage(entries, Math.Max(total, start + entries.Count));
-    }
-
-    private async Task<BrowsePage?> BrowsePlexViewAsync(MediaServer server, LibraryView view, int start, int count)
-    {
-        if (PlexOf(server) is not { } s || await PlexMusicSectionsAsync(s).ConfigureAwait(false) is not { } sections) return null;
-        string prefix = view switch
-        {
-            LibraryView.Albums => PlexAlbumsPrefix, LibraryView.Artists => PlexArtistsPrefix, LibraryView.Genres => PlexGenresPrefix, _ => PlexTracksPrefix
-        };
-        return await ConcatLibraryPagesAsync(sections.Select(x => prefix + x.Key).ToList(), (id, from, size) => BrowsePlexAsync(server, id, from, size), start, count)
-            .ConfigureAwait(false);
-    }
-
-    private static List<MediaEntry> PlexSectionFolders(string key, bool withPlaylists)
-    {
-        var folders = new List<MediaEntry> { PlexFolder(PlexAlbumsPrefix + key, "Albums"), PlexFolder(PlexArtistsPrefix + key, "Artists") };
-        if (withPlaylists) folders.Add(PlexFolder(PlexPlaylistsId, "Playlists"));
-        folders.Add(PlexFolder(PlexFoldersPrefix + key, "Folders"));
-        return folders;
-    }
-
     private async Task<BrowsePage?> FetchPlexPageAsync(PlexServer s, string query, int start, int count)
     {
         if (await PlexGetAsync(s, query, start, count).ConfigureAwait(false) is not { } container) return null;
@@ -337,33 +267,6 @@ sealed partial class WiimController
         int total = PlexNumber(container, "totalSize") ?? PlexNumber(container, "size") ?? entries.Count;
         return new BrowsePage(entries, Math.Max(total, start + entries.Count));
     }
-
-    internal async Task<List<MediaEntry>?> SearchPlexAsync(MediaServer server, string query, int? year)
-    {
-        if (PlexOf(server) is not { } s) return null;
-        var sections = await PlexMusicSectionsAsync(s).ConfigureAwait(false);
-        if (sections == null) return null;
-        string term = Uri.EscapeDataString(query);
-        var queries = new List<(string Query, int Limit)>();
-        foreach (var (key, _) in sections)
-        {
-            string all = $"/library/sections/{Uri.EscapeDataString(key)}/all?sort=titleSort&type=";
-            queries.Add((all + $"8&title={term}", SearchArtistLimit));
-            if (year is int y) queries.Add((all + string.Create(CultureInfo.InvariantCulture, $"9&year={y}"), SearchAlbumLimit));
-            queries.Add((all + $"9&title={term}", SearchAlbumLimit));
-            queries.Add((all + $"10&title={term}", SearchTrackLimit));
-        }
-        var pages = await Task.WhenAll(queries.Select(q => FetchPlexPageAsync(s, q.Query, 0, q.Limit))).ConfigureAwait(false);
-        var playlists = await FetchPlexPageAsync(s, "/playlists?playlistType=audio", 0, SearchPlaylistLimit * 4).ConfigureAwait(false);
-        if (pages.All(p => p == null) && playlists == null) return null;
-        var found = pages.OfType<BrowsePage>().SelectMany(p => p.Entries).ToList();
-        if (playlists != null)
-            found.AddRange(playlists.Entries.Where(e => e.Title.Contains(query, StringComparison.CurrentCultureIgnoreCase)).Take(SearchPlaylistLimit));
-        return found.DistinctBy(e => e.Id).ToList();
-    }
-
-    private static MediaEntry PlexFolder(string id, string title) =>
-        new(id, title, true, null, "object.container", string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, TimeSpan.Zero);
 
     private static string? PlexText(JsonElement element, string name) =>
         element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value)
@@ -406,6 +309,7 @@ sealed partial class WiimController
             string artist = PlexText(item, "originalTitle") is { Length: > 0 } trackArtist ? trackArtist : PlexText(item, "grandparentTitle") ?? string.Empty;
             var duration = PlexNumber(item, "duration") is int ms ? TimeSpan.FromMilliseconds(ms) : TimeSpan.Zero;
             string thumb = PlexText(item, "parentThumb") ?? PlexText(item, "thumb") ?? PlexText(item, "grandparentThumb") ?? string.Empty;
+            RememberPlexPart(s, partKey, ratingKey);
             return new MediaEntry(ratingKey, title, false, null, "object.item.audioItem.musicTrack", artist, PlexText(item, "parentTitle") ?? string.Empty,
                 PlexArtUrl(s, thumb), PlexStreamUrl(s, partKey), $"http-get:*:{mime}:*", duration);
         }
@@ -448,9 +352,9 @@ sealed partial class WiimController
 
     internal static string? PlexFormatOf(string trackUri, string serverUrl)
     {
-        string prefix = serverUrl + "/library/parts/";
-        if (!trackUri.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return null;
-        string path = trackUri[prefix.Length..].Split('?')[0];
+        const string parts = "/library/parts/";
+        if (ServerPathOf(trackUri, serverUrl) is not { } rest || !rest.StartsWith(parts, StringComparison.OrdinalIgnoreCase)) return null;
+        string path = rest[parts.Length..].Split('?')[0];
         string extension = Path.GetExtension(Uri.UnescapeDataString(path)).TrimStart('.');
         return PlexFormats.GetValueOrDefault(extension, string.Empty);
     }

@@ -27,8 +27,17 @@ sealed partial class WiimController
             private static readonly (string Key, string Label, string[] Types)[] Filters =
             [
                 ("all", "All", ["track", "artist", "album", "playlist", "show"]), ("track", "Songs", ["track"]), ("artist", "Artists", ["artist"]),
-                ("album", "Albums", ["album"]), ("playlist", "Playlists", ["playlist"]), ("show", "Podcasts & Shows", ["show"])
+                ("album", "Albums", ["album"]), ("playlist", "Playlists", ["playlist"]), ("show", "Podcasts & Shows", ["show"]), (LikedFilter, "Liked Songs", []), (FollowingFilter, "Following", []), (QueueFilter, "Queue", [])
             ];
+
+            private const string QueueFilter = "queue";
+            private const string LikedFilter = "liked";
+            private const string FollowingFilter = "following";
+            private const int FollowingPage = 50;
+            private const int LikedPage = 50, LikedPlayCount = 100;
+
+            private static bool IsListFilter(string filter) => filter is QueueFilter or LikedFilter or FollowingFilter;
+            private string? _queueShownUri;
 
             private readonly TextBlock _status = Subtitle();
             private readonly ComboBox _cboAmp = new() { Width = 200 };
@@ -278,9 +287,14 @@ sealed partial class WiimController
                 chip.PointerExited += (_, _) => UpdateChips();
                 chip.Tapped += async (_, _) =>
                 {
-                    if (_filter == key && _shown == null) return;
+                    if (_filter == key && _shown == null && key != QueueFilter) return;
                     _filter = key;
                     UpdateChips();
+                    if (IsListFilter(key) && (_search.Text ?? string.Empty).Length > 0)
+                    {
+                        _search.Text = string.Empty;
+                        _typing.Stop();
+                    }
                     await SearchAsync();
                 };
                 return chip;
@@ -315,6 +329,19 @@ sealed partial class WiimController
                 _query = _search.Text?.Trim() ?? string.Empty;
                 ClearResults();
                 int version = _version;
+                if (IsListFilter(_filter))
+                {
+                    if (_query.Length == 0)
+                    {
+                        if (_filter == QueueFilter) await ShowQueueListAsync(version);
+                        else if (_filter == FollowingFilter) await ShowFollowingAsync(version);
+                        else await ShowLikedSongsAsync(version);
+                        return;
+                    }
+                    _filter = "all";
+                    UpdateChips();
+                }
+                _queueShownUri = null;
                 if (_query.Length == 0)
                 {
                     await ShowHomeAsync(version);
@@ -346,6 +373,144 @@ sealed partial class WiimController
                 else ShowFiltered(results[_filter], version);
             }
 
+            private async Task ShowQueueListAsync(int version)
+            {
+                _status.Text = "Loading…";
+                var queue = await window._owner.SpotifyQueueListAsync();
+                if (version != _version) return;
+                _status.Text = string.Empty;
+                if (queue == null)
+                {
+                    ShowProblem("Spotify didn't answer. Check your internet connection and try again.");
+                    return;
+                }
+                _queueShownUri = queue.Current?.Uri ?? string.Empty;
+                var refresh = Pill("Refresh");
+                refresh.VerticalAlignment = VerticalAlignment.Bottom;
+                ToolTip.SetTip(refresh, "Read the queue from Spotify again");
+                refresh.Click += async (_, _) => await SearchAsync();
+                var rows = new StackPanel { Margin = new Thickness(0, 0, 0, 24) };
+                for (int i = 0; i < queue.Next.Count; i++)
+                    rows.Children.Add(TrackRow(queue.Next[i], i + 1, showArt: true, showAlbum: true, PlaybackFor(queue.Next[i]), version));
+                if (queue.Next.Count == 0)
+                    rows.Children.Add(Muted(queue.Current == null
+                        ? "Nothing is playing on Spotify right now. Start something, and what comes next shows up here."
+                        : "Nothing is queued after this song."));
+                _results.Children.Add(Section("Next up", rows, refresh));
+            }
+
+            private async Task ShowLikedSongsAsync(int version)
+            {
+                _status.Text = "Loading…";
+                var first = await window._owner.SpotifyLikedSongsAsync(0, LikedPage);
+                if (version != _version) return;
+                _status.Text = string.Empty;
+                if (first is not var (tracks, total))
+                {
+                    ShowProblem("Spotify didn't answer. Check your internet connection and try again.");
+                    return;
+                }
+                if (total == 0)
+                {
+                    _results.Children.Add(Heading("Liked Songs"));
+                    _results.Children.Add(Muted("You haven't liked any songs yet. Use Add to Liked Songs in a song's menu, and it shows up here."));
+                    return;
+                }
+                var loaded = new List<SpotifyItem>();
+                SpotifyPlayback From(int index) => new(null, loaded.Skip(index).Take(LikedPlayCount).Select(t => t.Uri).ToList(), loaded[index].Uri);
+                var play = PlayCircle(56, () => loaded.Count > 0 ? PlayAsync(From(0), "Liked Songs") : Task.CompletedTask);
+                ToolTip.SetTip(play, "Play your Liked Songs");
+                var count = new TextBlock { Text = total == 1 ? "1 song" : $"{total:N0} songs", Classes = { "muted" }, VerticalAlignment = VerticalAlignment.Center };
+                _results.Children.Add(new TextBlock { Text = "Liked Songs", FontSize = 40, FontWeight = FontWeight.Bold, Margin = new Thickness(0, 4, 0, 12) });
+                _results.Children.Add(new StackPanel
+                {
+                    Orientation = Orientation.Horizontal, Spacing = 18, Margin = new Thickness(0, 0, 0, 20), Children = { play, count }
+                });
+                _results.Children.Add(SongHeader(showArt: true, showAlbum: true));
+                var rows = new StackPanel();
+                _results.Children.Add(rows);
+                var more = Pill("Load more");
+                more.HorizontalAlignment = HorizontalAlignment.Center;
+                more.Margin = new Thickness(0, 12, 0, 24);
+                _results.Children.Add(more);
+                void Add(List<SpotifyItem> page)
+                {
+                    foreach (var track in page)
+                    {
+                        int index = loaded.Count;
+                        loaded.Add(track);
+                        rows.Children.Add(TrackRow(track, index + 1, showArt: true, showAlbum: true, From(index), version));
+                    }
+                    more.IsVisible = loaded.Count < total && page.Count > 0;
+                }
+                more.Click += async (_, _) =>
+                {
+                    more.IsEnabled = false;
+                    more.Content = "Loading more…";
+                    var next = await window._owner.SpotifyLikedSongsAsync(loaded.Count, LikedPage);
+                    if (version != _version) return;
+                    more.IsEnabled = true;
+                    more.Content = "Load more";
+                    if (next is var (page, _)) Add(page);
+                };
+                Add(tracks);
+            }
+
+            private async Task ShowFollowingAsync(int version)
+            {
+                _status.Text = "Loading…";
+                var first = await window._owner.SpotifyFollowedArtistsAsync(null, FollowingPage);
+                if (version != _version) return;
+                _status.Text = string.Empty;
+                if (first is not var (artists, total, after))
+                {
+                    ShowProblem("Spotify didn't answer. Check your internet connection and try again.");
+                    return;
+                }
+                _results.Children.Add(new TextBlock { Text = "Following", FontSize = 40, FontWeight = FontWeight.Bold, Margin = new Thickness(0, 4, 0, 4) });
+                if (total == 0)
+                {
+                    _results.Children.Add(Muted("You don't follow any artists yet. Use Follow in the menu on an artist's page, and they show up here."));
+                    return;
+                }
+                _results.Children.Add(new TextBlock
+                {
+                    Text = total == 1 ? "1 artist" : $"{total:N0} artists", Classes = { "muted" }, Margin = new Thickness(0, 0, 0, 16)
+                });
+                var grid = CardGrid([]);
+                _results.Children.Add(grid);
+                var more = Pill("Load more");
+                more.HorizontalAlignment = HorizontalAlignment.Center;
+                more.Margin = new Thickness(0, 0, 0, 24);
+                _results.Children.Add(more);
+                var shown = new HashSet<string>();
+                void Add(List<SpotifyItem> page, string? next)
+                {
+                    foreach (var artist in page)
+                        if (shown.Add(artist.Uri)) grid.Children.Add(ItemCard(artist, version));
+                    after = next;
+                    more.IsVisible = next != null && page.Count > 0;
+                }
+                more.Click += async (_, _) =>
+                {
+                    more.IsEnabled = false;
+                    more.Content = "Loading more…";
+                    var next = await window._owner.SpotifyFollowedArtistsAsync(after, FollowingPage);
+                    if (version != _version) return;
+                    more.IsEnabled = true;
+                    more.Content = "Load more";
+                    if (next is var (page, _, cursor)) Add(page, cursor);
+                };
+                Add(artists, after);
+            }
+
+            private void RefreshQueueList(string? playingUri)
+            {
+                if (_filter != QueueFilter || _shown != null || _query.Length > 0 || _queueShownUri == null || playingUri == null || playingUri == _queueShownUri) return;
+                _queueShownUri = playingUri;
+                _ = SearchAsync();
+            }
+
             private void ShowProblem(string message)
             {
                 _status.Text = string.Empty;
@@ -368,7 +533,7 @@ sealed partial class WiimController
                 var playlists = playlistsTask.Result;
                 var home = homeTask.Result;
                 if (playlists == null && home.Recent == null && home.TopTracks == null && home.TopArtists == null && home.Albums == null &&
-                    home.Liked == null && home.FollowedArtists == null && home.Shows == null)
+                    home.Liked == null && home.FollowedArtists == null && home.Shows == null && home.RecentlyPlayed == null)
                 {
                     ShowProblem("Spotify didn't answer. Check your internet connection and try again.");
                     return;
@@ -378,46 +543,39 @@ sealed partial class WiimController
                 {
                     if (tracks is not { Count: > 0 }) return;
                     any = true;
-                    _results.Children.Add(Heading(heading));
                     var uris = tracks.Select(t => t.Uri).ToList();
                     var rows = new StackPanel { Margin = new Thickness(0, 0, 0, 24) };
                     for (int i = 0; i < tracks.Count; i++)
                         rows.Children.Add(TrackRow(tracks[i], i + 1, showArt: true, showAlbum: true, new SpotifyPlayback(null, uris, tracks[i].Uri), version));
-                    _results.Children.Add(rows);
+                    _results.Children.Add(Section(heading, rows));
                 }
                 void Cards(string heading, List<SpotifyItem>? items)
                 {
                     if (items is not { Count: > 0 }) return;
                     any = true;
-                    _results.Children.Add(Heading(heading));
-                    _results.Children.Add(CardGrid(items));
+                    _results.Children.Add(Section(heading, CardGrid(items)));
                 }
                 bool Show(string kind) => _filter == "all" || _filter == kind;
-                if (Show("playlist"))
+                if (_filter == "all" && home.RecentlyPlayed is { Count: > 0 } played)
                 {
                     any = true;
-                    var playlistsHeading = (Grid)Heading("Your playlists");
+                    _results.Children.Add(Section("Recently played", RecentTiles(played, version)));
+                }
+                else if (_filter == "all") Tracks("Recently played", home.Recent);
+                if (_filter == "playlist")
+                {
+                    any = true;
                     var newPlaylist = Pill("New playlist");
                     newPlaylist.VerticalAlignment = VerticalAlignment.Bottom;
                     ToolTip.SetTip(newPlaylist, "Make a new, private playlist in your Spotify account");
                     newPlaylist.Click += async (_, _) => await CreatePlaylistAsync(null, null);
-                    Grid.SetColumn(newPlaylist, 1);
-                    playlistsHeading.Children.Add(newPlaylist);
-                    _results.Children.Add(playlistsHeading);
-                    if (playlists is { Count: > 0 }) _results.Children.Add(CardGrid(playlists));
-                    else if (playlists != null) _results.Children.Add(new TextBlock { Text = "You don't have any playlists yet.", Classes = { "muted" }, Margin = new Thickness(0, 0, 0, 24) });
+                    Control content = playlists is { Count: > 0 } ? CardGrid(playlists)
+                        : new TextBlock { Text = playlists != null ? "You don't have any playlists yet." : string.Empty, Classes = { "muted" }, Margin = new Thickness(0, 0, 0, 24) };
+                    _results.Children.Add(Section("Your playlists", content, newPlaylist));
                 }
-                if (Show("playlist"))
-                {
-                    _results.Children.Add(Heading("Spotify DJ"));
-                    _results.Children.Add(CardGrid([SpotifyDj]));
-                }
-                if (Show("track")) Tracks("Recently played", home.Recent);
-                if (Show("track"))
-                {
-                    Tracks("Liked songs", home.Liked);
-                    Tracks("Your top tracks", home.TopTracks);
-                }
+                if (_filter == "playlist") _results.Children.Add(Section("Spotify DJ", CardGrid([SpotifyDj])));
+                if (_filter == "track") Tracks("Recently played", home.Recent);
+                if (Show("track")) Tracks("Your top tracks", home.TopTracks);
                 if (Show("artist"))
                 {
                     Cards("Your top artists", home.TopArtists);
@@ -638,6 +796,90 @@ sealed partial class WiimController
                 return row;
             }
 
+            private Control Section(string title, Control content, Control? extra = null)
+            {
+                string key = "spotify:" + title;
+                var chevron = new PathIcon { Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
+                var text = new TextBlock { Text = title, FontSize = 22, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
+                var toggle = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal, Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand), Children = { chevron, text }
+                };
+                var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 4, 0, 12) };
+                row.Children.Add(toggle);
+                if (extra != null)
+                {
+                    Grid.SetColumn(extra, 1);
+                    row.Children.Add(extra);
+                }
+                void Apply(bool collapsed)
+                {
+                    content.IsVisible = !collapsed;
+                    if (extra != null) extra.IsVisible = !collapsed;
+                    chevron.Data = collapsed ? Icons.ChevronRight : Icons.ChevronDown;
+                    row.Margin = new Thickness(0, 4, 0, collapsed ? 18 : 12);
+                    ToolTip.SetTip(toggle, collapsed ? $"Show {title}" : $"Fold up {title}");
+                }
+                Apply(window._owner.IsSectionCollapsed(key));
+                toggle.PointerEntered += (_, _) => text.TextDecorations = TextDecorations.Underline;
+                toggle.PointerExited += (_, _) => text.TextDecorations = null;
+                toggle.Tapped += (_, _) =>
+                {
+                    bool collapse = content.IsVisible;
+                    window._owner.SetSectionCollapsed(key, collapse);
+                    Apply(collapse);
+                };
+                return new StackPanel { Children = { row, content } };
+            }
+
+            private Control RecentTiles(List<SpotifyItem> items, int version)
+            {
+                var grid = new Avalonia.Controls.Primitives.UniformGrid { Columns = 2, Margin = new Thickness(-4, 0, -4, 24) };
+                foreach (var item in items) grid.Children.Add(RecentTile(item, version));
+                return grid;
+            }
+
+            private Border RecentTile(SpotifyItem item, int version)
+            {
+                var play = PlayCircle(34, () => PlayAsync(PlaybackFor(item), item.Name));
+                play.IsVisible = false;
+                play.VerticalAlignment = VerticalAlignment.Center;
+                play.Margin = new Thickness(0, 0, 12, 0);
+                ToolTip.SetTip(play, $"Play {item.Name}");
+                var art = item.Kind == "dj" ? DjArt(RecentTileHeight) : Art(item.ImageUrl, RecentTileHeight, false, IconFor(item.Kind), version);
+                art.CornerRadius = new CornerRadius(0);
+                var name = new TextBlock
+                {
+                    Text = item.Name, FontWeight = FontWeight.Bold, FontSize = 15, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
+                    Margin = new Thickness(14, 0, 8, 0)
+                };
+                var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Children = { art, name, play } };
+                Grid.SetColumn(name, 1);
+                Grid.SetColumn(play, 2);
+                var tile = new Border
+                {
+                    Height = RecentTileHeight, Margin = new Thickness(4), CornerRadius = new CornerRadius(4), ClipToBounds = true, Background = Palette.Card,
+                    Cursor = new Cursor(StandardCursorType.Hand), Child = grid
+                };
+                ToolTip.SetTip(tile, item.Kind == "dj" ? "Play the DJ" : $"Open {item.Name}");
+                tile.PointerEntered += (_, _) =>
+                {
+                    tile.Background = Palette.CardActive;
+                    play.IsVisible = true;
+                };
+                tile.PointerExited += (_, _) =>
+                {
+                    tile.Background = Palette.Card;
+                    play.IsVisible = false;
+                };
+                tile.Tapped += async (_, _) =>
+                {
+                    if (item.Kind == "dj") await PlayAsync(PlaybackFor(item), item.Name);
+                    else await OpenAsync(item);
+                };
+                return tile;
+            }
+
             private static Border DjArt(double size) => new()
             {
                 Width = size, Height = size, CornerRadius = new CornerRadius(Math.Min(8, size / 10)), ClipToBounds = true,
@@ -713,8 +955,10 @@ sealed partial class WiimController
                 return circle;
             }
 
+            private const double RecentTileHeight = 60;
+
             private static readonly SpotifyItem SpotifyDj =
-                new("dj", "37i9dQZF1EYkqdzj48dyYq", "spotify:playlist:37i9dQZF1EYkqdzj48dyYq", "DJ", "All kinds of music, picked by Spotify's AI DJ", string.Empty);
+                new("dj", "37i9dQZF1EYkqdzj48dyYq", SpotifyDjUri, "DJ", "All kinds of music, picked by Spotify's AI DJ", string.Empty);
 
             private static SpotifyPlayback PlaybackFor(SpotifyItem item) =>
                 item.Kind is "track" or "episode" ? SinglePlayback(item) : new SpotifyPlayback(item.Uri, null, null);

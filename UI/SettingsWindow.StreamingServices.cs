@@ -121,6 +121,22 @@ sealed partial class WiimController
                 return _plexCard;
             }
 
+            private Border? _embyCard;
+
+            private Border EmbyCard()
+            {
+                if (_embyCard == null)
+                {
+                    var toggle = new ToggleSwitch { IsChecked = window._owner.EmbyMusicEnabled };
+                    toggle.IsCheckedChanged += (_, _) => window._owner.EmbyMusicEnabled = toggle.IsChecked == true;
+                    _embyCard = Card("Wiim Control - Emby / Jellyfin",
+                        ToggleRow("Use Emby and Jellyfin in Wiim Control", toggle),
+                        Muted("Adds a page under Music Services in the menu, named after your server: Emby or Jellyfin. There you add one or more servers, " +
+                              "then browse your favourites, artists, albums and playlists, make Instant Mixes and play them on your WiiM devices or on this computer."));
+                }
+                return _embyCard;
+            }
+
             private void ApplyTidalLink()
             {
                 var owner = window._owner;
@@ -154,6 +170,7 @@ sealed partial class WiimController
                 _body.Children.Add(TidalCard());
                 _body.Children.Add(DeezerCard());
                 _body.Children.Add(PlexCard());
+                _body.Children.Add(EmbyCard());
             }
 
             public void FillDevices() => window.FillAmpCombo(_cboAmp);

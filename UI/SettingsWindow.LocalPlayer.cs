@@ -81,7 +81,7 @@ sealed partial class WiimController
             var art = new ArtworkView { PlaceholderIcon = Icons.Music };
             _localControls = new LocalPlayerControls(title, artist, playPauseIcon, shuffle, shuffleIcon, repeat, repeatIcon, previous, playPause, next,
                 positionRow, position, elapsed, total, volume, art);
-            return PlayerBarLayout(art, title, artist, new StackPanel { Children = { shuffle, previous, playPause, next, repeat, volumeRow } });
+            return PlayerBarLayout(art, title, artist, new StackPanel { Children = { shuffle, previous, playPause, next, repeat } }, positionRow, volumeRow);
         }
 
         private async Task LoadLocalArtAsync(ArtworkView view, string url)

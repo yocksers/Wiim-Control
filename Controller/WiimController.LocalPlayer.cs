@@ -131,6 +131,7 @@ sealed partial class WiimController
         var track = LocalNowPlaying;
         var info = InfoOf(track);
         string state = LocalPlaying ? "play" : LocalPlayerActive ? "pause" : "stop";
+        NotePlayback(LocalPlayReport, track?.Url ?? string.Empty, LocalPlaying, LocalPositionMs, LocalPlayerActive ? LocalDurationMs : 0);
         string title = Pick(info?.Title, track?.Title), artist = Pick(info?.Artist, track?.Artist), album = Pick(info?.Album, track?.Album);
         return new DeviceStatus(new DeviceVolume(_localVolume, _localMuted), state, LocalMode, title, artist, album,
             LocalArtUrlOf(track, info, title, artist, album), 0, 0, LoopMode(_localShuffle, _localRepeat),

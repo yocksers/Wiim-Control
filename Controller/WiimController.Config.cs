@@ -185,6 +185,8 @@ sealed partial class WiimController
         Text("plexClientId", () => _plexClientId, value => _plexClientId = value),
         Text("plex", () => _plexEnabled?.ToString() ?? string.Empty, value => _plexEnabled = value.Length == 0 ? null : IsWord(value, "true")),
         Text("plexServer", () => _plexServer, value => _plexServer = value),
+        Text("embyMusic", () => _embyMusicEnabled?.ToString() ?? string.Empty, value => _embyMusicEnabled = value.Length == 0 ? null : IsWord(value, "true")),
+        Text("embyMusicServer", () => _embyMusicServer, value => _embyMusicServer = value),
         Text("otherDevices", SerializeOtherDevices, ParseOtherDevices),
         Text("allowOtherDevices", () => _allowOtherDevices ? "true" : "false", LoadAllowOtherDevices),
         Text("knownDevices", () => string.Join('\u0002', _knownDevices.Select(d => string.Join('\u0001', d.Name, d.Ip, d.Uuid))), value =>

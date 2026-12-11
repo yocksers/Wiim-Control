@@ -11,7 +11,8 @@ namespace WiimControl;
 sealed record SpotifyItem(string Kind, string Id, string Uri, string Name, string Subtitle, string ImageUrl, int DurationMs = 0, bool Explicit = false,
     string Album = "", string ArtistId = "", string ArtistName = "", string AlbumId = "", string OwnerId = "", bool Collaborative = false);
 
-sealed record SpotifyPlayerState(bool Playing, bool Shuffle, string Repeat, string ContextUri, SpotifyItem? Item, string DeviceName, int? Volume = null);
+sealed record SpotifyPlayerState(bool Playing, bool Shuffle, string Repeat, string ContextUri, SpotifyItem? Item, string DeviceName, int? Volume = null,
+    int ProgressMs = 0);
 
 sealed record SpotifyResults(List<SpotifyItem> Items, int Total);
 

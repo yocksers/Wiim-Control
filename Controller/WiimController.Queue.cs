@@ -173,7 +173,7 @@ sealed partial class WiimController
         }
         if (state.Kind != QueueKind.Amp) return null;
         var view = await GetAmpQueueAsync(ip, state).ConfigureAwait(false);
-        var queue = tracks.Take(MaxQueueTracks).Select(QueueTrackOf).ToList();
+        var queue = tracks.Take(MaxQueueTracks).Select(QueueTrackOf).Select(t => ReachableFrom(ip, t)).ToList();
         string context = Didl.QueueContext(view.Name.Length > 0 ? view.Name : "WiimControl", queue, 0, radio: false,
             LibrarySourceName(server));
         return await QueueCallAsync(ip, "AppendTracksInQueueEx", ("QueueContext", context), ("Direction", "1"),

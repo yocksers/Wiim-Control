@@ -88,9 +88,6 @@ sealed partial class WiimController
                 var btnAddShare = Pill("Add shared folder");
                 ToolTip.SetTip(btnAddShare, "Play music from a shared network folder (SMB), for example on a NAS or another computer");
                 btnAddShare.Click += async (_, _) => await AddSharedFolderAsync();
-                var btnAddEmby = Pill("Add Emby/Jellyfin");
-                ToolTip.SetTip(btnAddEmby, "Play music from an Emby or Jellyfin server, at home or on the internet");
-                btnAddEmby.Click += async (_, _) => await AddEmbyServerAsync();
                 ToolTip.SetTip(_btnRemoveShare, "Remove this server or shared folder from the list");
                 _btnRemoveShare.Click += async (_, _) => await RemoveLibraryServerAsync();
                 _btnRemoveShare.IsVisible = false;
@@ -149,7 +146,7 @@ sealed partial class WiimController
                 window.HostLibraryPlayer(body, 3);
 
                 HookRoonStatus();
-                var page = window.Page("Browse", _lblLibraryStatus, [window.AppFullScreenButton(), window.IdleBigPlayerButton(), btnFind, btnAddShare, btnAddEmby, _btnRemoveShare, _btnUsbDrive], body,
+                var page = window.Page("Browse", _lblLibraryStatus, [window.AppFullScreenButton(), window.IdleBigPlayerButton(), btnFind, btnAddShare, _btnRemoveShare, _btnUsbDrive], body,
                     scroll: false, subtitleBelow: true, secondRow: [_cboLibraryAmp, _cboLibraryServer]);
                 page.PropertyChanged += async (_, e) =>
                 {
@@ -158,10 +155,6 @@ sealed partial class WiimController
                     window.ShowLibraryPlayer(AmpOf(_cboLibraryAmp), OnComputer);
                     _ = window.RefreshDeviceStatusesAsync();
                     if (!_librarySearched) await FindLibraryServersAsync(force: false);
-                    else if (SelectedLibraryServer is { IsEmbyJellyfin: true } server && (_libraryLoadFailed || !await window._owner.EmbyServerAnswersAsync(server)))
-                        await LoadLibraryFolderAsync();
-                    else if (SelectedLibraryServer is { IsPlex: true } plex && (_libraryLoadFailed || !await window._owner.PlexServerAnswersAsync(plex)))
-                        await LoadLibraryFolderAsync();
                 };
                 window.Closed += (_, _) => ClearLibraryRows();
                 window._idlePlayerDevices.Add(() => page.IsVisible && !OnComputer ? AmpOf(_cboLibraryAmp) : null);
@@ -203,7 +196,7 @@ sealed partial class WiimController
                         .ToList();
                     window._owner._mediaServers = servers;
                 }
-                servers = await WithUsbDrivesAsync(window._owner.ShareServers.Concat(window._owner.EmbyServers).Concat(servers).ToList());
+                servers = await WithUsbDrivesAsync(window._owner.ShareServers.Concat(servers).ToList());
                 string selected = SelectedLibraryServer?.Udn ?? window._owner.LibraryServer;
                 _libraryFilling = true;
                 _cboLibraryServer.Items.Clear();
@@ -226,8 +219,8 @@ sealed partial class WiimController
                     _libraryRows.Children.Add(Muted(
                         "No music servers were found on your network. Start a DLNA/UPnP media server, for example Windows Media Player " +
                         "media streaming, MinimServer, Plex, Jellyfin or a NAS media server, a Lyrion Music Server or Roon, and click Find servers. " +
-                        "You can also click Add shared folder to play music from a shared network folder, or Add Emby/Jellyfin to sign in to an Emby or Jellyfin server. " +
-                        "Plex has its own page under Music Services."));
+                        "You can also click Add shared folder to play music from a shared network folder. " +
+                        "Plex, Emby and Jellyfin have their own pages under Music Services."));
                     return;
                 }
                 window._owner.SetLibraryServer(server.Udn);
@@ -303,16 +296,6 @@ sealed partial class WiimController
                     await LoadLibraryFolderAsync();
                     return;
                 }
-                if (page == null && server.IsEmbyJellyfin && await AskEmbySignInAsync(server))
-                {
-                    await LoadLibraryFolderAsync();
-                    return;
-                }
-                if (page == null && server.IsPlex && await window._owner.ReconnectPlexAsync(server))
-                {
-                    await LoadLibraryFolderAsync();
-                    return;
-                }
                 bool search = !server.IsRoon && IsLibrarySearch(_libraryPath[^1].Id);
                 if (page == null && search)
                 {
@@ -330,9 +313,7 @@ sealed partial class WiimController
                     _lblLibraryStatus.Text = "Couldn't read this folder";
                     _libraryRows.Children.Add(Muted(server.IsShare
                         ? "The shared folder couldn't be opened. Check that the computer or NAS is switched on and that the user name and password still work."
-                        : server.IsEmbyJellyfin || server.IsPlex
-                            ? "The server didn't answer. Check that it's running and that this computer can reach it."
-                            : "The music server didn't answer. Check that it's running, then click Find servers."));
+                        : "The music server didn't answer. Check that it's running, then click Find servers."));
                     UpdateLibraryButtons();
                     return;
                 }

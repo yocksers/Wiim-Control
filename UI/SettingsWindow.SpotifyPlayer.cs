@@ -18,7 +18,7 @@ sealed partial class WiimController
         {
             private static readonly TimeSpan PlayerPoll = TimeSpan.FromSeconds(3);
             private static readonly TimeSpan AfterCommand = TimeSpan.FromMilliseconds(700);
-            private const double BarArt = 48;
+            private const double BarArt = 72;
 
             private readonly DispatcherTimer _playerTimer = new() { Interval = PlayerPoll };
             private SpotifyPlayerState? _player;
@@ -57,6 +57,12 @@ sealed partial class WiimController
             private bool _barVolumeShowing;
             private int _barVolumeBeforeMute;
             private bool _barDeviceLocked;
+            private Grid? _barPositionRow;
+            private LevelSlider? _barSlider;
+            private TextBlock? _barElapsed;
+            private TextBlock? _barTotal;
+            private DateTime _barProgressAt = DateTime.UtcNow;
+            private readonly DispatcherTimer _barTick = new() { Interval = TimeSpan.FromSeconds(1) };
 
             private Control BuildPlayerBar()
             {
@@ -105,13 +111,49 @@ sealed partial class WiimController
                 var controls = new StackPanel
                 {
                     Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center,
-                    Children = { _barDjPicks, shuffle, previous, play, next, repeat, queue, _barDeviceVolume, _barVolumeRow }
+                    Children = { _barDjPicks, shuffle, previous, play, next, repeat, queue }
                 };
-                var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Children = { art, words, controls } };
-                Grid.SetColumn(words, 1);
-                Grid.SetColumn(controls, 2);
-                _playerBar.Child = grid;
+                _barPositionRow = BuildPositionRow(SeekBarAsync, out var slider, out var elapsed, out var total);
+                _barSlider = slider;
+                _barElapsed = elapsed;
+                _barTotal = total;
+
+                _barTick.Tick += (_, _) => ShowBarProgress();
+                _barDeviceVolume.Margin = default;
+                _barVolumeRow.Margin = default;
+                var volumes = new StackPanel { Orientation = Orientation.Horizontal, Children = { _barDeviceVolume, _barVolumeRow } };
+                _playerBar.Child = BarLayout(art, words, controls, _barPositionRow, volumes);
                 return _playerBar;
+            }
+
+            private void ShowBarProgress()
+            {
+                if (_barPositionRow == null || _barSlider == null) return;
+                if (_player is not { Item.DurationMs: > 0 } player)
+                {
+                    _barPositionRow.IsVisible = false;
+                    return;
+                }
+                _barPositionRow.IsVisible = true;
+                int max = player.Item.DurationMs / 1000;
+                if (_barSlider.Maximum != max) _barSlider.Maximum = max;
+                if (_barTotal != null) _barTotal.Text = FormatTime(max);
+                if (_barSlider.IsDragging) return;
+                int ms = player.ProgressMs + (player.Playing ? (int)(DateTime.UtcNow - _barProgressAt).TotalMilliseconds : 0);
+                int seconds = Math.Clamp(ms / 1000, 0, max);
+                _barSlider.Value = seconds;
+                if (_barElapsed != null) _barElapsed.Text = FormatTime(seconds);
+            }
+
+            private async Task SeekBarAsync(int seconds)
+            {
+                if (_player != null)
+                {
+                    _player = _player with { ProgressMs = seconds * 1000 };
+                    _barProgressAt = DateTime.UtcNow;
+                }
+                await PlaybackCommandAsync(() => window._owner.SpotifySeekAsync(seconds * 1000));
+                RefreshPlayerSoon();
             }
 
             private async Task ShowQueueAsync()
@@ -152,11 +194,13 @@ sealed partial class WiimController
                 if (run && !_playerTimer.IsEnabled)
                 {
                     _playerTimer.Start();
+                    _barTick.Start();
                     _ = RefreshPlayerAsync();
                 }
                 else if (!run)
                 {
                     _playerTimer.Stop();
+                    _barTick.Stop();
                     _playerBar.IsVisible = false;
                 }
             }
@@ -167,6 +211,7 @@ sealed partial class WiimController
                 var player = await window._owner.SpotifyPlayerAsync();
                 if (version != _playerVersion || player == null) return;
                 _player = player;
+                _barProgressAt = DateTime.UtcNow;
                 ApplyPlayer();
             }
 
@@ -182,6 +227,8 @@ sealed partial class WiimController
                 var player = _player;
                 var item = player?.Item;
                 bool dj = player?.ContextUri == SpotifyDj.Uri;
+                RefreshQueueList(item?.Uri);
+                ShowBarProgress();
                 _barDjPicks.IsVisible = dj;
                 _playerBar.IsVisible = _pageShown && (item != null || dj);
                 if (item == null && dj && player != null)
@@ -295,6 +342,7 @@ sealed partial class WiimController
             private void ClearPlayer()
             {
                 _playerTimer.Stop();
+                _barTick.Stop();
                 _barArt.Source = null;
                 _barBitmap?.Dispose();
                 _barBitmap = null;

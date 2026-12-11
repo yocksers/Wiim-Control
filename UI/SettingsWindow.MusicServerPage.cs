@@ -12,42 +12,44 @@ sealed partial class WiimController
 {
     private sealed partial class SettingsWindow
     {
-        private sealed partial class PlexPage(SettingsWindow window)
+        private sealed partial class MusicServerPage(SettingsWindow window, MusicSource source, Action renamed)
         {
             private const string ThisComputer = "computer";
-            private const string SignInText = "Sign in with Plex";
-            private const int HubCards = 12, HubTracks = 6, SearchTracks = 8;
+            private const int ShelfCards = 12, ShelfTracks = 6, SearchTracks = 8;
             private static readonly TimeSpan TypingPause = TimeSpan.FromMilliseconds(450);
 
             private readonly TextBlock _status = Subtitle();
             private readonly ComboBox _cboAmp = new() { Width = 200 };
             private readonly ComboBox _cboServer = new() { Width = 200, IsVisible = false };
-            private readonly Button _btnSignOut = Pill("Sign out");
-            private readonly Button _btnSignIn = Pill(SignInText, accent: true);
-            private readonly Border _off = Card(null, Muted("Plex is switched off. Switch it on in Services, under Wiim Control - Plex."));
-            private readonly Border _signIn = new();
+            private readonly Button _btnAdd = Pill(string.Empty);
+            private readonly Button _btnRemove = Pill(string.Empty);
+            private readonly Button _btnSignIn = Pill(string.Empty, accent: true);
+            private readonly Border _off = new() { Classes = { "card" } };
+            private readonly Border _signIn = new() { Classes = { "card" } };
+            private readonly TextBlock _signInHeading = new() { Classes = { "heading" } };
+            private readonly TextBlock _signInText = Muted(string.Empty);
             private readonly Grid _browser = new() { RowDefinitions = new RowDefinitions("Auto,*,Auto"), Margin = new Thickness(0, 16, 0, 0) };
             private readonly TextBox _search = new()
             {
-                Watermark = "Search your Plex music", Height = 48, CornerRadius = new CornerRadius(24), MaxWidth = 480,
+                Height = 48, CornerRadius = new CornerRadius(24), MaxWidth = 480,
                 HorizontalAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center, Padding = new Thickness(4, 0, 16, 0)
             };
             private readonly Border _backButton = new();
             private readonly StackPanel _results = new() { Margin = new Thickness(0, 16, 0, 0) };
             private readonly ScrollViewer _scroll = new() { Padding = new Thickness(12, 0, 12, 0), Margin = new Thickness(-12, 0, 0, 0) };
             private readonly DispatcherTimer _typing = new() { Interval = TypingPause };
-            private readonly Stack<PlexItem?> _history = new();
+            private readonly Stack<MusicItem?> _history = new();
             private readonly List<Bitmap> _bitmaps = [];
-            private CancellationTokenSource? _linking;
+            private Control? _page;
             private string _query = string.Empty;
-            private List<PlexHub>? _lastResults;
-            private PlexItem? _shown;
+            private List<MusicShelf>? _lastResults;
+            private MusicItem? _shown;
             private string? _startedFor;
             private int _version;
             private bool _pageShown;
             private bool _fillingServers;
 
-            private MediaServer? Server => window._owner.PlexMusicServer;
+            private MediaServer? Server => source.Server;
 
             public void FillDevices()
             {
@@ -68,30 +70,25 @@ sealed partial class WiimController
             {
                 ToolTip.SetTip(_cboAmp, "Where to play: a WiiM device or this computer");
                 _cboAmp.SelectionChanged += (_, _) => { if (_pageShown) window.ShowLibraryPlayer(PlayerDevice, OnComputer); };
-                ToolTip.SetTip(_cboServer, "The Plex Media Server to play from");
+                ToolTip.SetTip(_cboServer, "The server to play from");
                 _cboServer.SelectionChanged += (_, _) =>
                 {
                     if (_fillingServers || (_cboServer.SelectedItem as ComboBoxItem)?.Tag is not MediaServer server) return;
-                    window._owner.SetPlexServer(server.Udn);
+                    source.Select(server);
                     ShowState();
                 };
-                ToolTip.SetTip(_btnSignOut, "Remove your Plex sign-in from Wiim Control");
-                _btnSignOut.Click += async (_, _) => await SignOutAsync();
-                ToolTip.SetTip(_btnSignIn, "Opens Plex in your browser. Sign in there and allow Wiim Control");
-                _btnSignIn.Click += async (_, _) => await SignInAsync();
+                _btnAdd.Content = source.AddText;
+                ToolTip.SetTip(_btnAdd, source.AddTip);
+                _btnAdd.Click += async (_, _) => await AddAsync(_btnAdd);
+                _btnSignIn.Content = source.AddText;
+                ToolTip.SetTip(_btnSignIn, source.AddTip);
+                _btnSignIn.Click += async (_, _) => await AddAsync(_btnSignIn);
                 _btnSignIn.HorizontalAlignment = HorizontalAlignment.Left;
-                _signIn.Classes.Add("card");
-                _signIn.Child = new StackPanel
-                {
-                    Spacing = 12,
-                    Children =
-                    {
-                        new TextBlock { Text = "Sign in to Plex", Classes = { "heading" } },
-                        Muted("Sign in with your Plex account to browse and play the music on your Plex Media Server. " +
-                              "Your browser opens the Plex sign-in page. After you allow Wiim Control there, your servers with a music library show up here."),
-                        _btnSignIn
-                    }
-                };
+                _btnRemove.Content = source.RemoveText;
+                ToolTip.SetTip(_btnRemove, source.RemoveTip);
+                _btnRemove.Click += async (_, _) => await RemoveAsync();
+                _signIn.Child = new StackPanel { Spacing = 12, Children = { _signInHeading, _signInText, _btnSignIn } };
+                _off.Child = Muted(source.OffText);
 
                 _search.InnerLeftContent = new PathIcon
                 {
@@ -147,8 +144,9 @@ sealed partial class WiimController
                     if (window.BigPlayerDevice() is { } ip) window.ShowNowPlayingView(ip);
                 };
                 window._idlePlayerDevices.Add(() => _pageShown ? PlayerDevice : null);
-                var page = window.Page("Plex", _status, [window.AppFullScreenButton(), bigPlayer, window.IdleBigPlayerButton(), _btnSignOut, _cboServer, _cboAmp], body,
-                    scroll: false);
+                var page = window.Page(source.Title, _status,
+                    [window.AppFullScreenButton(), bigPlayer, window.IdleBigPlayerButton(), _btnAdd, _btnRemove, _cboServer, _cboAmp], body, scroll: false);
+                _page = page;
                 page.PropertyChanged += (_, e) =>
                 {
                     if (e.Property != IsVisibleProperty) return;
@@ -166,13 +164,13 @@ sealed partial class WiimController
 
             private void FillServers()
             {
-                var servers = window._owner.PlexServers.ToList();
+                var servers = source.Servers;
                 _fillingServers = true;
                 try
                 {
                     _cboServer.Items.Clear();
                     foreach (var server in servers) _cboServer.Items.Add(ComboItem(server, server.Name));
-                    _cboServer.SelectedIndex = Server is { } current ? servers.FindIndex(s => s.Udn == current.Udn) : -1;
+                    _cboServer.SelectedIndex = Server is { } current ? servers.ToList().FindIndex(s => s.Udn == current.Udn) : -1;
                 }
                 finally { _fillingServers = false; }
                 _cboServer.IsVisible = servers.Count > 1;
@@ -180,15 +178,20 @@ sealed partial class WiimController
 
             private void ShowState()
             {
-                bool on = window._owner.PlexEnabled;
+                bool on = source.Enabled;
                 var server = Server;
+                if (_page != null && window._pageTitles.TryGetValue(_page, out var title)) title.Text = source.Title;
+                renamed();
+                _signInHeading.Text = source.SignInHeading;
+                _signInText.Text = source.SignInText;
+                _search.Watermark = source.SearchHint;
                 _off.IsVisible = !on;
                 _signIn.IsVisible = on && server == null;
                 _browser.IsVisible = on && server != null;
-                _btnSignOut.IsVisible = on && server != null;
+                _btnRemove.IsVisible = on && server != null;
+                _btnAdd.IsVisible = on && server != null && source.AddWhenSignedIn;
                 FillServers();
                 if (!on) _status.Text = "Switched off";
-                else if (server == null && _linking == null) _status.Text = "Not signed in";
                 if (!on || server == null)
                 {
                     _startedFor = null;
@@ -201,43 +204,16 @@ sealed partial class WiimController
                 _ = SearchAsync();
             }
 
-            private async Task SignInAsync()
+            private async Task AddAsync(Button button)
             {
-                if (_linking != null)
-                {
-                    _linking.Cancel();
-                    return;
-                }
-                _linking = new CancellationTokenSource();
-                _btnSignIn.Content = "Waiting for Plex… click to cancel";
-                _status.Text = "Sign in to Plex in your browser and allow Wiim Control";
-                PlexSignIn? result;
-                try { result = await window._owner.SignInPlexAsync(_linking.Token); }
-                catch (OperationCanceledException) { result = null; }
-                finally
-                {
-                    _linking.Dispose();
-                    _linking = null;
-                    _btnSignIn.Content = SignInText;
-                }
-                if (result?.Problem is { } problem)
-                {
-                    _status.Text = string.Empty;
-                    await Dialogs.MessageAsync(window, problem, window._scale);
-                }
-                else if (result != null)
-                {
-                    var added = window._owner.AddPlexServers(result.Servers);
-                    if (added.Count > 0) window._owner.SetPlexServer(added[0].Udn);
-                }
+                if (await source.AddAsync(button, _status)) _startedFor = null;
                 ShowState();
             }
 
-            private async Task SignOutAsync()
+            private async Task RemoveAsync()
             {
-                if (!await Dialogs.ConfirmAsync(window, "Sign out of Plex in Wiim Control? The music on your Plex server isn't touched, and you can sign in again at any time.",
-                        window._scale)) return;
-                window._owner.SignOutPlex();
+                if (Server is not { } server || !await source.RemoveAsync(server)) return;
+                _startedFor = null;
                 ClearResults();
                 ShowState();
             }
@@ -251,6 +227,8 @@ sealed partial class WiimController
                 _scroll.Offset = default;
             }
 
+            private string NoAnswer => $"Your {source.ServerName} didn't answer. Check that it's running and that this computer can reach it.";
+
             private async Task SearchAsync()
             {
                 if (Server is not { } server) return;
@@ -262,11 +240,11 @@ sealed partial class WiimController
                 int version = _version;
                 if (_query.Length == 0)
                 {
-                    await ShowHomeAsync(server, version);
+                    await ShowHomeAsync(server, version, retry: true);
                     return;
                 }
                 _status.Text = "Searching…";
-                var results = await window._owner.PlexSearchAsync(server, _query);
+                var results = await source.SearchAsync(server, _query);
                 if (version != _version) return;
                 _lastResults = results;
                 ShowSearch();
@@ -275,58 +253,64 @@ sealed partial class WiimController
             private void ShowSearch()
             {
                 _status.Text = string.Empty;
-                if (_lastResults is not { } hubs)
+                if (_lastResults is not { } shelves)
                 {
-                    _results.Children.Add(Muted("Your Plex server didn't answer the search. Check that it's running and try again."));
+                    _results.Children.Add(Muted(NoAnswer));
                     return;
                 }
-                if (hubs.Count == 0)
+                if (shelves.Count == 0)
                 {
                     _results.Children.Add(Heading($"No results found for “{_query}”"));
                     _results.Children.Add(Muted("Check the spelling, or try fewer or different words."));
                     return;
                 }
-                foreach (var hub in hubs) AddHub(hub, SearchTracks);
+                foreach (var shelf in shelves) AddShelf(shelf, SearchTracks);
             }
 
-            private async Task ShowHomeAsync(MediaServer server, int version)
+            private async Task ShowHomeAsync(MediaServer server, int version, bool retry = false)
             {
                 _status.Text = "Loading…";
-                var hubs = await window._owner.PlexHomeAsync(server);
+                var shelves = await source.HomeAsync(server);
                 if (version != _version) return;
                 _status.Text = string.Empty;
-                if (hubs == null)
+                if (shelves == null)
                 {
-                    if (await window._owner.ReconnectPlexAsync(server) && version == _version)
+                    if (retry && await source.ReconnectAsync(server) && version == _version)
                     {
                         await ShowHomeAsync(server, version);
                         return;
                     }
-                    _results.Children.Add(Muted("Your Plex server didn't answer. Check that it's running and that this computer can reach it."));
+                    _results.Children.Add(Muted(NoAnswer));
                     return;
                 }
-                if (hubs.Count == 0)
+                if (shelves.Count == 0)
                 {
-                    _results.Children.Add(Muted("Your Plex music library is empty."));
+                    _results.Children.Add(Muted("There's no music on this server yet."));
                     return;
                 }
-                foreach (var hub in hubs) AddHub(hub, HubTracks);
+                foreach (var shelf in shelves) AddShelf(shelf, ShelfTracks);
             }
 
-            private void AddHub(PlexHub hub, int tracks)
+            private void AddShelf(MusicShelf shelf, int tracks)
             {
-                if (hub.Title.Length > 0) _results.Children.Add(Heading(hub.Title));
-                if (hub.Kind != "track")
+                if (shelf.Title.Length > 0)
+                    _results.Children.Add(Heading(shelf.Title, shelf.All is { } all ? () => _ = OpenAsync(all) : null));
+                if (shelf.Tiles)
                 {
-                    _results.Children.Add(CardGrid(hub.Items.Take(HubCards)));
+                    _results.Children.Add(RecentTiles(shelf.Items));
+                    return;
+                }
+                if (shelf.Kind != "track")
+                {
+                    _results.Children.Add(CardGrid(shelf.Items.Take(ShelfCards)));
                     return;
                 }
                 var rows = new StackPanel { Margin = new Thickness(0, 0, 0, 24) };
-                foreach (var track in hub.Items.Take(tracks)) rows.Children.Add(TrackRow(track, null, showArt: true, showAlbum: true, null, 0));
+                foreach (var track in shelf.Items.Take(tracks)) rows.Children.Add(TrackRow(track, null, showArt: true, showAlbum: true, null, 0));
                 _results.Children.Add(rows);
             }
 
-            private async Task OpenAsync(PlexItem item)
+            private async Task OpenAsync(MusicItem item)
             {
                 if (item.Kind == "track") return;
                 _history.Push(_shown);
@@ -349,7 +333,7 @@ sealed partial class WiimController
                 else ShowSearch();
             }
 
-            private async Task ShowDetailAsync(PlexItem item)
+            private async Task ShowDetailAsync(MusicItem item)
             {
                 if (Server is not { } server) return;
                 _shown = item;
@@ -357,12 +341,12 @@ sealed partial class WiimController
                 ClearResults();
                 int version = _version;
                 _status.Text = "Loading…";
-                var detail = await window._owner.PlexDetailAsync(server, item);
+                var detail = await source.DetailAsync(server, item);
                 if (version != _version) return;
                 _status.Text = string.Empty;
                 if (detail == null)
                 {
-                    _results.Children.Add(Muted("Your Plex server didn't answer. Check that it's running and try again."));
+                    _results.Children.Add(Muted(NoAnswer));
                     return;
                 }
                 var shown = detail.Item;
@@ -380,7 +364,7 @@ sealed partial class WiimController
                 Grid.SetColumn(words, 1);
                 header.Children.Add(words);
                 _results.Children.Add(header);
-                _results.Children.Add(ActionRow(shown, detail));
+                _results.Children.Add(ActionRow(server, shown, detail));
                 if (detail.Summary.Length > 0)
                     _results.Children.Add(new TextBlock
                     {
@@ -397,7 +381,7 @@ sealed partial class WiimController
                             _results.Children.Add(TrackRow(detail.Tracks[i], i + 1, showArt: true, showAlbum: true, null, 0));
                         _results.Children.Add(new Border { Height = 24 });
                     }
-                    foreach (var hub in detail.Hubs) AddHub(hub, HubTracks);
+                    foreach (var shelf in detail.Shelves) AddShelf(shelf, ShelfTracks);
                     return;
                 }
                 bool album = shown.Kind == "album";
@@ -405,54 +389,55 @@ sealed partial class WiimController
                 {
                     _results.Children.Add(SongHeader(showArt: !album, showAlbum: !album));
                     for (int i = 0; i < detail.Tracks.Count; i++)
-                        _results.Children.Add(TrackRow(detail.Tracks[i], i + 1, showArt: !album, showAlbum: !album, shown, i,
-                            inAlbum: album));
+                        _results.Children.Add(TrackRow(detail.Tracks[i], i + 1, showArt: !album, showAlbum: !album, shown, i, inAlbum: album));
                 }
-                else if (detail.Hubs.Count == 0) _results.Children.Add(Muted("There are no tracks to play here."));
-                foreach (var hub in detail.Hubs)
+                else if (detail.Shelves.Count == 0) _results.Children.Add(Muted("There's nothing to play here."));
+                foreach (var shelf in detail.Shelves)
                     _results.Children.Add(new StackPanel
                     {
                         Margin = new Thickness(0, detail.Tracks.Count > 0 ? 24 : 0, 0, 0),
-                        Children = { hub.Title.Length > 0 ? Heading(hub.Title) : new Border(), CardGrid(hub.Items) }
+                        Children = { shelf.Title.Length > 0 ? Heading(shelf.Title) : new Border(), CardGrid(shelf.Items) }
                     });
             }
 
             private static string KindName(string kind) => kind switch
             {
-                "album" => "Album", "artist" => "Artist", "playlist" => "Playlist", "track" => "Track", _ => "Mix"
+                "album" => "Album", "artist" => "Artist", "playlist" => "Playlist", "track" => "Track", "genre" => "Genre", "list" => "Browse", _ => "Mix"
             };
 
             private static StreamGeometry IconFor(string kind) => kind switch
             {
-                "album" => Icons.Album, "artist" => Icons.Speaker, "playlist" or "mix" => Icons.Queue, _ => Icons.Music
+                "album" => Icons.Album, "artist" => Icons.Speaker, "playlist" or "mix" or "list" => Icons.Queue, _ => Icons.Music
             };
 
-            private async Task PlayItemAsync(PlexItem item, bool shuffle = false)
+            private async Task PlayItemAsync(MusicItem item, bool shuffle = false)
             {
                 if (item.Kind == "track") await PlayTrackAsync(item);
                 else await PlayContextAsync(item, null, item.Name, shuffle);
             }
 
-            private async Task PlayTrackAsync(PlexItem track)
+            private async Task PlayTrackAsync(MusicItem track)
             {
+                if (Server is not { } server) return;
                 if (track.AlbumId.Length > 0)
                 {
-                    await PlayContextAsync(PlexAlbumOf(track), tracks => Math.Max(0, tracks.FindIndex(t => t.Id == track.Id)), track.Name, false);
+                    await PlayContextAsync(source.AlbumOf(server, track), tracks => Math.Max(0, tracks.FindIndex(t => t.Id == track.Track?.Id || t.Id == track.Id)),
+                        track.Name, false);
                     return;
                 }
-                if (track.Track is not { } entry || Server is not { } server) return;
-                await PlayTracksAsync(new LibraryPage.PlaySource(server, PlexPlayId(track with { Kind = "mix" }), track.Name, 0, track.ImageUrl), [entry], 0);
+                if (track.Track is not { } entry) return;
+                await PlayTracksAsync(new LibraryPage.PlaySource(server, source.PlayId(server, track), track.Name, 0, track.ImageUrl), [entry], 0);
             }
 
-            private async Task PlayContextAsync(PlexItem context, Func<List<MediaEntry>, int>? startOf, string what, bool shuffle)
+            private async Task PlayContextAsync(MusicItem context, Func<List<MediaEntry>, int>? startOf, string what, bool shuffle)
             {
                 if (Server is not { } server) return;
                 _status.Text = $"Loading {what}…";
-                var tracks = await window._owner.PlexTracksAsync(server, context);
+                var tracks = await source.TracksAsync(server, context);
                 _status.Text = string.Empty;
                 if (tracks == null)
                 {
-                    await Dialogs.MessageAsync(window, "Your Plex server didn't answer. Check that it's running and try again.", window._scale);
+                    await Dialogs.MessageAsync(window, NoAnswer, window._scale);
                     return;
                 }
                 if (tracks.Count == 0)
@@ -466,13 +451,31 @@ sealed partial class WiimController
                     tracks = tracks.OrderBy(_ => Random.Shared.Next()).ToList();
                     start = 0;
                 }
-                await PlayTracksAsync(new LibraryPage.PlaySource(server, PlexPlayId(context), context.Name, shuffle ? 0 : start, context.ImageUrl), tracks, start);
+                await PlayTracksAsync(new LibraryPage.PlaySource(server, source.PlayId(server, context), context.Name, start, context.ImageUrl), tracks, start);
             }
 
-            private async Task PlayTracksAsync(LibraryPage.PlaySource source, List<MediaEntry> tracks, int start)
+            private async Task PlayTracksAsync(LibraryPage.PlaySource play, List<MediaEntry> tracks, int start)
             {
-                if (OnComputer) await window._library.PlayOnComputerAsync(source, tracks, start, _status);
-                else await window._library.PlayLibraryTracksAsync(PlayerDevice, source, tracks, start, _status);
+                if (OnComputer) await window._library.PlayOnComputerAsync(play, tracks, start, _status);
+                else await window._library.PlayLibraryTracksAsync(PlayerDevice, play, tracks, start, _status);
+            }
+
+            private async Task PlayMixAsync(MusicItem item)
+            {
+                if (Server is not { } server || source.MixOf(server, item) is not { } mix) return;
+                await PlayContextAsync(mix, null, mix.Name, false);
+            }
+
+            private async Task<bool> SetFavoriteAsync(MusicItem item, bool favorite)
+            {
+                if (Server is not { } server) return false;
+                if (await source.SetFavoriteAsync(server, item, favorite))
+                {
+                    _status.Text = favorite ? $"Added {item.Name} to your favourites" : $"Removed {item.Name} from your favourites";
+                    return true;
+                }
+                await Dialogs.MessageAsync(window, $"Your {source.ServerName} didn't change the favourite.", window._scale);
+                return false;
             }
         }
     }

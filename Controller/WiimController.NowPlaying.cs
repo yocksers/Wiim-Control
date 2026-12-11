@@ -77,6 +77,7 @@ sealed partial class WiimController
             }
             position = Math.Min(position, duration);
         }
+        if (infoArrived) NotePlayback(ip, Child(infoTask.Result, "TrackURI"), (JsonField(status, "status") ?? string.Empty) == "play", position, duration);
         string bluetooth = mode == 41 ? await GetBluetoothSourceAsync(ip).ConfigureAwait(false) : string.Empty;
         NoteBluetoothSource(ip, mode, bluetooth);
         var deviceVolume = new DeviceVolume(Math.Clamp(volume, 0, 100), JsonField(status, "mute") == "1");

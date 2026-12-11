@@ -81,8 +81,8 @@ sealed partial class WiimController
 
     internal async Task<List<LibraryView>> LibraryViewsAsync(MediaServer server)
     {
-        if (server.IsShare || server.IsRoon || server.UsbPending) return [];
-        if (server.IsLyrion || server.IsEmbyJellyfin || server.IsPlex) return [.. LibraryViews];
+        if (server.IsShare || server.IsRoon || server.UsbPending || server.IsEmbyJellyfin || server.IsPlex) return [];
+        if (server.IsLyrion) return [.. LibraryViews];
         if (await UpnpSearchCapsAsync(server).ConfigureAwait(false) is not { Length: > 0 } caps || !Upnp.SearchesClass(caps)) return [];
         var task = _upnpViews.GetOrAdd(server.Udn, _ => UpnpAnswersViewsAsync(server));
         bool? answers = await task.ConfigureAwait(false);
@@ -114,8 +114,6 @@ sealed partial class WiimController
             {
                 LibraryView.Albums => "albums", LibraryView.Artists => "artists", LibraryView.Genres => "genres", _ => "tracks"
             }, start, count).ConfigureAwait(false);
-        if (server.IsEmbyJellyfin) return await BrowseEmbyViewAsync(server, view, start, count).ConfigureAwait(false);
-        if (server.IsPlex) return await BrowsePlexViewAsync(server, view, start, count).ConfigureAwait(false);
         string sort = await UpnpSortCapsAsync(server).ConfigureAwait(false) is { } caps && Upnp.SortsBy(caps, "dc:title") ? "+dc:title" : string.Empty;
         string criteria = view switch
         {
@@ -128,28 +126,5 @@ sealed partial class WiimController
         if (page == null && sort.Length > 0) page = await Upnp.SearchAsync(server, criteria, start, count).ConfigureAwait(false);
         if (page == null || view == LibraryView.Tracks) return page;
         return page with { Entries = page.Entries.Where(e => e.IsContainer).DistinctBy(e => (e.Title.ToUpperInvariant(), e.Artist.ToUpperInvariant())).ToList() };
-    }
-
-    private static async Task<BrowsePage?> ConcatLibraryPagesAsync(IReadOnlyList<string> ids, Func<string, int, int, Task<BrowsePage?>> browse, int start, int count)
-    {
-        if (ids.Count == 0) return new BrowsePage([], 0);
-        if (ids.Count == 1) return await browse(ids[0], start, count).ConfigureAwait(false);
-        var sizes = await Task.WhenAll(ids.Select(id => browse(id, 0, 1))).ConfigureAwait(false);
-        if (sizes.All(s => s == null)) return null;
-        int total = sizes.Sum(s => s?.Total ?? 0);
-        var entries = new List<MediaEntry>();
-        int offset = 0;
-        for (int i = 0; i < ids.Count && entries.Count < count; i++)
-        {
-            int size = sizes[i]?.Total ?? 0;
-            int from = Math.Max(0, start + entries.Count - offset);
-            if (from < size)
-            {
-                var page = await browse(ids[i], from, Math.Min(count - entries.Count, size - from)).ConfigureAwait(false);
-                if (page != null) entries.AddRange(page.Entries);
-            }
-            offset += size;
-        }
-        return new BrowsePage(entries, Math.Max(total, start + entries.Count));
     }
 }

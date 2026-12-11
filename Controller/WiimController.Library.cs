@@ -45,6 +45,7 @@ sealed partial class WiimController
     internal async Task<bool> PlayTracksAsync(string ip, IReadOnlyList<QueueTrack> tracks, int startIndex, MediaServer server)
     {
         if (tracks.Count == 0) return false;
+        tracks = tracks.Select(t => ReachableFrom(ip, t)).ToList();
         if (IsOtherDevice(ip)) return await PlayOnOtherAsync(ip, tracks, startIndex, radio: false).ConfigureAwait(false);
         string context = Didl.QueueContext("WiimControl", tracks, Math.Clamp(startIndex, 0, tracks.Count - 1), radio: false,
             LibrarySourceName(server));

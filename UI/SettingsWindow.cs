@@ -386,12 +386,20 @@ sealed partial class WiimController
             Reloaded += radio.FillDevices;
             var radioPage = new LazyPage(radio.Build);
             var radioNav = Nav("Radio", Icons.Radio, radioPage);
-            var plex = new PlexPage(this);
+            var plex = new MusicServerPage(this, new PlexSource(this), () => { });
             Reloaded += plex.FillDevices;
             var plexPage = new LazyPage(plex.Build);
             _plexPage = plexPage;
             _plexNav = Nav("Plex", Icons.Plex, plexPage);
             _plexNav.IsVisible = _owner.PlexEnabled;
+            Button? embyNav = null;
+            var embySource = new EmbySource(this);
+            var emby = new MusicServerPage(this, embySource, () => SetNavText(embyNav, embySource.Title));
+            Reloaded += emby.FillDevices;
+            var embyPage = new LazyPage(emby.Build);
+            _embyPage = embyPage;
+            embyNav = _embyNav = Nav(embySource.Title, Icons.MediaServerIcon, embyPage);
+            _embyNav.IsVisible = _owner.EmbyMusicEnabled;
             var recent = new RecentPage(this);
             Reloaded += recent.FillDevices;
             var recentPage = new LazyPage(recent.Build);
@@ -459,7 +467,7 @@ sealed partial class WiimController
             sidebarItems.Children.Add(NavSection("Library", NavGroup(
                 Nav("Browse", Icons.Library, libraryPage), Nav("Queue", Icons.Queue, queuePage), Nav("Recent", Icons.History, recentPage))));
             sidebarItems.Children.Add(NavSection("Music Services", NavGroup(
-                _spotifyNav, _tidalNav, _deezerNav, _plexNav, radioNav, Nav("Services", Icons.Cast, streamingPage))));
+                _spotifyNav, _tidalNav, _deezerNav, _plexNav, _embyNav, radioNav, Nav("Services", Icons.Cast, streamingPage))));
             sidebarItems.Children.Add(NavSection("Audio", NavGroup(
                 Nav("Equalizer", Icons.Equalizer, eqPage), Nav("RoomFit", Icons.Room, roomFitPage), Nav("Output", Icons.Output, outputPage), Nav("Inputs", Icons.Input, inputsPage),
                 Nav(SubwooferPage.SectionHighPass, Icons.HighPass, subwooferPage, SubwooferPage.SectionHighPass), Nav("Dynamic-EQ", Icons.Volume, loudnessPage),
@@ -697,6 +705,22 @@ sealed partial class WiimController
 
         private Button? _plexNav;
         private Control? _plexPage;
+        private Button? _embyNav;
+        private Control? _embyPage;
+
+        private static void SetNavText(Button? nav, string text)
+        {
+            if ((nav?.Content as Grid)?.Children.OfType<TextBlock>().FirstOrDefault() is { } label) label.Text = text;
+        }
+
+        internal void OnEmbyMusicEnabledChanged()
+        {
+            if (_embyNav == null) return;
+            bool on = _owner.EmbyMusicEnabled;
+            _embyNav.IsVisible = on;
+            SetNavText(_embyNav, _owner.EmbyMusicTitle);
+            if (!on && _embyPage is { IsVisible: true } && _libraryPage != null) ShowPage(_libraryPage);
+        }
 
         internal void OnPlexEnabledChanged()
         {
