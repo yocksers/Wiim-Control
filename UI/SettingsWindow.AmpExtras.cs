@@ -21,7 +21,24 @@ sealed partial class WiimController
 
             private Border BuildDeviceCard(string ip, DeviceInfo info, AutoUpdate? autoUpdate, List<string>? formats)
             {
-                var rows = new List<Control> { LabeledRow("Model", Info(info.Model)) };
+                var rows = new List<Control>();
+                if (window._owner._knownDevices.FirstOrDefault(k => k.Ip == ip) is { Ip: not null } known && window._owner.AbilitiesOf(ip).RenameOnDevice)
+                {
+                    var rename = Pill("Rename");
+                    rename.Margin = new Thickness(12, 0, 0, 0);
+                    rename.IsEnabled = !window._owner.IsDeviceLocked(ip);
+                    ToolTip.SetTip(rename, "Give this device a new name. The device keeps it, so the WiiM Home app, AirPlay and other apps show it too.");
+                    rename.Click += async (_, _) =>
+                    {
+                        await window.RenameDeviceAsync(known);
+                        await RefreshAmpAsync(quiet: true);
+                    };
+                    rows.Add(LabeledRow("Name", new StackPanel
+                    {
+                        Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { Info(known.Name), rename }
+                    }));
+                }
+                rows.Add(LabeledRow("Model", Info(info.Model)));
                 if (info.Colour.Length > 0) rows.Add(LabeledRow("Colour", Info(info.Colour)));
                 rows.Add(LabeledRow("Firmware", Info(info.Firmware)));
                 foreach (var (part, version) in info.Components ?? []) rows.Add(LabeledRow($"{part} firmware", Info(version)));

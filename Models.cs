@@ -156,7 +156,7 @@ enum DeviceKind { Wiim, Upnp }
 sealed record DeviceAbilities(bool Inputs, bool Grouping, bool RenameOnDevice, bool ShuffleRepeat, bool Reorder, bool Queue, bool Power)
 {
     public static readonly DeviceAbilities Wiim = new(true, true, true, true, true, true, false);
-    public static readonly DeviceAbilities Upnp = new(false, false, false, false, false, false, false);
+    public static readonly DeviceAbilities Upnp = new(false, false, false, false, true, false, false);
     public static readonly DeviceAbilities Denon = Upnp with { Inputs = true, Power = true };
 
     public static DeviceAbilities Of(DeviceKind kind) => kind == DeviceKind.Upnp ? Upnp : Wiim;

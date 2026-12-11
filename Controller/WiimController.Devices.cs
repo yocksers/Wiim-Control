@@ -65,7 +65,7 @@ sealed partial class WiimController
 
     internal async Task<bool> RenameDeviceAsync(string ip, string name)
     {
-        if (IsOtherDevice(ip)) return RenameOtherDevice(ip, name);
+        if (IsOtherDevice(ip)) return false;
         string hex = Convert.ToHexString(System.Text.Encoding.UTF8.GetBytes(name));
         if (!CommandSucceeded(await SendToDeviceAsync(ip, $"setHexDeviceName:{hex}")) &&
             !(_multiroomCache is { } group && group.LeaderOf.TryGetValue(ip, out var leader) &&
@@ -79,16 +79,18 @@ sealed partial class WiimController
 
     internal bool MoveDeviceBetween(string ip, string? afterIp, string? beforeIp)
     {
-        int index = _knownDevices.FindIndex(k => k.Ip == ip);
+        var order = AllDevices.Select(d => d.Ip).ToList();
+        int index = order.IndexOf(ip);
         if (index < 0) return false;
-        var device = _knownDevices[index];
-        var original = _knownDevices.ToList();
-        _knownDevices.RemoveAt(index);
-        int target = beforeIp != null && _knownDevices.FindIndex(k => k.Ip == beforeIp) is >= 0 and var before ? before
-            : afterIp != null && _knownDevices.FindIndex(k => k.Ip == afterIp) is >= 0 and var after ? after + 1
-            : _knownDevices.Count;
-        _knownDevices.Insert(target, device);
-        if (_knownDevices.SequenceEqual(original)) return false;
+        var original = order.ToList();
+        order.RemoveAt(index);
+        int target = beforeIp != null && order.IndexOf(beforeIp) is >= 0 and var before ? before
+            : afterIp != null && order.IndexOf(afterIp) is >= 0 and var after ? after + 1
+            : order.Count;
+        order.Insert(target, ip);
+        if (order.SequenceEqual(original)) return false;
+        _deviceOrder = order;
+        _knownDevices.Sort((x, y) => order.IndexOf(x.Ip).CompareTo(order.IndexOf(y.Ip)));
         SaveConfig();
         return true;
     }

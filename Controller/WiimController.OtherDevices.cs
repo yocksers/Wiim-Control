@@ -50,7 +50,18 @@ sealed partial class WiimController
 
     private void LoadAllowOtherDevices(string value) => _allowOtherDevices = IsWord(value, "true");
 
-    internal List<KnownDevice> AllDevices => [.. _knownDevices, .. OtherDevices.Select(o => o.AsKnown)];
+    private List<string> _deviceOrder = [];
+
+    internal List<KnownDevice> AllDevices
+    {
+        get
+        {
+            List<KnownDevice> all = [.. _knownDevices, .. OtherDevices.Select(o => o.AsKnown)];
+            if (_deviceOrder.Count == 0) return all;
+            int Rank(KnownDevice d) => _deviceOrder.IndexOf(d.Ip) is >= 0 and var i ? i : _deviceOrder.Count;
+            return all.Select((d, i) => (Device: d, Index: i)).OrderBy(x => Rank(x.Device)).ThenBy(x => x.Index).Select(x => x.Device).ToList();
+        }
+    }
 
     internal bool IsOtherDevice(string? ip) => !string.IsNullOrEmpty(ip) && _otherDevices.Any(o => o.Ip == ip);
 
@@ -166,16 +177,6 @@ sealed partial class WiimController
         EndOtherQueue(ip);
         ForgetOtherServices(ip);
         ForgetDenon(ip);
-    }
-
-    private bool RenameOtherDevice(string ip, string name)
-    {
-        int index = _otherDevices.FindIndex(o => o.Ip == ip);
-        if (index < 0) return false;
-        _otherDevices[index] = _otherDevices[index] with { Name = name };
-        SaveConfig();
-        RefreshDeviceStatusUi();
-        return true;
     }
 
     private void ForgetOtherServices(string ip)

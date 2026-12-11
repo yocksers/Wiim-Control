@@ -167,18 +167,6 @@ sealed partial class WiimController
                     };
                     rows.Add(status);
                     if (!linkedHere) continue;
-                    var (rename, renameIcon) = IconButton(Icons.Edit);
-                    renameIcon.Width = renameIcon.Height = 14;
-                    rename.Width = rename.Height = 24;
-                    rename.Padding = new Thickness(0);
-                    rename.MinHeight = 0;
-                    ToolTip.SetTip(rename, $"Rename {o.Name}");
-                    rename.Click += async (_, _) =>
-                    {
-                        await RenameDeviceAsync(o);
-                        await RefreshMultiroomAsync();
-                    };
-                    status.Children.Add(rename);
                     int channel = snapshot.Channels?.GetValueOrDefault(o.Ip) ?? ChannelStereo;
                     var channels = SegmentSwitch([(ChannelStereo, "Stereo"), (ChannelLeft, "Left"), (ChannelRight, "Right")],
                         channel is ChannelLeft or ChannelRight ? channel : ChannelStereo, FieldWidth,

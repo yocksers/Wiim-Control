@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -57,32 +58,50 @@ sealed partial class WiimController
         private DeviceDrag? _deviceDrag;
         private bool _rebuildAfterDrag;
 
-        private Border DeviceDragHandle(string ip, double size = 32, double iconSize = 20)
+        private const double DragStartDistance = 6;
+        private (string Ip, Panel Slot, Point Start)? _pendingDeviceDrag;
+
+        private static bool IsCardControl(Visual source) =>
+            source.FindAncestorOfType<Button>(includeSelf: true) != null || source.FindAncestorOfType<LevelSlider>(includeSelf: true) != null ||
+            source.FindAncestorOfType<Avalonia.Controls.Primitives.RangeBase>(includeSelf: true) != null ||
+            source.FindAncestorOfType<ComboBox>(includeSelf: true) != null || source.FindAncestorOfType<TextBox>(includeSelf: true) != null ||
+            source.FindAncestorOfType<ToggleSwitch>(includeSelf: true) != null;
+
+        private void HookCardDrag(string ip, Panel slot)
         {
-            var handle = new Border
+            slot.AddHandler(PointerPressedEvent, (_, e) =>
             {
-                Width = size, Height = size, CornerRadius = new CornerRadius(6), Background = Brushes.Transparent,
-                Cursor = new Cursor(_owner.CompactDevices ? StandardCursorType.SizeAll : StandardCursorType.SizeNorthSouth), VerticalAlignment = VerticalAlignment.Center,
-                Child = new PathIcon
+                _pendingDeviceDrag = null;
+                if (_deviceDrag != null || _owner.DeviceLayout == DeviceLayout.Dashboard || _owner.IsDeviceLocked(ip)) return;
+                if (!e.GetCurrentPoint(slot).Properties.IsLeftButtonPressed || e.Source is not Visual source || IsCardControl(source)) return;
+                _pendingDeviceDrag = (ip, slot, e.GetPosition(slot));
+            }, RoutingStrategies.Tunnel, handledEventsToo: true);
+            slot.AddHandler(PointerMovedEvent, (_, e) =>
+            {
+                if (_deviceDrag != null)
                 {
-                    Data = Icons.DragHandle, Width = iconSize, Height = iconSize, Foreground = Palette.TextMuted,
-                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+                    MoveDeviceDrag(e);
+                    return;
                 }
-            };
-            ToolTip.SetTip(handle, "Drag to change the order");
-            handle.PointerEntered += (_, _) => handle.Background = Palette.InputHover;
-            handle.PointerExited += (_, _) => { if (_deviceDrag == null) handle.Background = Brushes.Transparent; };
-            handle.PointerPressed += (_, e) => StartDeviceDrag(ip, handle, e);
-            handle.PointerMoved += (_, e) => MoveDeviceDrag(e);
-            handle.PointerReleased += (_, e) =>
+                if (_pendingDeviceDrag is not { } pending || pending.Slot != slot) return;
+                if (!e.GetCurrentPoint(slot).Properties.IsLeftButtonPressed)
+                {
+                    _pendingDeviceDrag = null;
+                    return;
+                }
+                if (Point.Distance(e.GetPosition(slot), pending.Start) < DragStartDistance) return;
+                _pendingDeviceDrag = null;
+                StartDeviceDrag(pending.Ip, slot, pending.Start, e);
+            }, RoutingStrategies.Bubble, handledEventsToo: true);
+            slot.AddHandler(PointerReleasedEvent, (_, e) =>
             {
+                _pendingDeviceDrag = null;
+                if (_deviceDrag == null) return;
                 EndDeviceDrag();
                 e.Pointer.Capture(null);
-                handle.Background = handle.IsPointerOver ? Palette.InputHover : Brushes.Transparent;
-            };
-            handle.PointerCaptureLost += (_, _) => EndDeviceDrag();
-            handle.Tapped += (_, e) => e.Handled = true;
-            return handle;
+                e.Handled = true;
+            }, RoutingStrategies.Bubble, handledEventsToo: true);
+            slot.PointerCaptureLost += (_, _) => EndDeviceDrag();
         }
 
         private (Panel Container, bool Grid, List<DragUnit> Units)? DragUnits()
@@ -103,16 +122,18 @@ sealed partial class WiimController
             return (_deviceList, false, groups.Select(g => new DragUnit(g.Ip, g.Parts)).ToList());
         }
 
-        private void StartDeviceDrag(string ip, Border handle, PointerPressedEventArgs e)
+        private void StartDeviceDrag(string ip, Panel slot, Point start, PointerEventArgs e)
         {
-            if (_deviceDrag != null || !e.GetCurrentPoint(handle).Properties.IsLeftButtonPressed) return;
+            if (_deviceDrag != null || _owner.IsDeviceLocked(ip)) return;
             if (DragUnits() is not { } found || found.Units.Count < 2 || found.Units.FirstOrDefault(u => u.Ip == ip) is not { } dragged) return;
-            var grab = e.GetPosition(found.Container) - dragged.Origin.TopLeft;
+            if (slot.TranslatePoint(start, found.Container) is not { } pressed) return;
+            var grab = pressed - dragged.Origin.TopLeft;
             _deviceDrag = new DeviceDrag(found.Container, found.Grid, found.Units, dragged, new Point(grab.X, grab.Y));
             foreach (var part in dragged.Parts) part.ZIndex = 1;
             dragged.Apply(default);
-            e.Pointer.Capture(handle);
-            e.Handled = true;
+            slot.Cursor = new Cursor(StandardCursorType.SizeAll);
+            e.Pointer.Capture(slot);
+            MoveDeviceDrag(e);
         }
 
         private static Point SlotOf(DeviceDrag drag, int position)
@@ -180,6 +201,7 @@ sealed partial class WiimController
         {
             if (_deviceDrag is not { } drag) return;
             _deviceDrag = null;
+            foreach (var part in drag.Dragged.Parts) part.ClearValue(CursorProperty);
             int index = drag.Order.IndexOf(drag.Dragged);
             SlideTo(drag, drag.Dragged, SlotOf(drag, index) - drag.Dragged.Origin.TopLeft, () =>
             {

@@ -143,13 +143,6 @@ sealed partial class WiimController
             };
             DockPanel.SetDock(tools, Dock.Right);
             var header = new DockPanel { Children = { tools } };
-            if (_owner._knownDevices.Count > 1 && abilities.Reorder)
-            {
-                var handle = DeviceDragHandle(d.Ip, 24, 16);
-                handle.Margin = new Thickness(-8, -4, 4, -4);
-                DockPanel.SetDock(handle, Dock.Left);
-                header.Children.Add(handle);
-            }
             if (abilities.Power)
             {
                 var power = PowerButton(d.Ip, 14, 22);
@@ -252,6 +245,7 @@ sealed partial class WiimController
         private Panel CardSlot(string ip, Control card)
         {
             var slot = new Panel { Children = { card } };
+            HookCardDrag(ip, slot);
             _deviceCards[ip] = (slot, card);
             return slot;
         }

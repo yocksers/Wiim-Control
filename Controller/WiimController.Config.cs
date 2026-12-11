@@ -116,6 +116,7 @@ sealed partial class WiimController
         Text("tidalScopes", () => _tidalScopes, value => _tidalScopes = value),
         Text("libraryServer", () => _libraryServer, value => _libraryServer = value),
         Choice("librarySort", () => _librarySort, value => _librarySort = value),
+        Text("deviceOrder", () => string.Join('|', _deviceOrder), value => _deviceOrder = value.Split('|', StringSplitOptions.RemoveEmptyEntries).ToList()),
         Text("radioFavorites", SerializeRadioFavorites, value => _radioFavorites = ParseRadioFavorites(value)),
         Text("recent", SerializeRecent, value => _recent = ParseRecent(value)),
         Flag("checkUpdates", () => _checkUpdates, value => _checkUpdates = value, onUnlessFalse: true),

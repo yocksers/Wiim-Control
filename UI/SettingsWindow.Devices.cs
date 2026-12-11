@@ -129,9 +129,9 @@ sealed partial class WiimController
 
         private async Task RenameDeviceAsync(KnownDevice device)
         {
-            string? name = await Dialogs.PromptAsync(this, _owner.AbilitiesOf(device.Ip).RenameOnDevice
-                ? $"New name for {device.Name}. The device keeps it, so the WiiM Home app, AirPlay and other apps show it too:"
-                : $"New name for {device.Name} in Wiim Control:", device.Name, _scale);
+            if (!_owner.AbilitiesOf(device.Ip).RenameOnDevice) return;
+            string? name = await Dialogs.PromptAsync(this,
+                $"New name for {device.Name}. The device keeps it, so the WiiM Home app, AirPlay and other apps show it too:", device.Name, _scale);
             name = name?.Trim();
             if (string.IsNullOrEmpty(name) || name == device.Name) return;
             if (name.Length > MaxDeviceNameLength)
@@ -259,17 +259,6 @@ sealed partial class WiimController
                 power.Margin = new Thickness(-6, 0, -8, 0);
                 title.Children.Add(power);
             }
-            var (rename, renameIcon) = IconButton(Icons.Edit);
-            renameIcon.Width = renameIcon.Height = 14;
-            rename.Width = rename.Height = 24;
-            rename.Padding = new Thickness(0);
-            rename.MinHeight = 0;
-            rename.Margin = new Thickness(-6, 0, -4, 0);
-            rename.VerticalAlignment = VerticalAlignment.Center;
-            ToolTip.SetTip(rename, "Rename this device");
-            rename.Click += async (_, _) => await RenameDeviceAsync(d);
-            rename.IsEnabled = !locked;
-            title.Children.Add(rename);
             if (active)
                 title.Children.Add(new TextBlock { Text = "●  Active", Classes = { "accent" }, VerticalAlignment = VerticalAlignment.Center });
             if (_owner.FirmwareUpdateFor(d.Ip) is { } update)
@@ -310,7 +299,6 @@ sealed partial class WiimController
             };
             var lockButton = LockButton(d.Ip, 18);
             var orderButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Children = { lockButton } };
-            if (count > 1 && abilities.Reorder) orderButtons.Children.Add(DeviceDragHandle(d.Ip));
 
             var (mini, _) = IconPill(Icons.MiniPlayer, "Open or close the mini player for this device");
             mini.Click += (_, _) => _owner.ToggleMiniPlayer(d.Ip);
