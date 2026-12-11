@@ -115,6 +115,7 @@ sealed partial class WiimController
         Text("tidalCountry", () => _tidalCountry, value => _tidalCountry = value),
         Text("tidalScopes", () => _tidalScopes, value => _tidalScopes = value),
         Text("libraryServer", () => _libraryServer, value => _libraryServer = value),
+        Choice("librarySort", () => _librarySort, value => _librarySort = value),
         Text("radioFavorites", SerializeRadioFavorites, value => _radioFavorites = ParseRadioFavorites(value)),
         Text("recent", SerializeRecent, value => _recent = ParseRecent(value)),
         Flag("checkUpdates", () => _checkUpdates, value => _checkUpdates = value, onUnlessFalse: true),
@@ -182,6 +183,8 @@ sealed partial class WiimController
         Text("embyDeviceId", () => _embyDeviceId, value => _embyDeviceId = value),
         Text("plexServers", SerializePlexServers, value => _plexServers = ParsePlexServers(value)),
         Text("plexClientId", () => _plexClientId, value => _plexClientId = value),
+        Text("plex", () => _plexEnabled?.ToString() ?? string.Empty, value => _plexEnabled = value.Length == 0 ? null : IsWord(value, "true")),
+        Text("plexServer", () => _plexServer, value => _plexServer = value),
         Text("otherDevices", SerializeOtherDevices, ParseOtherDevices),
         Text("allowOtherDevices", () => _allowOtherDevices ? "true" : "false", LoadAllowOtherDevices),
         Text("knownDevices", () => string.Join('\u0002', _knownDevices.Select(d => string.Join('\u0001', d.Name, d.Ip, d.Uuid))), value =>

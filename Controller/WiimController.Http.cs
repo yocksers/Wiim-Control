@@ -27,12 +27,12 @@ sealed partial class WiimController
     private string _lastRequestError = string.Empty;
     private DateTime _lastRequestErrorTime = DateTime.MinValue;
 
-    private static HttpClient CreateHttpClient(double timeoutSeconds = 5) => new(new SocketsHttpHandler
+    private static HttpClient CreateHttpClient(double timeoutSeconds = 5) => new(new DeviceRoutes.Handler(new SocketsHttpHandler
     {
         ConnectTimeout = TimeSpan.FromSeconds(3),
         PooledConnectionIdleTimeout = TimeSpan.FromSeconds(6),
         SslOptions = { RemoteCertificateValidationCallback = (_, _, _, _) => true }
-    })
+    }))
     {
         Timeout = TimeSpan.FromSeconds(timeoutSeconds)
     };

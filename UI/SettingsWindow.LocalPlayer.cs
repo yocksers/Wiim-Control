@@ -46,59 +46,29 @@ sealed partial class WiimController
 
         private Control BuildLocalPlayer()
         {
-            _libraryPlayer.Classes.Set("card", true);
-            (Button Button, PathIcon Icon) Side(StreamGeometry geometry, double size)
-            {
-                var (button, icon) = IconButton(geometry);
-                icon.Width = icon.Height = size;
-                button.VerticalAlignment = VerticalAlignment.Center;
-                return (button, icon);
-            }
-            var (shuffle, shuffleIcon) = Side(Icons.Shuffle, 20);
-            var (repeat, repeatIcon) = Side(Icons.Repeat, 20);
-            var (previous, _) = Side(Icons.Previous, 24);
-            var (next, _) = Side(Icons.Next, 24);
-            var playPauseIcon = new PathIcon { Data = Icons.Play, Width = 18, Height = 18, Foreground = Palette.Window };
-            Icons.SetPlayPause(playPauseIcon, false);
-            var playPause = new Button
-            {
-                Content = playPauseIcon, Width = LibraryPlayButtonSize, Height = LibraryPlayButtonSize, CornerRadius = new CornerRadius(LibraryPlayButtonSize / 2),
-                Background = Palette.Text, Padding = new Thickness(0), Margin = new Thickness(14, 0),
-                HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center
-            };
-            ToolTip.SetTip(previous, "Previous");
-            ToolTip.SetTip(playPause, "Play or pause");
-            ToolTip.SetTip(next, "Next");
+            var (shuffle, shuffleIcon) = BarButton(Icons.Shuffle, "Shuffle");
+            var (previous, _) = BarButton(Icons.Previous, "Previous");
+            var (playPause, playPauseIcon) = BarPlayButton();
+            var (next, _) = BarButton(Icons.Next, "Next");
+            var (repeat, repeatIcon) = BarButton(Icons.Repeat, "Repeat");
             shuffle.Click += (_, _) => _owner.ToggleLocalShuffle();
             repeat.Click += (_, _) => _owner.CycleLocalRepeat();
             previous.Click += (_, _) => _owner.LocalPrevious();
             playPause.Click += (_, _) => _owner.LocalPlayPause();
             next.Click += (_, _) => _owner.LocalNext();
 
-            Border Slot(Control button) => new() { Width = LibrarySideButtonSlot, Child = button, Margin = new Thickness(6, 0) };
-            var buttons = new StackPanel
-            {
-                Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center,
-                Children = { Slot(shuffle), Slot(previous), playPause, Slot(next), Slot(repeat) }
-            };
             var title = new ScrollingText { FontWeight = FontWeight.SemiBold };
             var artist = new ScrollingText { Classes = { "muted", "small" } }.HideWhenEmpty();
-            var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 16, 0), Children = { title, artist } };
-            var top = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,*") };
-            top.Children.Add(info);
-            Grid.SetColumn(buttons, 1);
-            top.Children.Add(buttons);
 
             var positionRow = BuildPositionRow(seconds =>
             {
                 _owner.LocalSeek(seconds);
                 return Task.CompletedTask;
             }, out var position, out var elapsed, out var total);
-            positionRow.Margin = default;
 
             var (mute, muteIcon) = IconButton(Icons.Volume);
-            var slider = new LevelSlider { Margin = new Thickness(6, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center, WheelChangesValue = false };
-            var value = new TextBlock { Classes = { "muted" }, MinWidth = 34, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+            var slider = new LevelSlider { VerticalAlignment = VerticalAlignment.Center, WheelChangesValue = false };
+            var value = new TextBlock { Classes = { "muted", "small" }, VerticalAlignment = VerticalAlignment.Center };
             slider.ValueChanged += (_, _) =>
             {
                 value.Text = slider.Value.ToString();
@@ -106,20 +76,12 @@ sealed partial class WiimController
             };
             mute.Click += (_, _) => _owner.ToggleLocalMute();
             var volume = new VolumeControls(slider, value, mute, muteIcon);
-            var volumeRow = VolumeRow(volume);
-            volumeRow.Margin = new Thickness(24, 0, 0, 0);
-            volumeRow.Width = LibraryVolumeWidth;
-            volumeRow.VerticalAlignment = positionRow.VerticalAlignment = VerticalAlignment.Center;
-            ToolTip.SetTip(volumeRow, "Volume on this computer");
-            var sliders = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 8, 0, 0), MinHeight = 32 };
-            sliders.Children.Add(positionRow);
-            Grid.SetColumn(volumeRow, 1);
-            sliders.Children.Add(volumeRow);
+            var volumeRow = BarVolume(volume, "Volume on this computer");
 
             var art = new ArtworkView { PlaceholderIcon = Icons.Music };
             _localControls = new LocalPlayerControls(title, artist, playPauseIcon, shuffle, shuffleIcon, repeat, repeatIcon, previous, playPause, next,
                 positionRow, position, elapsed, total, volume, art);
-            return WithArt(art, new StackPanel { Children = { top, sliders } });
+            return PlayerBarLayout(art, title, artist, new StackPanel { Children = { shuffle, previous, playPause, next, repeat, volumeRow } });
         }
 
         private async Task LoadLocalArtAsync(ArtworkView view, string url)

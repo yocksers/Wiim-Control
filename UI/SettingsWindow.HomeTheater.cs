@@ -94,6 +94,23 @@ sealed partial class WiimController
                 surroundLeftRow,
                 surroundRightRow
             };
+            if (soundbar && state.NetworkType is { } networkType && state.Members.Count > 0)
+            {
+                var connection = new ComboBox { Width = FieldWidth };
+                connection.Items.Add(ComboItem(0, "Through your router"));
+                connection.Items.Add(ComboItem(1, "Directly to WiiM Bar"));
+                connection.SelectedIndex = networkType == 1 ? 1 : 0;
+                connection.SelectionChanged += async (_, _) =>
+                {
+                    if ((connection.SelectedItem as ComboBoxItem)?.Tag is not int wanted || wanted == networkType) return;
+                    await ChangeSurroundConnectionAsync(frontIp, wanted);
+                };
+                var connectionRow = LabeledRow("Surround connection (beta)", connection);
+                ToolTip.SetTip(connectionRow, "Directly to WiiM Bar: the surround speakers connect to the Bar's own Wi-Fi instead of your router, which can make " +
+                                              "surround playback more reliable. Through your router: they stay on your home network. Needs the Bar's beta firmware. " +
+                                              "If the surround audio cuts out, try the other choice.");
+                rows.Add(connectionRow);
+            }
             if (!soundbar)
             {
                 var centerRow = LabeledRow("Center", centerBox);
@@ -143,6 +160,22 @@ sealed partial class WiimController
             rows.Add(buttons);
             rows.Add(Muted("Applying takes a few seconds. The center and surround devices stop what they're playing and follow the front device."));
             return rows;
+        }
+
+        private async Task ChangeSurroundConnectionAsync(string frontIp, int networkType)
+        {
+            if (_htBusy) return;
+            _htBusy = true;
+            SetRows(_htRows, [Muted(networkType == 1
+                ? "Connecting your surround speakers directly to WiiM Bar. This may take up to one minute…"
+                : "Connecting your surround speakers through your router. This may take up to one minute…")]);
+            bool ok;
+            try { ok = await _owner.SetSurroundConnectionAsync(frontIp, networkType); }
+            finally { _htBusy = false; }
+            if (!ok)
+                await Dialogs.MessageAsync(this, "The Bar didn't accept the change. Check that it's switched on and reachable, or change it in the WiiM Home app.", _scale);
+            await Task.Delay(TimeSpan.FromSeconds(3));
+            await RefreshHomeTheaterAsync(reloadDevices: false);
         }
 
         private async Task ChangeHomeTheaterAsync(string frontIp, List<(HomeTheaterDevice, int)> members)

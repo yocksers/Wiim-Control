@@ -46,7 +46,7 @@ sealed partial class WiimController
                     _spotifyCard = Card("Wiim Control - Spotify",
                         ToggleRow("Use Spotify in Wiim Control", toggle),
                         _spotifyLinkedRow,
-                        Muted("Adds a Spotify page under Library in the menu. There you link your own Spotify developer account, then search, browse " +
+                        Muted("Adds a Spotify page under Music Services in the menu. There you link your own Spotify developer account, then search, browse " +
                               "and play Spotify on your WiiM devices or in the Spotify app on this computer. Playing needs Spotify Premium."));
                 }
                 ApplySpotifyLink();
@@ -81,7 +81,7 @@ sealed partial class WiimController
                     _tidalCard = Card("Wiim Control - TIDAL",
                         ToggleRow("Use TIDAL in Wiim Control", toggle),
                         _tidalLinkedRow,
-                        Muted("Adds a TIDAL page under Library in the menu. There you link your own TIDAL developer app, then search, browse " +
+                        Muted("Adds a TIDAL page under Music Services in the menu. There you link your own TIDAL developer app, then search, browse " +
                               "and play TIDAL on your WiiM devices. The device plays with the TIDAL account signed in on it in the WiiM Home app."));
                 }
                 ApplyTidalLink();
@@ -98,11 +98,27 @@ sealed partial class WiimController
                     toggle.IsCheckedChanged += (_, _) => window._owner.DeezerEnabled = toggle.IsChecked == true;
                     _deezerCard = Card("Wiim Control - Deezer",
                         ToggleRow("Use Deezer in Wiim Control", toggle),
-                        Muted("Adds a Deezer page under Library in the menu, where you search and browse Deezer and play it on your WiiM devices. " +
+                        Muted("Adds a Deezer page under Music Services in the menu, where you search and browse Deezer and play it on your WiiM devices. " +
                               "Nothing needs linking: the device plays with the Deezer account signed in on it in the WiiM Home app, and full songs need a paid Deezer plan. " +
                               "Your own Deezer favorites and playlists can't be shown, because Deezer doesn't give other programs access to them."));
                 }
                 return _deezerCard;
+            }
+
+            private Border? _plexCard;
+
+            private Border PlexCard()
+            {
+                if (_plexCard == null)
+                {
+                    var toggle = new ToggleSwitch { IsChecked = window._owner.PlexEnabled };
+                    toggle.IsCheckedChanged += (_, _) => window._owner.PlexEnabled = toggle.IsChecked == true;
+                    _plexCard = Card("Wiim Control - Plex",
+                        ToggleRow("Use Plex in Wiim Control", toggle),
+                        Muted("Adds a Plex page under Music Services in the menu. There you sign in with your Plex account, then browse, search and play " +
+                              "the music on your Plex Media Server on your WiiM devices or on this computer. The device streams straight from your server."));
+                }
+                return _plexCard;
             }
 
             private void ApplyTidalLink()
@@ -117,6 +133,27 @@ sealed partial class WiimController
                 var owner = window._owner;
                 _spotifyLinkedRow.IsVisible = owner.SpotifyEnabled && owner.SpotifyLinked;
                 _spotifyLinkedText.Text = owner.SpotifyUser.Length > 0 ? $"Linked to Spotify as {owner.SpotifyUser}" : "Linked to Spotify";
+            }
+
+            private static Control Divider(string title, string detail, bool first = false)
+            {
+                var line = new Border { Height = 1, Background = Palette.Input, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
+                Grid.SetColumn(line, 1);
+                var heading = new Grid
+                {
+                    ColumnDefinitions = new ColumnDefinitions("Auto,*"),
+                    Children = { new TextBlock { Text = title, FontSize = 18, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center }, line }
+                };
+                return new StackPanel { Spacing = 2, Margin = new Thickness(0, first ? 0 : 16, 0, -4), Children = { heading, Muted(detail) } };
+            }
+
+            private void AddWiimControlCards()
+            {
+                _body.Children.Add(Divider("Wiim Control", "These settings are for this app and are the same for all devices. Each service you switch on gets its own page under Music Services."));
+                _body.Children.Add(SpotifyCard());
+                _body.Children.Add(TidalCard());
+                _body.Children.Add(DeezerCard());
+                _body.Children.Add(PlexCard());
             }
 
             public void FillDevices() => window.FillAmpCombo(_cboAmp);
@@ -139,10 +176,9 @@ sealed partial class WiimController
                 if (AmpOf(_cboAmp) is not { } ip)
                 {
                     _body.Children.Clear();
+                    _body.Children.Add(Divider("WiiM device", "These settings are stored on the device picked above.", first: true));
                     _body.Children.Add(Muted("Add a WiiM device on the Devices page first."));
-                    _body.Children.Add(SpotifyCard());
-                    _body.Children.Add(TidalCard());
-                    _body.Children.Add(DeezerCard());
+                    AddWiimControlCards();
                     return;
                 }
                 _status.Text = "Loading…";
@@ -155,12 +191,11 @@ sealed partial class WiimController
                 if (version != _version) return;
                 _status.Text = string.Empty;
                 _body.Children.Clear();
+                _body.Children.Add(Divider("WiiM device", "These settings are stored on the device picked above.", first: true));
                 if (services == null && castTask.Result == null)
                 {
                     _body.Children.Add(Muted("The device didn't answer. Check that it's switched on and reachable."));
-                    _body.Children.Add(SpotifyCard());
-                    _body.Children.Add(TidalCard());
-                    _body.Children.Add(DeezerCard());
+                    AddWiimControlCards();
                     return;
                 }
                 var rows = new List<Control>();
@@ -191,9 +226,7 @@ sealed partial class WiimController
                     copy.Click += async (_, _) => await CopyToAllAsync(ip, copy);
                     _body.Children.Add(copy);
                 }
-                _body.Children.Add(SpotifyCard());
-                _body.Children.Add(TidalCard());
-                _body.Children.Add(DeezerCard());
+                AddWiimControlCards();
             }
 
             private Grid SettingToggle(string text, bool value, Func<bool, Task<bool>> apply, Func<Task<bool?>> read, bool reload = false)

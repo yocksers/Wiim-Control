@@ -102,6 +102,7 @@ sealed partial class WiimController : IDisposable
         StartLoudnessWatch();
         StartUpdateChecks();
         StartComputerPlayback();
+        StartSurroundRoutes();
         CommandChannel.StartServer(cmd => Dispatcher.UIThread.InvokeAsync(() => HandleCommandLineAsync(cmd)), _shutdown.Token);
 
         if (OperatingSystem.IsWindows())

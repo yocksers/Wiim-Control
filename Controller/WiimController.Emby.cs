@@ -23,6 +23,9 @@ sealed partial class WiimController
     private const string EmbyArtistPrefix = "artist:";
     private const string EmbyPlaylistPrefix = "playlist:";
     private const string EmbyFolderPrefix = "folder:";
+    private const string EmbyGenresId = "genres";
+    private const string EmbyTracksId = "tracks";
+    private const string EmbyGenrePrefix = "genre:";
     private const int EmbyArtSize = 600;
     private const string EmbyFields = "ChildCount,Container,AlbumArtist,Artists,Album,AlbumId,AlbumPrimaryImageTag,ImageTags,RunTimeTicks";
 
@@ -215,6 +218,10 @@ sealed partial class WiimController
             EmbyPlaylistsId => [$"/Users/{user}/Items?IncludeItemTypes=Playlist&Recursive=true&SortBy=SortName"],
             EmbyFavoritesId => [$"/Users/{user}/Items?IncludeItemTypes=Audio&Recursive=true&Filters=IsFavorite&SortBy=AlbumArtist,Album,ParentIndexNumber,IndexNumber,SortName"],
             EmbyFoldersId => [$"/Users/{user}/Views"],
+            EmbyGenresId => [$"/MusicGenres?UserId={user}&Recursive=true&SortBy=SortName"],
+            EmbyTracksId => [$"/Users/{user}/Items?IncludeItemTypes=Audio&Recursive=true&SortBy=SortName"],
+            _ when id.StartsWith(EmbyGenrePrefix, StringComparison.Ordinal) =>
+                [$"/Users/{user}/Items?IncludeItemTypes=MusicAlbum&Recursive=true&GenreIds={Tail(EmbyGenrePrefix)}&SortBy=SortName"],
             _ when id.StartsWith(EmbyArtistPrefix, StringComparison.Ordinal) =>
             [
                 $"/Users/{user}/Items?IncludeItemTypes=MusicAlbum&Recursive=true&ArtistIds={Tail(EmbyArtistPrefix)}&SortBy=ProductionYear,SortName",
@@ -235,6 +242,12 @@ sealed partial class WiimController
         }
         return page;
     }
+
+    private Task<BrowsePage?> BrowseEmbyViewAsync(MediaServer server, LibraryView view, int start, int count) =>
+        BrowseEmbyAsync(server, view switch
+        {
+            LibraryView.Albums => EmbyAlbumsId, LibraryView.Artists => EmbyArtistsId, LibraryView.Genres => EmbyGenresId, _ => EmbyTracksId
+        }, start, count);
 
     internal async Task<List<MediaEntry>?> SearchEmbyAsync(MediaServer server, string query, int? year)
     {
@@ -296,16 +309,17 @@ sealed partial class WiimController
                 $"http-get:*:{mime}:*", duration);
         }
         bool isFolder = item.TryGetProperty("IsFolder", out var folder) && folder.ValueKind == JsonValueKind.True;
-        if (!isFolder && type is not ("MusicAlbum" or "MusicArtist" or "Playlist")) return null;
+        if (!isFolder && type is not ("MusicAlbum" or "MusicArtist" or "Playlist" or "MusicGenre")) return null;
         var (prefix, cls) = type switch
         {
             "MusicAlbum" => (EmbyAlbumPrefix, "object.container.album.musicAlbum"),
             "MusicArtist" => (EmbyArtistPrefix, "object.container.person.musicArtist"),
             "Playlist" => (EmbyPlaylistPrefix, "object.container.playlistContainer"),
+            "MusicGenre" => (EmbyGenrePrefix, "object.container.genre.musicGenre"),
             _ => (EmbyFolderPrefix, "object.container.storageFolder")
         };
         int? children = item.TryGetProperty("ChildCount", out var c) && c.TryGetInt32(out int count) ? count : null;
-        return new MediaEntry(prefix + id, title, true, type == "MusicArtist" ? null : children, cls,
+        return new MediaEntry(prefix + id, title, true, type is "MusicArtist" or "MusicGenre" ? null : children, cls,
             type == "MusicAlbum" ? EmbyText(item, "AlbumArtist") ?? string.Empty : string.Empty, string.Empty, art, string.Empty, string.Empty, TimeSpan.Zero);
     }
 

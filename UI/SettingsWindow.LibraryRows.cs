@@ -52,6 +52,7 @@ sealed partial class WiimController
 
             private void UpdateLibraryCrumbs()
             {
+                SyncLibraryView();
                 _libraryCrumbs.Children.Clear();
                 for (int i = 0; i < _libraryPath.Count; i++)
                 {

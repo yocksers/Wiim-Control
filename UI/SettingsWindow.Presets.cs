@@ -184,7 +184,7 @@ sealed partial class WiimController
                 var item = await window._owner.GetPlayingItemAsync(window.TargetOf(ip));
                 if (item == null)
                 {
-                    await Dialogs.MessageAsync(window, "Only music the device plays from its own queue can be saved, for example radio stations, the Library " +
+                    await Dialogs.MessageAsync(window, "Only music the device plays from its own queue can be saved, for example radio stations, the Browse " +
                         "page or USB and network music. Music from Spotify, TIDAL Connect, AirPlay, Cast and the inputs can't be saved here.", window._scale);
                     return;
                 }

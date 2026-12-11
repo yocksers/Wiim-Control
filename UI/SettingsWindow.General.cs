@@ -124,7 +124,7 @@ sealed partial class WiimController
                     : OperatingSystem.IsMacOS()
                         ? "Shows the track in Now Playing in Control Center and the menu bar, with play/pause, next, previous and the position bar for the device."
                         : "Shows the track in the desktop's media controls (MPRIS), with play/pause, next, previous and the position bar for the device.") +
-                    " While the Library plays music on this computer, that is shown instead.");
+                    " While Browse plays music on this computer, that is shown instead.");
                 var mediaControlsRow = ToggleRow(OperatingSystem.IsWindows() ? "Show the device in the Windows media controls and on the lock screen"
                     : $"Show the device in the {MediaControlsName}", _chkMediaControls);
                 var taskbarPlayer = new ToggleSwitch { IsChecked = window._owner.TaskbarPlayer };

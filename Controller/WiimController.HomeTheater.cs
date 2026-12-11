@@ -5,9 +5,9 @@ namespace WiimControl;
 
 sealed record HomeTheaterMember(string Uuid, string Name, int Channel);
 
-sealed record HomeTheaterDevice(string Ip, string Uuid, string Name, string Project, bool CanBeFront);
+sealed record HomeTheaterDevice(string Ip, string Uuid, string Name, string Project, bool CanBeFront, int? GroupCapability = null);
 
-sealed record HomeTheaterState(bool Supported, List<HomeTheaterMember> Members, bool Active, List<HomeTheaterDevice> Devices);
+sealed record HomeTheaterState(bool Supported, List<HomeTheaterMember> Members, bool Active, List<HomeTheaterDevice> Devices, int? NetworkType = null);
 
 sealed partial class WiimController
 {
@@ -56,7 +56,8 @@ sealed partial class WiimController
             string? status = await SendToDeviceAsync(d.Ip, "getStatusEx").ConfigureAwait(false);
             if (status == null) return null;
             string project = JsonField(status, "project") ?? string.Empty;
-            return new HomeTheaterDevice(d.Ip, JsonField(status, "uuid") ?? d.Uuid, d.Name, project, CanBeHomeTheaterFront(project));
+            int? capability = int.TryParse(JsonField(status, "wmrm_capability"), out int bits) ? bits : null;
+            return new HomeTheaterDevice(d.Ip, JsonField(status, "uuid") ?? d.Uuid, d.Name, project, CanBeHomeTheaterFront(project), capability);
         })).ConfigureAwait(false);
         return devices.OfType<HomeTheaterDevice>().Where(d => d.Uuid.Length > 0).ToList();
     }
@@ -71,7 +72,7 @@ sealed partial class WiimController
             .Where(m => m.Uuid.Length > 0)
             .ToList() ?? [];
         bool active = group != null && groups["current_group_id"]?.ToString() == group["group_id"]?.ToString();
-        return new HomeTheaterState(true, members, active, devices);
+        return new HomeTheaterState(true, members, active, devices, SupportsDirectSurround(frontIp, members, devices) ? SurroundNetworkType(group) ?? 0 : null);
     }
 
     internal async Task<bool> SetHomeTheaterAsync(string frontIp, IReadOnlyList<(HomeTheaterDevice Device, int Channel)> members)
@@ -101,9 +102,15 @@ sealed partial class WiimController
         group["group_type"] = HomeTheaterGroupType;
         group["channel"] = 0;
         group["update_time"] = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var earlier = (group["slavelist"] as JsonArray)?.OfType<JsonObject>().ToList() ?? [];
+        bool direct = SurroundNetworkType(group) == DirectSurround;
+        string AddressOf(HomeTheaterDevice device) =>
+            direct && earlier.FirstOrDefault(s => SameDeviceId(s["uuid"]?.ToString() ?? string.Empty, device.Uuid))?["ipv4"]?.ToString() is { Length: > 0 } kept
+                ? kept
+                : device.Ip;
         group["slavelist"] = new JsonArray(members.Select(m => (JsonNode)new JsonObject
         {
-            ["name"] = m.Device.Name, ["uuid"] = m.Device.Uuid, ["ipv4"] = m.Device.Ip, ["channel"] = m.Channel
+            ["name"] = m.Device.Name, ["uuid"] = m.Device.Uuid, ["ipv4"] = AddressOf(m.Device), ["channel"] = m.Channel
         }).ToArray());
         groups["updater"] = "WiimControl";
         if (!CommandSucceeded(await PostCommandAsync(frontIp, "multiroom:savenamegrouplist:" + groups.ToJsonString()).ConfigureAwait(false))) return false;
@@ -111,7 +118,7 @@ sealed partial class WiimController
         var activate = new JsonObject
         {
             ["group_id"] = group["group_id"]?.ToString(),
-            ["slavelist"] = new JsonArray(members.Select(m => (JsonNode)new JsonObject { ["ipv4"] = m.Device.Ip, ["uuid"] = m.Device.Uuid }).ToArray())
+            ["slavelist"] = new JsonArray(members.Select(m => (JsonNode)new JsonObject { ["ipv4"] = AddressOf(m.Device), ["uuid"] = m.Device.Uuid }).ToArray())
         };
         if (!CommandSucceeded(await SendToDeviceAsync(frontIp, "multiroom:setcurrentnamegroup:" + activate.ToJsonString()).ConfigureAwait(false))) return false;
         await RestoreOwnGroupsAsync(previous.Except(members.Select(m => m.Device.Uuid), StringComparer.OrdinalIgnoreCase).ToList()).ConfigureAwait(false);

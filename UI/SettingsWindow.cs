@@ -385,6 +385,13 @@ sealed partial class WiimController
             var radio = new RadioPage(this);
             Reloaded += radio.FillDevices;
             var radioPage = new LazyPage(radio.Build);
+            var radioNav = Nav("Radio", Icons.Radio, radioPage);
+            var plex = new PlexPage(this);
+            Reloaded += plex.FillDevices;
+            var plexPage = new LazyPage(plex.Build);
+            _plexPage = plexPage;
+            _plexNav = Nav("Plex", Icons.Plex, plexPage);
+            _plexNav.IsVisible = _owner.PlexEnabled;
             var recent = new RecentPage(this);
             Reloaded += recent.FillDevices;
             var recentPage = new LazyPage(recent.Build);
@@ -449,9 +456,10 @@ sealed partial class WiimController
             var sidebarItems = new StackPanel();
             sidebarItems.Children.Add(NavSection("Devices", NavGroup(Nav("Devices", Icons.Speaker, devicesPage), Nav("Multiroom", Icons.Link, multiroomPage),
                 Nav("Presets", Icons.Star, presetsPage))));
-            sidebarItems.Children.Add(NavSection("Music", NavGroup(
-                Nav("Library", Icons.Library, libraryPage), _spotifyNav, _tidalNav, _deezerNav, Nav("Radio", Icons.Radio, radioPage), Nav("Queue", Icons.Queue, queuePage),
-                Nav("Recent", Icons.History, recentPage), Nav("Services", Icons.Cast, streamingPage))));
+            sidebarItems.Children.Add(NavSection("Library", NavGroup(
+                Nav("Browse", Icons.Library, libraryPage), Nav("Queue", Icons.Queue, queuePage), Nav("Recent", Icons.History, recentPage))));
+            sidebarItems.Children.Add(NavSection("Music Services", NavGroup(
+                _spotifyNav, _tidalNav, _deezerNav, _plexNav, radioNav, Nav("Services", Icons.Cast, streamingPage))));
             sidebarItems.Children.Add(NavSection("Audio", NavGroup(
                 Nav("Equalizer", Icons.Equalizer, eqPage), Nav("RoomFit", Icons.Room, roomFitPage), Nav("Output", Icons.Output, outputPage), Nav("Inputs", Icons.Input, inputsPage),
                 Nav(SubwooferPage.SectionHighPass, Icons.HighPass, subwooferPage, SubwooferPage.SectionHighPass), Nav("Dynamic-EQ", Icons.Volume, loudnessPage),
@@ -548,19 +556,31 @@ sealed partial class WiimController
             UpdateMinimumWidth();
         }
 
-        private static Border NavGroup(params Button[] items)
+        private static Border NavGroup(params Button?[] buttons)
         {
+            var items = buttons.OfType<Button>().ToArray();
             var list = new StackPanel();
+            var separators = new Border[items.Length];
+            void Update()
+            {
+                bool before = false;
+                for (int i = 0; i < items.Length; i++)
+                {
+                    separators[i].IsVisible = before && items[i].IsVisible;
+                    before |= items[i].IsVisible;
+                }
+            }
             for (int i = 0; i < items.Length; i++)
             {
-                if (i > 0)
-                {
-                    var separator = new Border { Classes = { "navseparator" } };
-                    separator.Bind(IsVisibleProperty, items[i].GetObservable(IsVisibleProperty));
-                    list.Children.Add(separator);
-                }
+                separators[i] = new Border { Classes = { "navseparator" } };
+                if (i > 0) list.Children.Add(separators[i]);
                 list.Children.Add(items[i]);
+                items[i].PropertyChanged += (_, e) =>
+                {
+                    if (e.Property == IsVisibleProperty) Update();
+                };
             }
+            Update();
             return new Border { Classes = { "navgroup" }, Child = list };
         }
 
@@ -673,6 +693,17 @@ sealed partial class WiimController
             bool on = _owner.DeezerEnabled;
             _deezerNav.IsVisible = on;
             if (!on && _deezerPage is { IsVisible: true } && _libraryPage != null) ShowPage(_libraryPage);
+        }
+
+        private Button? _plexNav;
+        private Control? _plexPage;
+
+        internal void OnPlexEnabledChanged()
+        {
+            if (_plexNav == null) return;
+            bool on = _owner.PlexEnabled;
+            _plexNav.IsVisible = on;
+            if (!on && _plexPage is { IsVisible: true } && _libraryPage != null) ShowPage(_libraryPage);
         }
 
         internal void OnTidalEnabledChanged()

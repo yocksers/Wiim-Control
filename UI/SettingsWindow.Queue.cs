@@ -117,7 +117,7 @@ sealed partial class WiimController
                 if (view.Kind == QueueKind.None || count == 0)
                 {
                     _status.Text = string.Empty;
-                    _rows.Children.Add(Muted("What the device plays now has no queue. Play an album or folder from the Library page, a Roon album, or a " +
+                    _rows.Children.Add(Muted("What the device plays now has no queue. Play an album or folder from the Browse page, a Roon album, or a " +
                                                   "Lyrion playlist, to see and change what plays next. Spotify, AirPlay and the inputs have no queue here."));
                     return;
                 }

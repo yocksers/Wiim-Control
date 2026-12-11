@@ -58,6 +58,7 @@ sealed partial class WiimController
             {
                 _librarySearchCheck++;
                 _librarySearchRow.IsVisible = false;
+                HideLibraryViews();
                 ClearLibraryRows();
                 _libraryPath.Clear();
                 UpdateLibraryCrumbs();

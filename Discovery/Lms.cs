@@ -149,6 +149,7 @@ static class Lms
             "genre" => AlbumQuery("genre_id:" + value),
             "year" => AlbumQuery("year:" + value),
             "album" => TrackQuery("album_id:" + value),
+            "tracks" => ["titles", s, c, "tags:adlJ", "sort:title"],
             "folder" => ["musicfolder", s, c, "folder_id:" + value],
             "playlist" => ["playlists", "tracks", s, c, "tags:adlJ", "playlist_id:" + value],
             _ => null
@@ -212,8 +213,8 @@ static class Lms
                     else if (type == "track") entries.Add(Track(server, Str(f, "id"), title, "", "", Str(f, "coverid"), 0));
                 }
                 break;
-            case "album" or "playlist":
-                foreach (var tr in Loop(kind == "album" ? "titles_loop" : "playlisttracks_loop"))
+            case "album" or "tracks" or "playlist":
+                foreach (var tr in Loop(kind == "playlist" ? "playlisttracks_loop" : "titles_loop"))
                     entries.Add(Track(server, Str(tr, "id"), Str(tr, "title"), Str(tr, "artist"), Str(tr, "album"), Str(tr, "artwork_track_id"),
                         double.TryParse(Str(tr, "duration"), NumberStyles.Float, CultureInfo.InvariantCulture, out double d) ? d : 0));
                 break;

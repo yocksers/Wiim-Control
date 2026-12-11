@@ -91,12 +91,11 @@ sealed partial class WiimController
                 var btnAddEmby = Pill("Add Emby/Jellyfin");
                 ToolTip.SetTip(btnAddEmby, "Play music from an Emby or Jellyfin server, at home or on the internet");
                 btnAddEmby.Click += async (_, _) => await AddEmbyServerAsync();
-                ToolTip.SetTip(_btnAddPlex, "Sign in with your Plex account and play music from your Plex Media Server");
-                _btnAddPlex.Click += async (_, _) => await AddPlexAsync();
                 ToolTip.SetTip(_btnRemoveShare, "Remove this server or shared folder from the list");
                 _btnRemoveShare.Click += async (_, _) => await RemoveLibraryServerAsync();
                 _btnRemoveShare.IsVisible = false;
                 BuildUsbDriveButton();
+                BuildLibraryViewControls();
                 _cboLibraryServer.SelectionChanged += async (_, _) =>
                 {
                     _btnRemoveShare.IsVisible = RemovableServer;
@@ -126,7 +125,7 @@ sealed partial class WiimController
                 var actions = new StackPanel
                 {
                     Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center,
-                    Children = { _btnLibraryPlayAll, refresh }
+                    Children = { _cboLibraryView, _cboLibrarySort, _btnLibraryPlayAll, refresh }
                 };
                 Grid.SetColumn(actions, 1);
                 top.Children.Add(actions);
@@ -150,7 +149,7 @@ sealed partial class WiimController
                 window.HostLibraryPlayer(body, 3);
 
                 HookRoonStatus();
-                var page = window.Page("Library", _lblLibraryStatus, [window.AppFullScreenButton(), window.IdleBigPlayerButton(), btnFind, btnAddShare, btnAddEmby, _btnAddPlex, _btnRemoveShare, _btnUsbDrive], body,
+                var page = window.Page("Browse", _lblLibraryStatus, [window.AppFullScreenButton(), window.IdleBigPlayerButton(), btnFind, btnAddShare, btnAddEmby, _btnRemoveShare, _btnUsbDrive], body,
                     scroll: false, subtitleBelow: true, secondRow: [_cboLibraryAmp, _cboLibraryServer]);
                 page.PropertyChanged += async (_, e) =>
                 {
@@ -172,8 +171,10 @@ sealed partial class WiimController
             private static int LibraryPageSizeOf(MediaServer server) => server.IsShare ? int.MaxValue : LibraryPageSize;
 
             private Task<BrowsePage?> BrowseLibraryAsync(MediaServer server, string id, int start, int count, bool fresh = false) =>
-                !server.IsRoon && IsLibrarySearch(id) ? SearchLibraryPageAsync(server, id[LibrarySearchPrefix.Length..], start, count, fresh)
+                !server.IsRoon && ParseSortedLibraryId(id) is { Sort: not LibrarySort.Server } sorted ? SortedLibraryPageAsync(server, sorted.Sort, sorted.Id, start, count, fresh)
+                : !server.IsRoon && IsLibrarySearch(id) ? SearchLibraryPageAsync(server, id[LibrarySearchPrefix.Length..], start, count, fresh)
                 : server.IsRoon ? window._owner.RoonBrowseAsync(RoonPath, start, count)
+                : LibraryViewOf(id) is { } view ? window._owner.BrowseLibraryViewAsync(server, view, start, count)
                 : server.IsShare ? window._owner.BrowseShareAsync(server, id, start, count, fresh)
                 : server.IsEmbyJellyfin ? window._owner.BrowseEmbyAsync(server, id, start, count)
                 : server.IsPlex ? window._owner.BrowsePlexAsync(server, id, start, count)
@@ -202,7 +203,7 @@ sealed partial class WiimController
                         .ToList();
                     window._owner._mediaServers = servers;
                 }
-                servers = await WithUsbDrivesAsync(window._owner.ShareServers.Concat(window._owner.EmbyServers).Concat(window._owner.PlexServers).Concat(servers).ToList());
+                servers = await WithUsbDrivesAsync(window._owner.ShareServers.Concat(window._owner.EmbyServers).Concat(servers).ToList());
                 string selected = SelectedLibraryServer?.Udn ?? window._owner.LibraryServer;
                 _libraryFilling = true;
                 _cboLibraryServer.Items.Clear();
@@ -217,6 +218,7 @@ sealed partial class WiimController
                 {
                     _librarySearchCheck++;
                     _librarySearchRow.IsVisible = false;
+                    HideLibraryViews();
                     ClearLibraryRows();
                     _libraryPath.Clear();
                     UpdateLibraryCrumbs();
@@ -224,8 +226,8 @@ sealed partial class WiimController
                     _libraryRows.Children.Add(Muted(
                         "No music servers were found on your network. Start a DLNA/UPnP media server, for example Windows Media Player " +
                         "media streaming, MinimServer, Plex, Jellyfin or a NAS media server, a Lyrion Music Server or Roon, and click Find servers. " +
-                        "You can also click Add shared folder to play music from a shared network folder, Add Emby/Jellyfin to sign in to an Emby or Jellyfin server, " +
-                        "or Add Plex to sign in with your Plex account."));
+                        "You can also click Add shared folder to play music from a shared network folder, or Add Emby/Jellyfin to sign in to an Emby or Jellyfin server. " +
+                        "Plex has its own page under Music Services."));
                     return;
                 }
                 window._owner.SetLibraryServer(server.Udn);
@@ -241,6 +243,8 @@ sealed partial class WiimController
                 }
                 if (server.IsRoon) window._owner.UseRoonCore(server.ContentDirectoryUrl);
                 _ = ShowLibrarySearchAsync(server);
+                _ = ShowLibraryViewsAsync(server);
+                _librarySorted.Clear();
                 _libraryPath.Clear();
                 _libraryPlaces.Clear();
                 _libraryPath.Add(("0", server.Name));
@@ -280,7 +284,7 @@ sealed partial class WiimController
                 UpdateLibraryCrumbs();
                 _lblLibraryStatus.Text = "Loading…";
                 int count = Math.Max(LibraryPageSizeOf(server), place?.Loaded ?? 0);
-                var page = await BrowseLibraryAsync(server, _libraryPath[^1].Id, 0, count, fresh);
+                var page = await BrowseLibraryAsync(server, CurrentLibraryFolderId, 0, count, fresh);
                 if (version != _libraryFolderVersion) return;
 
                 _libraryLoadFailed = page == null;
@@ -357,7 +361,7 @@ sealed partial class WiimController
                 {
                     while (_libraryEntries.Count < place.Loaded && _libraryEntries.Count < _libraryTotal)
                     {
-                        var more = await BrowseLibraryAsync(server, _libraryPath[^1].Id, _libraryEntries.Count, LibraryPageSizeOf(server));
+                        var more = await BrowseLibraryAsync(server, CurrentLibraryFolderId, _libraryEntries.Count, LibraryPageSizeOf(server));
                         if (version != _libraryFolderVersion || more == null) return;
                         _libraryTotal = more.Entries.Count == 0 ? _libraryEntries.Count : more.Total;
                         AddLibraryEntries(more.Entries);
@@ -395,7 +399,7 @@ sealed partial class WiimController
                 _btnLibraryMore.Content = "Loading more…";
                 try
                 {
-                    var page = await BrowseLibraryAsync(server, _libraryPath[^1].Id, _libraryEntries.Count, LibraryPageSizeOf(server));
+                    var page = await BrowseLibraryAsync(server, CurrentLibraryFolderId, _libraryEntries.Count, LibraryPageSizeOf(server));
                     if (version != _libraryFolderVersion) return;
                     if (page == null)
                     {

@@ -9,26 +9,70 @@ sealed partial class WiimController
 {
     private sealed partial class SettingsWindow
     {
-        private const double LibraryPlayerWidth = 760;
-        private const double LibraryPlayButtonSize = 44;
-        private const double LibrarySideButtonSlot = 44;
-        private const double LibraryVolumeWidth = 210;
-        private const double LibraryArtSize = 64;
+        private const double LibraryArtSize = 48;
+        private const double LibraryPlayButtonSize = 38;
+        private const double LibraryVolumeSliderWidth = 120;
 
-        private static Control WithArt(ArtworkView art, Control player)
+        private static (Button Button, PathIcon Icon) BarButton(StreamGeometry geometry, string tip)
+        {
+            var (button, icon) = IconButton(geometry);
+            button.VerticalAlignment = VerticalAlignment.Center;
+            ToolTip.SetTip(button, tip);
+            return (button, icon);
+        }
+
+        private static (Button Button, PathIcon Icon) BarPlayButton()
+        {
+            var icon = new PathIcon
+            {
+                Data = Icons.Play, Width = LibraryPlayButtonSize * 0.42, Height = LibraryPlayButtonSize * 0.42, Foreground = Palette.Window,
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+            };
+            Icons.SetPlayPause(icon, false);
+            var button = new Button
+            {
+                Content = icon, Width = LibraryPlayButtonSize, Height = LibraryPlayButtonSize, CornerRadius = new CornerRadius(LibraryPlayButtonSize / 2),
+                Background = Palette.Text, Padding = new Thickness(0), VerticalAlignment = VerticalAlignment.Center,
+                HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center
+            };
+            ToolTip.SetTip(button, "Play or pause");
+            return (button, icon);
+        }
+
+        private static Control BarVolume(VolumeControls volume, string tip)
+        {
+            volume.Slider.Width = LibraryVolumeSliderWidth;
+            volume.Slider.MinWidth = 0;
+            volume.Slider.Margin = new Thickness(4, 0, 6, 0);
+            volume.Value.MinWidth = 26;
+            volume.Value.TextAlignment = TextAlignment.Left;
+            var row = VolumeRow(volume);
+            row.Margin = new Thickness(12, 0, 0, 0);
+            row.VerticalAlignment = VerticalAlignment.Center;
+            ToolTip.SetTip(row, tip);
+            return row;
+        }
+
+        private static Control PlayerBarLayout(ArtworkView art, TextBlock title, TextBlock artist, StackPanel controls)
         {
             art.Width = art.Height = LibraryArtSize;
-            art.PlaceholderSize = 26;
+            art.PlaceholderSize = 20;
+            art.CornerRadius = new CornerRadius(4);
             art.VerticalAlignment = VerticalAlignment.Center;
-            art.Margin = new Thickness(0, 0, 16, 0);
-            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), MaxWidth = LibraryPlayerWidth + LibraryVolumeWidth + LibraryArtSize + 16 };
-            grid.Children.Add(art);
-            Grid.SetColumn(player, 1);
-            grid.Children.Add(player);
+            var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0), Children = { title, artist } };
+            controls.Orientation = Orientation.Horizontal;
+            controls.Spacing = 6;
+            controls.VerticalAlignment = VerticalAlignment.Center;
+            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Children = { art, words, controls } };
+            Grid.SetColumn(words, 1);
+            Grid.SetColumn(controls, 2);
             return grid;
         }
 
-        private readonly Border _libraryPlayer = new() { IsVisible = false, Margin = new Thickness(0, 12, 12, 0), Padding = new Thickness(16, 10, 16, 12) };
+        private readonly Border _libraryPlayer = new()
+        {
+            IsVisible = false, Background = Palette.Card, CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 8), Margin = new Thickness(0, 12, 12, 0)
+        };
         private Control? _libraryPage;
         private string? _libraryPlayerKey;
         private string? _libraryPlayerIp;
@@ -99,72 +143,42 @@ sealed partial class WiimController
 
         private Control BuildLibraryPlayer(string ip)
         {
-            _libraryPlayer.Classes.Set("card", true);
-            (Button Button, PathIcon Icon) Side(StreamGeometry geometry, double size)
-            {
-                var (button, icon) = IconButton(geometry);
-                icon.Width = icon.Height = size;
-                button.VerticalAlignment = VerticalAlignment.Center;
-                return (button, icon);
-            }
-            var (shuffle, shuffleIcon) = Side(Icons.Shuffle, 20);
-            var (repeat, repeatIcon) = Side(Icons.Repeat, 20);
-            var (previous, _) = Side(Icons.Previous, 24);
-            var (next, _) = Side(Icons.Next, 24);
-            var playPauseIcon = new PathIcon { Data = Icons.Play, Width = 18, Height = 18, Foreground = Palette.Window };
-            Icons.SetPlayPause(playPauseIcon, false);
-            var playPause = new Button
-            {
-                Content = playPauseIcon, Width = LibraryPlayButtonSize, Height = LibraryPlayButtonSize, CornerRadius = new CornerRadius(LibraryPlayButtonSize / 2),
-                Background = Palette.Text, Padding = new Thickness(0), Margin = new Thickness(14, 0),
-                HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center
-            };
-            ToolTip.SetTip(shuffle, "Shuffle");
-            ToolTip.SetTip(previous, "Previous");
-            ToolTip.SetTip(playPause, "Play or pause");
-            ToolTip.SetTip(next, "Next");
-            ToolTip.SetTip(repeat, "Repeat");
+            var (shuffle, shuffleIcon) = BarButton(Icons.Shuffle, "Shuffle");
+            var (previous, _) = BarButton(Icons.Previous, "Previous");
+            var (playPause, playPauseIcon) = BarPlayButton();
+            var (next, _) = BarButton(Icons.Next, "Next");
+            var (repeat, repeatIcon) = BarButton(Icons.Repeat, "Repeat");
+            var (queue, _) = BarButton(Icons.Queue, "Up next");
             shuffle.IsVisible = repeat.IsVisible = false;
             shuffle.Click += async (_, _) => await ToggleShuffleAsync(ip);
             repeat.Click += async (_, _) => await CycleRepeatAsync(ip);
             previous.Click += async (_, _) => await TransportAsync(ip, "prev");
             playPause.Click += async (_, _) => await TransportAsync(ip, "onepause");
             next.Click += async (_, _) => await TransportAsync(ip, "next");
-
-            Border Slot(Control button) => new() { Width = LibrarySideButtonSlot, Child = button, Margin = new Thickness(6, 0) };
-            var buttons = new StackPanel
+            queue.Click += (_, _) =>
             {
-                Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center,
-                Children = { Slot(shuffle), Slot(previous), playPause, Slot(next), Slot(repeat) }
+                if (_queuePage != null) ShowPage(_queuePage);
             };
+            queue.IsVisible = _queuePage != null;
+
             var positionRow = BuildPositionRow(ip, out var position, out var elapsed, out var total);
-            positionRow.Margin = default;
             _libraryVolume = CreateVolumeControls(ip);
-            var volumeRow = VolumeRow(_libraryVolume);
-            volumeRow.Margin = new Thickness(24, 0, 0, 0);
-            volumeRow.Width = LibraryVolumeWidth;
-            volumeRow.VerticalAlignment = positionRow.VerticalAlignment = VerticalAlignment.Center;
-            ToolTip.SetTip(volumeRow, "Volume");
-            var sliders = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 8, 0, 0), MinHeight = 32 };
-            sliders.Children.Add(positionRow);
-            Grid.SetColumn(volumeRow, 1);
-            sliders.Children.Add(volumeRow);
+            var volumeRow = BarVolume(_libraryVolume, $"Volume of {DeviceName(ip)}");
+            var buttons = new StackPanel { Children = { shuffle, previous, playPause, next, repeat, queue } };
+            var controls = new StackPanel { Children = { buttons, volumeRow } };
+            buttons.Orientation = Orientation.Horizontal;
+            buttons.Spacing = 6;
 
             var art = new ArtworkView();
             HookCoverOpen(art, ip);
             var title = new ScrollingText { FontWeight = FontWeight.SemiBold };
             var artist = new ScrollingText { Classes = { "muted", "small" } }.HideWhenEmpty();
-            var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 16, 0), Children = { title, artist } };
-            var top = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,*") };
-            top.Children.Add(info);
-            Grid.SetColumn(buttons, 1);
-            top.Children.Add(buttons);
             var detail = new TextBlock();
             var playing = new PlayingIndicator();
             _libraryPlayerControls = new NowPlayingControls(art, title, artist, detail, playing, playPause, playPauseIcon, previous, next,
                 shuffle, shuffleIcon, repeat, repeatIcon, positionRow, position, elapsed, total);
-            buttons.IsEnabled = positionRow.IsEnabled = volumeRow.IsEnabled = !_owner.IsDeviceLocked(ip);
-            return WithArt(art, new StackPanel { Children = { top, sliders } });
+            buttons.IsEnabled = volumeRow.IsEnabled = !_owner.IsDeviceLocked(ip);
+            return PlayerBarLayout(art, title, artist, controls);
         }
 
         private void ApplyLibraryPlayer(string ip)

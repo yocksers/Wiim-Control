@@ -52,7 +52,7 @@ sealed partial class WiimController
                 var added = await window._owner.AddToQueueAsync(target, server, tracks, next);
                 if (added == null)
                 {
-                    await PlayLibraryTracksAsync(ip, new PlaySource(server, entry.IsContainer ? entry.Id : _libraryPath[^1].Id,
+                    await PlayLibraryTracksAsync(ip, new PlaySource(server, entry.IsContainer ? entry.Id : CurrentLibraryFolderId,
                         entry.IsContainer ? entry.Title : _libraryPath[^1].Title, entry.IsContainer ? 0 : index, entry.ArtUrl), tracks, 0, _lblLibraryStatus);
                     return;
                 }
@@ -128,19 +128,21 @@ sealed partial class WiimController
             private Task<bool> PlayHereAsync(PlaySource source, List<MediaEntry> tracks, int start) =>
                 OnComputer ? PlayLocallyAsync(source, tracks, start) : PlayLibraryTracksAsync(AmpOf(_cboLibraryAmp), source, tracks, start, _lblLibraryStatus);
 
-            private async Task<bool> PlayLocallyAsync(PlaySource source, List<MediaEntry> tracks, int start)
+            private Task<bool> PlayLocallyAsync(PlaySource source, List<MediaEntry> tracks, int start) => PlayOnComputerAsync(source, tracks, start, _lblLibraryStatus);
+
+            public async Task<bool> PlayOnComputerAsync(PlaySource source, List<MediaEntry> tracks, int start, TextBlock status)
             {
                 if (tracks.Count == 0 || !await ComputerCanPlayAsync(source.Server)) return false;
                 var queue = tracks.Take(MaxQueueTracks).Select(ToLocalTrack).ToList();
                 start = Math.Clamp(start, 0, queue.Count - 1);
                 if (!window._owner.PlayLocally(queue, start))
                 {
-                    UpdateLibraryStatus();
+                    ResetStatus(status);
                     await Dialogs.MessageAsync(window, "Windows couldn't start the player on this computer.", window._scale);
                     return false;
                 }
                 AddLibraryRecent(source, queue, start);
-                _lblLibraryStatus.Text = $"Playing {queue[start].Title} on this computer";
+                status.Text = $"Playing {queue[start].Title} on this computer";
                 return true;
             }
 
@@ -198,12 +200,12 @@ sealed partial class WiimController
                 else
                 {
                     _lblLibraryStatus.Text = "Loading tracks…";
-                    var page = await BrowseLibraryAsync(server, _libraryPath[^1].Id, index, MaxQueueTracks);
+                    var page = await BrowseLibraryAsync(server, CurrentLibraryFolderId, index, MaxQueueTracks);
                     tracks = page?.Entries.Where(e => e.IsAudio).ToList() ?? [];
                     start = 0;
                 }
                 var folder = _libraryPath[^1];
-                await PlayHereAsync(new PlaySource(server, folder.Id, folder.Title, index, string.Empty), tracks, start);
+                await PlayHereAsync(new PlaySource(server, CurrentLibraryFolderId, folder.Title, index, string.Empty), tracks, start);
             }
 
             private async Task PlayLibraryContainerAsync(MediaEntry folder)

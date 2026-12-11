@@ -14,7 +14,7 @@ static class Upnp
     private const string ContentDirectoryService = "urn:schemas-upnp-org:service:ContentDirectory:1";
     private const string MediaServerType = "urn:schemas-upnp-org:device:MediaServer:1";
 
-    public static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
+    public static readonly HttpClient Http = new(new DeviceRoutes.Handler(new HttpClientHandler())) { Timeout = TimeSpan.FromSeconds(15) };
 
     public static async Task<XElement?> CallAsync(string controlUrl, string service, string action, params (string Name, string Value)[] args)
     {
@@ -174,12 +174,25 @@ static class Upnp
         return response?.Elements().FirstOrDefault(e => e.Name.LocalName == "SearchCaps")?.Value.Trim();
     }
 
-    public static async Task<BrowsePage?> SearchAsync(MediaServer server, string criteria, int start, int count)
+    public static async Task<string?> SortCapabilitiesAsync(MediaServer server)
+    {
+        var response = await CallAsync(server.ContentDirectoryUrl, ContentDirectoryService, "GetSortCapabilities").ConfigureAwait(false);
+        return response?.Elements().FirstOrDefault(e => e.Name.LocalName == "SortCaps")?.Value.Trim();
+    }
+
+    private static bool HasCapability(string caps, string property) =>
+        caps.Trim() == "*" || caps.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Contains(property, StringComparer.OrdinalIgnoreCase);
+
+    internal static bool SearchesClass(string caps) => HasCapability(caps, "upnp:class");
+
+    internal static bool SortsBy(string caps, string property) => HasCapability(caps, property);
+
+    public static async Task<BrowsePage?> SearchAsync(MediaServer server, string criteria, int start, int count, string sort = "")
     {
         var response = await CallAsync(server.ContentDirectoryUrl, ContentDirectoryService, "Search",
             ("ContainerID", "0"), ("SearchCriteria", criteria), ("Filter", "*"),
             ("StartingIndex", start.ToString(System.Globalization.CultureInfo.InvariantCulture)),
-            ("RequestedCount", count.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("SortCriteria", "")).ConfigureAwait(false);
+            ("RequestedCount", count.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("SortCriteria", sort)).ConfigureAwait(false);
         return ReadPage(response, start);
     }
 
