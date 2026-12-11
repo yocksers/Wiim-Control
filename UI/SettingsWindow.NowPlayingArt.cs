@@ -81,7 +81,7 @@ sealed partial class WiimController
             foreach (var (art, _) in _npArtShapes) art.Fill = artFill;
             _npFadeFromEmpty = previous == null;
             var style = NpStyle;
-            _npFlip = flip && previous != null && (style is NowPlayingStyle.Cover or NowPlayingStyle.BigVinyl or NowPlayingStyle.Gatefold || IsVuStyle(style) || IsAnalyzer(style) || IsAmbient(style));
+            _npFlip = flip && previous != null && (style is NowPlayingStyle.Cover or NowPlayingStyle.BigVinyl or NowPlayingStyle.Gatefold or NowPlayingStyle.Split || IsVuStyle(style) || IsAnalyzer(style) || IsAmbient(style));
             _npSwap = flip && previous != null && style is NowPlayingStyle.Vinyl or NowPlayingStyle.Cassette or NowPlayingStyle.Cd;
             _npFadeStart = DateTime.UtcNow;
             if (style == NowPlayingStyle.Mascot && flip && fade && previous != null && _npOverlay.IsVisible)
@@ -209,7 +209,7 @@ sealed partial class WiimController
             {
                 double angle = eased * 180;
                 bool front = angle < 90;
-                _npCoverFlip.AngleY = _npAmbientFlip.AngleY = _npBigDiscFlip.AngleY = front ? angle : angle - 180;
+                _npCoverFlip.AngleY = _npAmbientFlip.AngleY = _npBigDiscFlip.AngleY = _npSplitFlip.AngleY = front ? angle : angle - 180;
                 _npCoverOld.Opacity = front ? 1 : 0;
                 foreach (var (_, faded) in _npArtShapes) faded.Opacity = _npCoverOld.Opacity;
                 BlendBackdrops(old);
@@ -227,7 +227,7 @@ sealed partial class WiimController
             _npFadeTimer.Stop();
             bool swapped = _npSwap || _npFlip;
             _npFlip = _npSwap = false;
-            _npCoverFlip.AngleY = _npAmbientFlip.AngleY = _npBigDiscFlip.AngleY = _npCaseFlip.AngleY = 0;
+            _npCoverFlip.AngleY = _npAmbientFlip.AngleY = _npBigDiscFlip.AngleY = _npCaseFlip.AngleY = _npSplitFlip.AngleY = 0;
             _npDiscSlide.X = _npSheenSlide.X = _npCassetteSlide.X = _npCdSlide.X = 0;
             _npDisc.Opacity = _npSheen.Opacity = _npCassette.Opacity = _npCd.Opacity = 1;
             if (swapped) UpdateStageMotion();

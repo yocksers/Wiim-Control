@@ -27,6 +27,8 @@ sealed partial class WiimController
             Stretch = Stretch.Uniform, Margin = SplitControlsMargin, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom
         };
 
+        private readonly Rotate3DTransform _npSplitFlip = new() { Depth = 2600 };
+
         private static bool IsSplit(NowPlayingStyle style) => style == NowPlayingStyle.Split;
 
         private void BuildSplit()
@@ -34,7 +36,7 @@ sealed partial class WiimController
             var art = new Rectangle { Fill = Palette.Input };
             var old = new Rectangle { Opacity = 0, IsHitTestVisible = false };
             _npArtShapes.Add((art, old));
-            _npSplit.Children.Add(new Panel { ClipToBounds = true, Children = { art, old } });
+            _npSplit.Children.Add(new Panel { ClipToBounds = true, Children = { new Panel { RenderTransform = _npSplitFlip, Children = { art, old } } } });
             _npSplitRight.Child = new StackPanel { Width = SplitColumnWidth, Children = { _npSplitClock, _npSplitText, AlbumDetailsBox() } };
             _npSplitBottom.Child = _npSplitRows;
             ApplySplitClock();
