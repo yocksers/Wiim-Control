@@ -36,6 +36,7 @@ sealed partial class WiimController
             Background = new SolidColorBrush(Color.FromArgb(0x66, 0, 0, 0)), Transitions = FadeTransitions()
         };
         private readonly DispatcherTimer _npIdleTimer = new() { Interval = TimeSpan.FromSeconds(3) };
+        private readonly DispatcherTimer _npTopTimer = new();
         private readonly Image _npBackdrop = new() { Stretch = Stretch.UniformToFill };
         private readonly Image _npBackdropOld = new() { Stretch = Stretch.UniformToFill, Opacity = 0 };
         private readonly Image _npCover = new() { Stretch = Stretch.UniformToFill };
@@ -200,8 +201,9 @@ sealed partial class WiimController
             _npFadeTimer.Host = _npOverlay;
             _npFadeTimer.Tick += (_, _) => StepArtFade();
             _npIdleTimer.Tick += (_, _) => HideNowPlayingControls();
-            _npOverlay.PointerMoved += (_, _) => WakeNowPlaying();
-            _npOverlay.AddHandler(PointerPressedEvent, (_, _) => WakeNowPlaying(), RoutingStrategies.Tunnel, handledEventsToo: true);
+            _npTopTimer.Tick += (_, _) => HideNowPlayingTopBar();
+            _npOverlay.PointerMoved += (_, e) => OnNowPlayingPointer(e);
+            _npOverlay.AddHandler(PointerPressedEvent, (_, e) => OnNowPlayingPointer(e), RoutingStrategies.Tunnel, handledEventsToo: true);
             return _npOverlay;
         }
 
@@ -505,6 +507,7 @@ sealed partial class WiimController
             ClearLyrics();
             _npLyricsStatus = null;
             _npIdleTimer.Stop();
+            _npTopTimer.Stop();
             _npTopBar.Opacity = 1;
             ShowNowPlayingArt(null, fade: false);
         }

@@ -97,19 +97,49 @@ sealed partial class WiimController
             new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(400) }
         ];
 
+        private const double TopBarZone = 80;
+        private static readonly TimeSpan TopBarLinger = TimeSpan.FromMilliseconds(800);
+        private static readonly TimeSpan TopBarShown = TimeSpan.FromSeconds(3);
+
         private void WakeNowPlaying()
         {
-            _npTopBar.Opacity = _npAmbientControls.Opacity = 1;
+            ShowNowPlayingTopBar(TopBarShown);
+            WakeNowPlayingControls();
+        }
+
+        private void WakeNowPlayingControls()
+        {
+            _npAmbientControls.Opacity = 1;
             _npIdleTimer.Stop();
             _npIdleTimer.Start();
+        }
+
+        private void ShowNowPlayingTopBar(TimeSpan shown)
+        {
+            _npTopBar.Opacity = 1;
+            _npTopTimer.Stop();
+            _npTopTimer.Interval = shown;
+            _npTopTimer.Start();
+        }
+
+        private void OnNowPlayingPointer(PointerEventArgs e)
+        {
+            WakeNowPlayingControls();
+            if (e.GetPosition(_npOverlay).Y <= TopBarZone) ShowNowPlayingTopBar(TopBarLinger);
+        }
+
+        private void HideNowPlayingTopBar()
+        {
+            if (_npTopBar.IsPointerOver || _npBrightnessFlyout.IsOpen || _npLyricsDelayFlyout.IsOpen || _npVuSensitivityFlyout.IsOpen) return;
+            _npTopTimer.Stop();
+            _npTopBar.Opacity = 0;
         }
 
         private void HideNowPlayingControls()
         {
             bool ambient = NpStyle == NowPlayingStyle.Ambient;
-            if (_npTopBar.IsPointerOver || _npBrightnessFlyout.IsOpen || _npLyricsDelayFlyout.IsOpen || _npVuSensitivityFlyout.IsOpen || ambient && _npAmbientControls.IsPointerOver) return;
+            if (ambient && _npAmbientControls.IsPointerOver) return;
             _npIdleTimer.Stop();
-            _npTopBar.Opacity = 0;
             if (ambient) _npAmbientControls.Opacity = 0;
         }
 
