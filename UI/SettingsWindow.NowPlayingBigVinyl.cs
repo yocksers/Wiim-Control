@@ -103,7 +103,7 @@ sealed partial class WiimController
         {
             UpdateNowPlayingCards();
             if (_npParts is not { } p) return;
-            var layout = NpStyle is NowPlayingStyle.BigVinyl or NowPlayingStyle.Reel or NowPlayingStyle.VuMeters or NowPlayingStyle.StereoAnalyzer or NowPlayingStyle.Split
+            var layout = NpStyle is NowPlayingStyle.BigVinyl or NowPlayingStyle.VuMeters or NowPlayingStyle.StereoAnalyzer or NowPlayingStyle.Split
                 ? NpStyle : NowPlayingStyle.Cover;
             var controls = _owner.NowPlayingControlsStyle;
             bool under = _owner.NowPlayingControlsUnder && CanPlaceControlsUnder(NpStyle);
@@ -118,7 +118,7 @@ sealed partial class WiimController
             Control[] info = text ? [p.Title, p.Artist, p.DetailRow] : [];
             foreach (var part in new Control[] { p.Title, p.Artist, p.DetailRow, p.PositionRow, p.ButtonBar, p.Shuffle, p.Previous, p.PlayPause, p.Next, p.Repeat, p.VolumeRow, _npVuButtons, _npVuSpacer })
                 Detach(part);
-            bool centred = layout is NowPlayingStyle.BigVinyl or NowPlayingStyle.Reel;
+            bool centred = layout == NowPlayingStyle.BigVinyl;
             p.Title.TextAlignment = p.Artist.TextAlignment = centred ? TextAlignment.Center : TextAlignment.Left;
             p.DetailRow.HorizontalAlignment = centred ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
             if (layout == NowPlayingStyle.BigVinyl)
@@ -153,11 +153,6 @@ sealed partial class WiimController
                         ? [p.PositionRow, p.ButtonBar, p.VolumeRow]
                         : [p.ButtonBar, p.PositionRow, p.VolumeRow]);
                 }
-                else if (layout == NowPlayingStyle.Reel)
-                {
-                    _npReelTop.Children.AddRange(info);
-                    _npReelBottom.Children.AddRange([p.ButtonBar, p.PositionRow, p.VolumeRow]);
-                }
                 else
                 {
                     (textUnder ? _npUnderPanel : p.Panel).Children.AddRange(info);
@@ -176,8 +171,6 @@ sealed partial class WiimController
             _npBigPrevious.Child = _npBigNext.Child = null;
             _npBigButtons.Children.Clear();
             while (_npBigBottom.Children.Count > 1) _npBigBottom.Children.RemoveAt(1);
-            _npReelTop.Children.Clear();
-            _npReelBottom.Children.Clear();
             _npUnderPanel.Children.Clear();
             _npVuBottom.Children.Clear();
             _npStereoInfo.Children.Clear();

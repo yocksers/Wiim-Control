@@ -96,17 +96,26 @@ sealed partial class WiimController
             ToolTip.SetTip(c.Shuffle, shuffle ? "Shuffle is on" : "Shuffle is off");
             ToolTip.SetTip(c.Repeat, repeat switch { 1 => "Repeat one", 2 => "Repeat all", _ => "Repeat is off" });
 
-            bool seekable = (network || _owner.PlaysFromComputer(status.Mode)) && status.DurationMs > 0 && status.Transport;
-            c.PositionRow.IsVisible = seekable && (!ReferenceEquals(c, _npControls) || _owner.NowPlayingControlsShown);
+            bool canSeek = (network || _owner.PlaysFromComputer(status.Mode)) && status.Transport;
+            bool seekable = canSeek && status.DurationMs > 0;
+            if (seekable) _seekableAt[ip] = (DateTime.UtcNow, status.Mode);
+            bool bridging = !seekable && canSeek && _seekableAt.TryGetValue(ip, out var last) && last.Mode == status.Mode &&
+                            DateTime.UtcNow - last.At < SeekRowHold;
+            c.PositionRow.IsVisible = (seekable || bridging) && (!ReferenceEquals(c, _npControls) || _owner.NowPlayingControlsShown);
             if (seekable)
             {
                 _positions[ip] = (status.PositionMs, status.PositionAt, status.IsPlaying);
                 c.Position.Maximum = Math.Max(1, status.DurationMs / 1000);
                 c.Total.Text = FormatTime(status.DurationMs / 1000);
                 ShowPosition(c, status.PositionNow);
+                return;
             }
-            else _positions.Remove(ip);
+            _positions.Remove(ip);
+            if (bridging) ShowPosition(c, 0);
         }
+
+        private static readonly TimeSpan SeekRowHold = TimeSpan.FromSeconds(5);
+        private readonly Dictionary<string, (DateTime At, int Mode)> _seekableAt = new();
 
         private static void SetActive(PathIcon icon, bool active)
         {

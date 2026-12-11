@@ -297,39 +297,5 @@ sealed partial class WiimController
             hub.Children.Add(new Path { Data = teeth, Fill = white });
             return hub;
         }
-
-        private Control MetalReel(double size)
-        {
-            var reel = new Canvas { Width = size, Height = size };
-            double r = size / 2;
-            var art = new Ellipse { Width = r + 6, Height = r + 6, Fill = Palette.Input };
-            var old = new Ellipse { Width = r + 6, Height = r + 6, Opacity = 0, IsHitTestVisible = false };
-            _npArtShapes.Add((art, old));
-            reel.Children.Add(Place(art, r / 2 - 3, r / 2 - 3));
-            reel.Children.Add(Place(old, r / 2 - 3, r / 2 - 3));
-            reel.Children.Add(new Path
-            {
-                Data = ReelGeometry(size, r * 0.5, (context, center) =>
-                {
-                    foreach (var a in new[] { -90.0, 30.0, 150.0 }) Sector(context, center, r * 0.56, r * 0.9, a - 42, a + 42);
-                }),
-                Fill = new RadialGradientBrush
-                {
-                    GradientStops = { new GradientStop(Color.Parse("#D3D7DB"), 0), new GradientStop(Color.Parse("#9EA4AA"), 1) }
-                },
-                Stroke = new SolidColorBrush(Color.FromArgb(120, 0, 0, 0)), StrokeThickness = 1
-            });
-            reel.Children.Add(Place(new Ellipse
-            {
-                Width = 32, Height = 32, Fill = new SolidColorBrush(Color.Parse("#2A2B2E")),
-                Stroke = new SolidColorBrush(Color.FromArgb(120, 255, 255, 255)), StrokeThickness = 1
-            }, r - 16, r - 16));
-            foreach (var a in new[] { -90.0, 30.0, 150.0 })
-            {
-                var tab = Polar(new Point(r, r), 9, a);
-                reel.Children.Add(Place(new Ellipse { Width = 6, Height = 6, Fill = new SolidColorBrush(Color.Parse("#C8CCD0")) }, tab.X - 3, tab.Y - 3));
-            }
-            return reel;
-        }
     }
 }

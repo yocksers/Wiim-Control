@@ -15,7 +15,6 @@ sealed partial class WiimController
             NowPlayingStyle.BigVinyl => "Big vinyl",
             NowPlayingStyle.Cassette => "Cassette tape",
             NowPlayingStyle.Cd => "CD",
-            NowPlayingStyle.Reel => "Reel-to-reel",
             NowPlayingStyle.Ambient => "Ambient",
             NowPlayingStyle.Split => "Split screen",
             NowPlayingStyle.Lyrics => "Lyrics only",
@@ -42,21 +41,19 @@ sealed partial class WiimController
             _npBigDisc.IsVisible = _npBigControls.IsVisible = style == NowPlayingStyle.BigVinyl;
             _npCassette.IsVisible = style == NowPlayingStyle.Cassette;
             _npCd.IsVisible = _npCase.IsVisible = style == NowPlayingStyle.Cd;
-            _npBigReel.IsVisible = style == NowPlayingStyle.Reel;
             _npGatefold.IsVisible = style == NowPlayingStyle.Gatefold;
             bool lyricsOnly = style == NowPlayingStyle.Lyrics;
             bool split = IsSplit(style);
             _npAmbient.IsVisible = ambient;
             _npSplit.IsVisible = split;
             _npStageBox.IsVisible = !ambient && !lyricsOnly && !split;
-            _npCoverCard.IsVisible = !ambient && !split && style is not (NowPlayingStyle.BigVinyl or NowPlayingStyle.Reel);
+            _npCoverCard.IsVisible = !ambient && !split && style != NowPlayingStyle.BigVinyl;
             (_npStage.Width, _npStage.Height) = style switch
             {
                 NowPlayingStyle.Vinyl => (DiscLeft + DiscSize, StageCover),
                 NowPlayingStyle.BigVinyl => (BigDiscSize, BigDiscSize),
                 NowPlayingStyle.Cassette => (CassetteLeft + CassetteWidth, StageCover),
                 NowPlayingStyle.Cd => (CdLeft + CdSize, StageCover),
-                NowPlayingStyle.Reel => (BigReelWidth, BigReelHeight),
                 NowPlayingStyle.Gatefold => (StageCover * 2, StageCover),
                 NowPlayingStyle.Mascot => (MascotStageWidth, StageCover),
                 NowPlayingStyle.VuMeters => (VuStageWidth, VuStageHeight),
@@ -166,7 +163,6 @@ sealed partial class WiimController
             _npCassetteReels?.Run(playing && style == NowPlayingStyle.Cassette && !_npSwap);
             _npCdSpin.Run(playing && style == NowPlayingStyle.Cd && !_npSwap);
             UpdateAmbientDrift(_npOverlay.IsVisible && IsAmbient(style));
-            _npBigReelReels?.Run(playing && style == NowPlayingStyle.Reel);
             UpdateMascotTimer();
             UpdateVuMeters();
             UpdateAnalyzer();
@@ -176,7 +172,6 @@ sealed partial class WiimController
         {
             double progress = _npControls is { PositionRow.IsVisible: true } c ? (double)c.Position.Value / Math.Max(1, c.Position.Maximum) : 0.5;
             _npCassetteReels?.Wind(progress);
-            _npBigReelReels?.Wind(progress);
         }
     }
 }

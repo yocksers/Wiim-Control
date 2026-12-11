@@ -62,6 +62,8 @@ sealed partial class WiimController
             private TextBlock? _barElapsed;
             private TextBlock? _barTotal;
             private DateTime _barProgressAt = DateTime.UtcNow;
+            private readonly TextBlock _barQuality = new();
+            private string? _barQualityUri;
             private readonly DispatcherTimer _barTick = new() { Interval = TimeSpan.FromSeconds(1) };
 
             private Control BuildPlayerBar()
@@ -71,7 +73,10 @@ sealed partial class WiimController
                 {
                     Width = BarArt, Height = BarArt, CornerRadius = new CornerRadius(4), ClipToBounds = true, Background = Palette.Input, Child = _barArt
                 };
-                var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0), Children = { _barTitle, _barArtist } };
+                var words = new StackPanel
+                {
+                    VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0), Children = { _barTitle, LineWithQuality(_barArtist, _barQuality, null) }
+                };
                 var (shuffle, shuffleIcon) = BarButton(Icons.Shuffle, "Shuffle", ToggleShuffleAsync);
                 var (previous, _) = BarButton(Icons.Previous, "Previous", () => PlaybackCommandAsync(window._owner.SpotifyPreviousAsync));
                 var play = PlayCircle(38, TogglePlayingAsync, light: true);
@@ -124,6 +129,23 @@ sealed partial class WiimController
                 var volumes = new StackPanel { Orientation = Orientation.Horizontal, Children = { _barDeviceVolume, _barVolumeRow } };
                 _playerBar.Child = BarLayout(art, words, controls, _barPositionRow, volumes);
                 return _playerBar;
+            }
+
+            private void ShowBarQuality()
+            {
+                string? ip = SpotifyDeviceIp(_player?.DeviceName);
+                string target = ip == null ? string.Empty : window.TargetOf(ip);
+                _barQuality.Text = ip != null && _player?.Item != null && window._statuses.TryGetValue(target, out var status)
+                    ? window._owner.NowPlayingTexts(status, target, target != ip).Detail
+                    : string.Empty;
+            }
+
+            private async Task RefreshBarQualityAsync()
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2));
+                if (SpotifyDeviceIp(_player?.DeviceName) == null) return;
+                await window.RefreshDeviceStatusesAsync();
+                ShowBarQuality();
             }
 
             private void ShowBarProgress()
@@ -229,6 +251,12 @@ sealed partial class WiimController
                 bool dj = player?.ContextUri == SpotifyDj.Uri;
                 RefreshQueueList(item?.Uri);
                 ShowBarProgress();
+                ShowBarQuality();
+                if (item?.Uri != _barQualityUri)
+                {
+                    _barQualityUri = item?.Uri;
+                    _ = RefreshBarQualityAsync();
+                }
                 _barDjPicks.IsVisible = dj;
                 _playerBar.IsVisible = _pageShown && (item != null || dj);
                 if (item == null && dj && player != null)

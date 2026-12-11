@@ -53,7 +53,29 @@ sealed partial class WiimController
             return row;
         }
 
-        private static Control PlayerBarLayout(ArtworkView art, TextBlock title, TextBlock artist, StackPanel controls, Grid progress, Control volume)
+        private const double QualityMaxWidth = 340;
+
+        private static Grid LineWithQuality(Control artist, TextBlock detail, Control? playing)
+        {
+            detail.Classes.Set("dim", true);
+            detail.Classes.Set("small", true);
+            detail.TextTrimming = TextTrimming.CharacterEllipsis;
+            detail.MaxWidth = QualityMaxWidth;
+            detail.VerticalAlignment = VerticalAlignment.Center;
+            var quality = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
+            if (playing != null)
+            {
+                playing.VerticalAlignment = VerticalAlignment.Center;
+                playing.Margin = new Thickness(0, 0, 6, 0);
+                quality.Children.Add(playing);
+            }
+            quality.Children.Add(detail);
+            var line = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { artist, quality } };
+            Grid.SetColumn(quality, 1);
+            return line;
+        }
+
+        private static Control PlayerBarLayout(ArtworkView art, TextBlock title, Control artist, StackPanel controls, Grid progress, Control volume)
         {
             art.Width = art.Height = LibraryArtSize;
             art.PlaceholderSize = 20;
@@ -188,11 +210,11 @@ sealed partial class WiimController
             var title = new ScrollingText { FontWeight = FontWeight.SemiBold };
             var artist = new ScrollingText { Classes = { "muted", "small" } }.HideWhenEmpty();
             var detail = new TextBlock();
-            var playing = new PlayingIndicator();
+            var playing = new PlayingIndicator { Foreground = Palette.AccentText };
             _libraryPlayerControls = new NowPlayingControls(art, title, artist, detail, playing, playPause, playPauseIcon, previous, next,
                 shuffle, shuffleIcon, repeat, repeatIcon, positionRow, position, elapsed, total);
             buttons.IsEnabled = volumeRow.IsEnabled = !_owner.IsDeviceLocked(ip);
-            return PlayerBarLayout(art, title, artist, controls, positionRow, volumeRow);
+            return PlayerBarLayout(art, title, LineWithQuality(artist, detail, playing), controls, positionRow, volumeRow);
         }
 
         private void ApplyLibraryPlayer(string ip)

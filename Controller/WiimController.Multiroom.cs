@@ -116,8 +116,13 @@ sealed partial class WiimController
         return snapshot;
     }
 
-    internal async Task<bool> JoinGroupAsync(string memberIp, string leaderIp) =>
-        CommandSucceeded(await SendToDeviceAsync(memberIp, $"ConnectMasterAp:JoinGroupMaster:eth{leaderIp}:wifi0.0.0.0").ConfigureAwait(false));
+    internal async Task<bool> JoinGroupAsync(string memberIp, string leaderIp)
+    {
+        if (JsonField(await SendToDeviceAsync(leaderIp, "getStatusEx").ConfigureAwait(false), "uuid") is { Length: > 0 } uuid &&
+            CommandSucceeded(await SendToDeviceAsync(memberIp, $"multiroom:JoinGroup:IP={leaderIp}:uuid={uuid}").ConfigureAwait(false)))
+            return true;
+        return CommandSucceeded(await SendToDeviceAsync(memberIp, $"ConnectMasterAp:JoinGroupMaster:eth{leaderIp}:wifi0.0.0.0").ConfigureAwait(false));
+    }
 
     internal async Task<bool> RemoveFromGroupAsync(string leaderIp, string memberAddress) =>
         CommandSucceeded(await SendToDeviceAsync(leaderIp, $"multiroom:SlaveKickout:{memberAddress}").ConfigureAwait(false));

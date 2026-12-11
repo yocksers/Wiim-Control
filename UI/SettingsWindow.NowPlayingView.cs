@@ -104,7 +104,6 @@ sealed partial class WiimController
             BuildBigVinyl();
             BuildCassette();
             BuildCd();
-            BuildBigReel();
             BuildVuMeters();
             BuildAnalyzer();
             BuildAmbient();
@@ -125,7 +124,6 @@ sealed partial class WiimController
             _npStage.Children.Add(_npSheen);
             _npStage.Children.Add(Place(_npCassette, CassetteLeft, (StageCover - CassetteHeight) / 2));
             _npStage.Children.Add(Place(_npCd, CdLeft, (StageCover - CdSize) / 2));
-            _npStage.Children.Add(_npBigReel);
             _npStage.Children.Add(_npVuPanel);
             _npStage.Children.Add(_npAnalyzerBox);
             _npStage.Children.Add(_npStereoPanel);
