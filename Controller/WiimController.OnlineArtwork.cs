@@ -199,6 +199,8 @@ sealed partial class WiimController
             limited |= photo.Limited;
             url = photo.Url ?? string.Empty;
         }
+        if (url.Length == 0 && _onlineArtwork && !bothOrders && !unanswered && !limited)
+            url = await FindPodcastArtworkAsync(artist).ConfigureAwait(false) ?? string.Empty;
         Dispatcher.UIThread.Post(() =>
         {
             _onlineArtworkRunning.Remove(key);
@@ -276,6 +278,35 @@ sealed partial class WiimController
             r.TryGetProperty("album", out var al) ? JsonText(al, "title") : string.Empty,
             r.TryGetProperty("album", out var cover) ? JsonText(cover, "cover_xl") : string.Empty)));
         return (deezerArt, false, deezerSameAlbum);
+    }
+
+    private const int MinShowName = 3;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _podcastArtwork = new();
+
+    internal static string ShowKey(string name)
+    {
+        string text = name.Trim().ToLowerInvariant();
+        if (text.StartsWith("the ", StringComparison.Ordinal)) text = text[4..];
+        return new string(text.Where(char.IsLetterOrDigit).ToArray());
+    }
+
+    private async Task<string?> FindPodcastArtworkAsync(string show)
+    {
+        string key = ShowKey(show);
+        if (key.Length < MinShowName) return string.Empty;
+        if (_podcastArtwork.TryGetValue(key, out var known)) return known;
+        string term = Uri.EscapeDataString(show.Trim());
+        var (doc, _) = await GetOnlineJsonAsync($"https://itunes.apple.com/search?term={term}&media=podcast&entity=podcast&limit=10&country={ArtworkCountry.Value}")
+            .ConfigureAwait(false);
+        using var owned = doc;
+        if (doc == null || doc.RootElement.ValueKind != JsonValueKind.Object ||
+            !doc.RootElement.TryGetProperty("results", out var results) || results.ValueKind != JsonValueKind.Array) return null;
+        string art = results.EnumerateArray()
+            .Where(r => ShowKey(JsonText(r, "collectionName")) == key)
+            .Select(r => JsonText(r, "artworkUrl600") is { Length: > 0 } large ? large : Regex.Replace(JsonText(r, "artworkUrl100"), @"\d+x\d+bb\.", "600x600bb."))
+            .FirstOrDefault(a => a.Length > 0) ?? string.Empty;
+        _podcastArtwork[key] = art;
+        return art;
     }
 
     private async Task<(string? Url, bool Limited, bool SameAlbum)> FindAppleArtworkAsync(LookupTry attempt)

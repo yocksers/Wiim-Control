@@ -13,7 +13,7 @@ sealed partial class WiimController
     private byte[]? _computerArt;
     private int _computerArtNumber;
     private bool _computerReading;
-    private const int MinComputerArtPixels = 300;
+    private const int MinComputerArtPixels = 64;
     private const int GoodComputerArtPixels = 640;
     private byte[]? _checkedArt;
     private int _checkedArtPixels;
@@ -119,11 +119,18 @@ sealed partial class WiimController
         return pixels;
     }
 
+    private static readonly string[] BrowserApps = ["msedge", "chrome", "brave", "opera", "vivaldi", "firefox", "chromium", "arc"];
+
+    internal static bool IsBrowserApp(string appId) =>
+        BrowserApps.Any(name => appId.Contains(name, StringComparison.OrdinalIgnoreCase)) ||
+        System.Text.RegularExpressions.Regex.IsMatch(appId, "^[0-9A-Fa-f]{16}$");
+
     private string ComputerArtUrlFor(ComputerTrack track)
     {
         if (track.ArtUrl.Length > 0) return track.ArtUrl;
         int pixels = track.Art is { } own ? ArtPixels(own) : 0;
-        if (pixels < GoodComputerArtPixels && OnlineArtworkFor(track) is { } online) return online;
+        bool browserPicture = pixels >= MinComputerArtPixels && IsBrowserApp(track.Key.Split('\n')[0]);
+        if (!browserPicture && pixels < GoodComputerArtPixels && OnlineArtworkFor(track) is { } online) return online;
         if (track.Art is not { } art || pixels < MinComputerArtPixels) return string.Empty;
         if (!ReferenceEquals(art, _computerArt))
         {
