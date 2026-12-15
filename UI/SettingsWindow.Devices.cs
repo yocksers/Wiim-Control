@@ -655,6 +655,7 @@ sealed partial class WiimController
             ApplyPower(ip);
             if (_nowPlayingControls.TryGetValue(ip, out var card)) ApplyNowPlayingTo(ip, card);
             if (_npIp == ip && _npControls != null) ApplyNowPlayingTo(ip, _npControls);
+            if (_npIp == ip && _npBarControls != null) ApplyNowPlayingTo(ip, _npBarControls);
             ApplyPlayerBarNowPlaying(ip, inputText);
             ApplyLibraryPlayer(ip);
             ApplyDashboardSource(ip);
@@ -718,6 +719,7 @@ sealed partial class WiimController
         internal bool IsShowingArtwork(Avalonia.Media.Imaging.Bitmap bitmap) =>
             _nowPlayingControls.Values.Any(c => c.Art.Shows(bitmap)) ||
             (_npControls != null && ReferenceEquals(_npControls.Art.Bitmap, bitmap)) ||
+            (_npBarControls != null && ReferenceEquals(_npBarControls.Art.Bitmap, bitmap)) ||
             (_barControls != null && ReferenceEquals(_barControls.Art.Bitmap, bitmap)) ||
             (_libraryPlayerControls != null && ReferenceEquals(_libraryPlayerControls.Art.Bitmap, bitmap)) ||
             ReferenceEquals(_npCover.Source, bitmap) || ReferenceEquals(_npCoverOld.Source, bitmap) || ReferenceEquals(_npPendingArt, bitmap) ||

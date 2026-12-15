@@ -187,6 +187,9 @@ sealed partial class WiimController
             _npStageBox.Child = new StackPanel { Children = { _npStage, _npUnder } };
             _npBackdropLayer.Children.Add(_npBackdrop);
             _npBackdropLayer.Children.Add(_npBackdropOld);
+            _npOverlay.RowDefinitions = new RowDefinitions("*,Auto");
+            Grid.SetRowSpan(_npBackdropLayer, 2);
+            Grid.SetRowSpan(_snowLayer, 2);
             _npOverlay.Children.Add(_npBackdropLayer);
             _npStageFade.Children.Add(_npStageBox);
             _npOverlay.Children.Add(_npStageFade);
@@ -195,6 +198,8 @@ sealed partial class WiimController
             _npOverlay.Children.Add(_npSplit);
             _npOverlay.Children.Add(BuildLyricsPanel());
             _npOverlay.Children.Add(_npTopBar);
+            Grid.SetRow(_npPlayerBar, 1);
+            _npOverlay.Children.Add(_npPlayerBar);
 
             _npFadeTimer.Host = _npOverlay;
             _npFadeTimer.Tick += (_, _) => StepArtFade();
@@ -497,6 +502,7 @@ sealed partial class WiimController
             ApplySplitClock();
             _npFromIdle = false;
             _npIp = null;
+            ApplyNowPlayingPlayerBar();
             CloseNowPlayingWindow();
             _npControls = null;
             _npVolume = null;

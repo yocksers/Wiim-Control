@@ -192,7 +192,7 @@ sealed partial class WiimController
             double contentHeight = ambient ? 900 : _npStage.Height + ShadowRoom.Top + ShadowRoom.Bottom;
             if (!ambient && _npStageBox.Child is { DesiredSize: { Width: > 0, Height: > 0 } size}) (contentWidth, contentHeight) = (size.Width, size.Height);
             double areaWidth = _npOverlay.Bounds.Width - panelWidth - (ambient ? 120 : 32);
-            double areaHeight = _npOverlay.Bounds.Height - (ambient ? 88 : 30);
+            double areaHeight = _npOverlay.Bounds.Height - NpPlayerBarHeight - (ambient ? 88 : 30);
             if (areaWidth <= 0 || areaHeight <= 0 || double.IsNaN(contentWidth) || double.IsNaN(contentHeight)) return 0;
             double scale = Math.Min(areaWidth / contentWidth, areaHeight / contentHeight);
             return Math.Max(0, (areaWidth - contentWidth * scale) / 2);

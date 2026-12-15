@@ -37,7 +37,7 @@ sealed partial class WiimController
 
     private bool _nowPlayingControls = true;
 
-    private sealed record NowPlayingLayout(bool Controls, bool Text, bool ControlsUnder, bool TextUnder, NowPlayingControlsStyle Style);
+    private sealed record NowPlayingLayout(bool Controls, bool Text, bool ControlsUnder, bool TextUnder, NowPlayingControlsStyle Style, bool PlayerBar = false);
 
     private readonly Dictionary<NowPlayingStyle, NowPlayingLayout> _nowPlayingLayouts = new();
 
@@ -54,7 +54,7 @@ sealed partial class WiimController
     }
 
     private string SerializeNowPlayingLayouts() => string.Join(';', _nowPlayingLayouts.Select(p =>
-        $"{p.Key}:{p.Value.Controls},{p.Value.Text},{p.Value.ControlsUnder},{p.Value.TextUnder},{p.Value.Style}"));
+        $"{p.Key}:{p.Value.Controls},{p.Value.Text},{p.Value.ControlsUnder},{p.Value.TextUnder},{p.Value.Style},{p.Value.PlayerBar}"));
 
     private void ParseNowPlayingLayouts(string value)
     {
@@ -64,9 +64,9 @@ sealed partial class WiimController
             var parts = entry.Split(':', 2);
             if (parts.Length != 2 || !Enum.TryParse<NowPlayingStyle>(parts[0], true, out var style)) continue;
             var fields = parts[1].Split(',');
-            if (fields.Length != 5 || !Enum.TryParse<NowPlayingControlsStyle>(fields[4], true, out var controls)) continue;
+            if (fields.Length is < 5 or > 6 || !Enum.TryParse<NowPlayingControlsStyle>(fields[4], true, out var controls)) continue;
             _nowPlayingLayouts[style] = new NowPlayingLayout(IsWord(fields[0], "true"), IsWord(fields[1], "true"), IsWord(fields[2], "true"),
-                IsWord(fields[3], "true"), controls);
+                IsWord(fields[3], "true"), controls, fields.Length == 6 && IsWord(fields[5], "true"));
         }
     }
 
@@ -74,6 +74,12 @@ sealed partial class WiimController
     {
         get => CurrentLayout.Controls;
         set => ChangeLayout(layout => layout with { Controls = value });
+    }
+
+    internal bool NowPlayingPlayerBar
+    {
+        get => CurrentLayout.PlayerBar;
+        set => ChangeLayout(layout => layout with { PlayerBar = value });
     }
 
     internal const int VuSensitivityLimit = 10;

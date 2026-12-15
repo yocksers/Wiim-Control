@@ -83,6 +83,7 @@ sealed partial class WiimController
         }),
         Flag("windowMaximized", () => _windowMaximized, value => _windowMaximized = value),
         Flag("sidebarHidden", () => _sidebarHidden, value => _sidebarHidden = value),
+        Flag("borderlessWindow", () => _borderlessWindow, value => _borderlessWindow = value),
         Text("theme", () => ThemeEngine.Serialize(_activeTheme), value => { if (ThemeEngine.ParseTheme(value) is { } theme) _activeTheme = theme; }),
         Text("themes", () => ThemeEngine.Serialize(_customThemes), value => _customThemes = ThemeEngine.ParseThemes(value)),
         Number("uiScale", () => _uiScalePercent, value => { if (value is >= 50 and <= 300) _uiScalePercent = value; }),
@@ -372,6 +373,19 @@ sealed partial class WiimController
     {
         _sidebarHidden = hidden;
         SaveConfig();
+    }
+
+    private bool _borderlessWindow;
+
+    internal bool BorderlessWindow
+    {
+        get => _borderlessWindow;
+        set
+        {
+            if (_borderlessWindow == value) return;
+            _borderlessWindow = value;
+            SaveConfig();
+        }
     }
 
     private readonly HashSet<string> _collapsedSections = [];

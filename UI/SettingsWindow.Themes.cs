@@ -186,6 +186,13 @@ sealed partial class WiimController
                 }
                 rows.Add(actions);
                 cards.Add(Card($"Edit {current.Name}", rows.ToArray()));
+                var borderless = new ToggleSwitch { IsChecked = window._owner.BorderlessWindow };
+                borderless.IsCheckedChanged += (_, _) =>
+                {
+                    window._owner.BorderlessWindow = borderless.IsChecked == true;
+                    window.ApplyBorderless();
+                };
+                cards.Add(Card("Window", ToggleRow("Borderless window", borderless)));
                 SetRows(_themeRows, cards);
             }
         }

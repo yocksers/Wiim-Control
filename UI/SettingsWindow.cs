@@ -527,16 +527,25 @@ sealed partial class WiimController
             _showMenuButton.HorizontalAlignment = HorizontalAlignment.Left;
             _showMenuButton.VerticalAlignment = VerticalAlignment.Top;
             _showMenuButton.Margin = new Thickness(10, 22, 0, 0);
-            var root = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
+            var root = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), RowDefinitions = new RowDefinitions("Auto,*") };
+            Grid.SetRowSpan(sidebar, 2);
             root.Children.Add(sidebar);
             Grid.SetColumn(_content, 1);
+            Grid.SetRow(_content, 1);
             root.Children.Add(_content);
             Grid.SetColumn(_showMenuButton, 1);
+            Grid.SetRow(_showMenuButton, 1);
             root.Children.Add(_showMenuButton);
+            var strip = BuildTitleStrip();
+            Grid.SetColumnSpan(strip, 2);
+            root.Children.Add(strip);
             ShowPage(devicesPage);
             _sidebar = sidebar;
             ApplySidebarVisibility();
-            return new Panel { Children = { root, BuildNowPlayingOverlay() } };
+            _appResizeGrips = BuildResizeGrips(this, () => WindowState != WindowState.Normal);
+            var layout = new Panel { Children = { root, BuildNowPlayingOverlay(), _appResizeGrips } };
+            ApplyBorderless();
+            return layout;
         }
 
         private const double MenuScrollBarRoom = 9;

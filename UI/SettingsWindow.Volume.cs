@@ -56,13 +56,14 @@ sealed partial class WiimController
         }
 
         private bool IsDraggingVolume(string ip) =>
-            (_volumeControls.TryGetValue(ip, out var c) && c.Slider.IsDragging) || (_npIp == ip && _npVolume?.Slider.IsDragging == true) ||
+            (_volumeControls.TryGetValue(ip, out var c) && c.Slider.IsDragging) || (_npIp == ip && _npVolume?.Slider.IsDragging == true) || (_npIp == ip && _npBarVolume?.Slider.IsDragging == true) ||
             (_libraryPlayerIp == ip && _libraryVolume?.Slider.IsDragging == true) || (_spotifyVolumeIp == ip && _spotifyVolume?.Slider.IsDragging == true);
 
         private void ApplyVolume(string ip)
         {
             if (_volumeControls.TryGetValue(ip, out var card)) ApplyVolumeTo(ip, card);
             if (_npIp == ip && _npVolume != null) ApplyVolumeTo(ip, _npVolume);
+            if (_npIp == ip && _npBarVolume != null) ApplyVolumeTo(ip, _npBarVolume);
             if (_libraryPlayerIp == ip && _libraryVolume != null) ApplyVolumeTo(ip, _libraryVolume);
             if (_spotifyVolumeIp == ip && _spotifyVolume != null) ApplyVolumeTo(ip, _spotifyVolume);
             ApplyGroupVolume(ip);

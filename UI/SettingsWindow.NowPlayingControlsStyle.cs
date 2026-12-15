@@ -34,8 +34,9 @@ sealed partial class WiimController
             {
                 var choices = new List<DropdownChoice>
                 {
-                    DropdownAction("Show controls", () => SetNowPlayingControls(true, null), _owner.NowPlayingControlsShown),
-                    DropdownAction("Hide controls", () => SetNowPlayingControls(false, null), !_owner.NowPlayingControlsShown),
+                    DropdownAction("Show controls", () => SetNowPlayingControls(true, null), NpControlsShown),
+                    DropdownAction("Hide controls", () => SetNowPlayingControls(false, null), !_owner.NowPlayingControlsShown && !_owner.NowPlayingPlayerBar),
+                    DropdownAction("Show the player bar", SetNowPlayingPlayerBar, _owner.NowPlayingPlayerBar),
                     DropdownAction("Show text", () => SetNowPlayingText(true), _owner.NowPlayingTextShown),
                     DropdownAction("Hide text", () => SetNowPlayingText(false), !_owner.NowPlayingTextShown)
                 };
@@ -103,7 +104,7 @@ sealed partial class WiimController
         {
             var style = NpStyle;
             bool movable = CanPlaceControlsUnder(style);
-            bool controls = _owner.NowPlayingControlsShown, text = _owner.NowPlayingTextShown;
+            bool controls = NpControlsShown, text = _owner.NowPlayingTextShown;
             bool controlsUnder = movable && _owner.NowPlayingControlsUnder, textUnder = movable && _owner.NowPlayingTextUnder;
             _npUnder.IsVisible = controls && controlsUnder || text && textUnder;
             if (_npControlCard != null)
@@ -119,19 +120,26 @@ sealed partial class WiimController
                 ArrangeNowPlayingParts();
             }
             if (shown != _owner.NowPlayingControlsShown) _owner.NowPlayingControlsShown = shown;
+            if (_owner.NowPlayingPlayerBar)
+            {
+                _owner.NowPlayingPlayerBar = false;
+                ArrangeNowPlayingParts();
+                LayoutLyrics();
+            }
             ApplyNowPlayingControls();
             return Task.CompletedTask;
         }
 
         private void ApplyNowPlayingControls()
         {
-            bool shown = _owner.NowPlayingControlsShown;
+            bool shown = NpControlsShown;
+            ApplyNowPlayingPlayerBar();
             _npControlsButton.Content = new StackPanel
             {
                 Orientation = Orientation.Horizontal, Spacing = 6,
                 Children =
                 {
-                    new TextBlock { Text = shown || _owner.NowPlayingTextShown ? "Controls & Text" : "Controls & Text hidden", VerticalAlignment = VerticalAlignment.Center },
+                    new TextBlock { Text = shown || _owner.NowPlayingPlayerBar || _owner.NowPlayingTextShown ? "Controls & Text" : "Controls & Text hidden", VerticalAlignment = VerticalAlignment.Center },
                     new PathIcon { Data = Icons.ChevronDown, Width = 12, Height = 12, VerticalAlignment = VerticalAlignment.Center }
                 }
             };

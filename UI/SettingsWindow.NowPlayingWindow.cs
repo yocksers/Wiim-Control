@@ -72,9 +72,9 @@ sealed partial class WiimController
             WakeNowPlaying();
         }
 
-        private Panel BuildResizeGrips(Window window)
+        private static Panel BuildResizeGrips(Window window, Func<bool> frozen)
         {
-            var grips = new Panel { IsVisible = _npBorderless };
+            var grips = new Panel { IsVisible = false };
             void Grip(WindowEdge edge, StandardCursorType cursor, HorizontalAlignment across, VerticalAlignment down, double width, double height)
             {
                 var grip = new Border
@@ -85,7 +85,7 @@ sealed partial class WiimController
                 if (!double.IsNaN(height)) grip.Height = height;
                 grip.PointerPressed += (_, e) =>
                 {
-                    if (_npRestoreState != null || !e.GetCurrentPoint(grip).Properties.IsLeftButtonPressed) return;
+                    if (frozen() || !e.GetCurrentPoint(grip).Properties.IsLeftButtonPressed) return;
                     e.Handled = true;
                     window.BeginResizeDrag(edge, e);
                 };
@@ -126,7 +126,8 @@ sealed partial class WiimController
                 Width = PlayerWindowWidth, Height = PlayerWindowHeight, WindowStartupLocation = WindowStartupLocation.CenterScreen,
                 SystemDecorations = _npBorderless ? SystemDecorations.None : SystemDecorations.Full
             };
-            _npResizeGrips = BuildResizeGrips(window);
+            _npResizeGrips = BuildResizeGrips(window, () => _npRestoreState != null);
+            _npResizeGrips.IsVisible = _npBorderless;
             window.Content = new Panel { Children = { _npWindowScaler, _npResizeGrips } };
             if (_npWindowBounds is { } bounds)
             {

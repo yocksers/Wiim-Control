@@ -74,6 +74,9 @@ static class Icons
     public static readonly StreamGeometry Cast = StreamGeometry.Parse("M1,18V21H4A3,3 0 0,0 1,18M1,14V16A5,5 0 0,1 6,21H8A7,7 0 0,0 1,14M1,10V12A9,9 0 0,1 10,21H12C12,14.92 7.07,10 1,10M21,3H3C1.89,3 1,3.89 1,5V8H3V5H21V19H14V21H21A2,2 0 0,0 23,19V5C23,3.89 22.1,3 21,3Z");
     public static readonly StreamGeometry DragHandle = StreamGeometry.Parse("M9,3H11V5H9V3M13,3H15V5H13V3M9,7H11V9H9V7M13,7H15V9H13V7M9,11H11V13H9V11M13,11H15V13H13V11M9,15H11V17H9V15M13,15H15V17H13V15M9,19H11V21H9V19M13,19H15V21H13V19Z");
     public static readonly StreamGeometry Borderless = StreamGeometry.Parse("M3,4H7V6H3ZM10,4H14V6H10ZM17,4H21V6H17ZM3,18H7V20H3ZM10,18H14V20H10ZM17,18H21V20H17ZM3,8H5V11H3ZM3,13H5V16H3ZM19,8H21V11H19ZM19,13H21V16H19ZM7,8H17V16H7Z");
+    public static readonly StreamGeometry WindowMinimize = StreamGeometry.Parse("M5,11H19V13H5Z");
+    public static readonly StreamGeometry WindowMaximize = StreamGeometry.Parse("M5,5H19V19H5ZM6.5,6.5V17.5H17.5V6.5Z");
+    public static readonly StreamGeometry WindowRestore = StreamGeometry.Parse("M5,8H16V19H5ZM6.5,9.5V17.5H14.5V9.5ZM8,5H19V16H17.5V6.5H8Z");
     public static readonly StreamGeometry WindowFrame = StreamGeometry.Parse("M4,4H20A1,1 0 0,1 21,5V19A1,1 0 0,1 20,20H4A1,1 0 0,1 3,19V5A1,1 0 0,1 4,4M5,9V18H19V9H5Z");
     public static readonly StreamGeometry OpenInWindow = StreamGeometry.Parse("M14,3V5H17.59L7.76,14.83L9.17,16.24L19,6.41V10H21V3M19,19H5V5H12V3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V12H19V19Z");
     public static readonly StreamGeometry PutBackWindow = StreamGeometry.Parse("M12,10L8,14H11V20H13V14H16M19,4H5C3.89,4 3,4.9 3,6V18A2,2 0 0,0 5,20H9V18H5V8H19V18H15V20H19A2,2 0 0,0 21,18V6A2,2 0 0,0 19,4Z");

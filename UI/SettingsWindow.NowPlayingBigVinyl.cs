@@ -31,6 +31,7 @@ sealed partial class WiimController
         private NowPlayingControlsStyle _npPartsControls;
         private bool _npPartsUnder;
         private bool _npPartsText;
+        private bool _npPartsBar;
         private bool _npPartsTextUnder;
 
         private void BuildBigVinyl()
@@ -109,13 +110,16 @@ sealed partial class WiimController
             bool under = _owner.NowPlayingControlsUnder && CanPlaceControlsUnder(NpStyle);
             bool text = _owner.NowPlayingTextShown;
             bool textUnder = _owner.NowPlayingTextUnder && CanPlaceControlsUnder(NpStyle);
-            if (layout == _npPartsLayout && controls == _npPartsControls && under == _npPartsUnder && text == _npPartsText && textUnder == _npPartsTextUnder) return;
+            bool bar = _owner.NowPlayingPlayerBar;
+            if (layout == _npPartsLayout && controls == _npPartsControls && under == _npPartsUnder && text == _npPartsText && textUnder == _npPartsTextUnder &&
+                bar == _npPartsBar) return;
+            _npPartsBar = bar;
             _npPartsLayout = layout;
             _npPartsControls = controls;
             _npPartsUnder = under;
             _npPartsText = text;
             _npPartsTextUnder = textUnder;
-            Control[] info = text ? [p.Title, p.Artist, p.DetailRow] : [];
+            Control[] info = !text ? [] : bar ? [p.Title, p.Artist] : [p.Title, p.Artist, p.DetailRow];
             foreach (var part in new Control[] { p.Title, p.Artist, p.DetailRow, p.PositionRow, p.ButtonBar, p.Shuffle, p.Previous, p.PlayPause, p.Next, p.Repeat, p.VolumeRow, _npVuButtons, _npVuSpacer })
                 Detach(part);
             bool centred = layout == NowPlayingStyle.BigVinyl;

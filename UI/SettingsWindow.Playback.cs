@@ -101,7 +101,7 @@ sealed partial class WiimController
             if (seekable) _seekableAt[ip] = (DateTime.UtcNow, status.Mode);
             bool bridging = !seekable && canSeek && _seekableAt.TryGetValue(ip, out var last) && last.Mode == status.Mode &&
                             DateTime.UtcNow - last.At < SeekRowHold;
-            c.PositionRow.IsVisible = (seekable || bridging) && (!ReferenceEquals(c, _npControls) || _owner.NowPlayingControlsShown);
+            c.PositionRow.IsVisible = (seekable || bridging) && (!ReferenceEquals(c, _npControls) || NpControlsShown);
             if (seekable)
             {
                 _positions[ip] = (status.PositionMs, status.PositionAt, status.IsPlaying);
@@ -140,6 +140,7 @@ sealed partial class WiimController
                 int positionMs = p.PositionMs + (int)(DateTime.UtcNow - p.Fetched).TotalMilliseconds;
                 if (_nowPlayingControls.TryGetValue(ip, out var c)) ShowPosition(c, positionMs);
                 if (_npIp == ip && _npControls != null) ShowPosition(_npControls, positionMs);
+                if (_npIp == ip && _npBarControls != null) ShowPosition(_npBarControls, positionMs);
                 AdvanceLibraryPlayer(ip, positionMs);
                 if (_barIp == ip && _barControls != null)
                 {
