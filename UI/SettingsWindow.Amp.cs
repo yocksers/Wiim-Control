@@ -312,6 +312,7 @@ sealed partial class WiimController
                         break;
                     case SectionHardware:
                         cards.Add(BuildHardwareCard(ip, s));
+                        if (BuildTriggerCard(ip, s) is { } triggerCard) cards.Add(triggerCard);
                         empty = string.Empty;
                         break;
                     case SectionExperimental:
@@ -327,6 +328,25 @@ sealed partial class WiimController
                 }
                 if (cards.Count == 0) cards.Add(Muted(empty));
                 return cards;
+            }
+
+            private Border? BuildTriggerCard(string ip, AmpSettings s)
+            {
+                var rows = new List<Control>();
+                if (s.TriggerOn is bool triggerOn)
+                {
+                    var row = AmpToggle("12V trigger", triggerOn, on => window._owner.SetTriggerAsync(ip, on));
+                    ToolTip.SetTip(row, "Turns external amplifiers on and off together with the device");
+                    rows.Add(row);
+                }
+                if (s.TriggerOnReboot is bool onReboot)
+                {
+                    var row = AmpToggle("Put the amplifier in standby after a restart", onReboot, value => window._owner.SetTriggerOnRebootAsync(ip, value));
+                    ToolTip.SetTip(row, "Turn this on if the amplifier stays on after the device restarts. It then goes to standby once the restart " +
+                                        "is complete. The amplifier may switch on briefly while the device restarts.");
+                    rows.Add(row);
+                }
+                return rows.Count == 0 ? null : Card("12V trigger", [Muted("Switches external amplifiers on and off together with the device."), .. rows]);
             }
 
             private Border BuildHardwareCard(string ip, AmpSettings s)

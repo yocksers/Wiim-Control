@@ -41,16 +41,6 @@ sealed partial class WiimController
                     Muted("Dynamic-EQ waits until the volume has been still this long before it changes the PEQ."));
             }
 
-            private Border OtherDevicesCard()
-            {
-                var otherDevices = new ToggleSwitch { IsChecked = window._owner.AllowOtherDevices };
-                otherDevices.IsCheckedChanged += (_, _) => window._owner.AllowOtherDevices = otherDevices.IsChecked == true;
-                return Card("Other devices",
-                    ToggleRow("Allow adding other UPnP devices", otherDevices),
-                    Muted("Discover also lists other network players, such as AV receivers and TVs. They're controlled with UPnP: volume, " +
-                          "playback and what's playing. Turning this off removes the ones already added, so only WiiM devices are left."));
-            }
-
             private static string OptionName(string value)
             {
                 string text = value.Replace('_', ' ').Trim();
@@ -81,7 +71,6 @@ sealed partial class WiimController
                         ToggleRow("Allow changes", allow))
                 };
                 cards.Add(LoudnessTimingCard(ip));
-                cards.Add(OtherDevicesCard());
                 if (x == null)
                 {
                     cards.Add(Muted("The device didn't answer the experimental settings. Open this section again to try once more."));
@@ -93,26 +82,6 @@ sealed partial class WiimController
                     settingCards.Add(card);
                     cards.Add(card);
                 }
-
-                var trigger = new List<Control>();
-                if (x.TriggerOn is bool triggerOn)
-                {
-                    var on = Pill("Turn on once");
-                    var off = Pill("Turn off once");
-                    on.Click += async (_, _) => await ChangeAmpAsync(() => window._owner.TriggerOnceAsync(ip, true));
-                    off.Click += async (_, _) => await ChangeAmpAsync(() => window._owner.TriggerOnceAsync(ip, false));
-                    trigger.Add(LabeledRow("Trigger output", Info(triggerOn ? "On" : "Off")));
-                    trigger.Add(LabeledRow(string.Empty, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { on, off } }));
-                }
-                if (x.TriggerOnReboot is bool onReboot)
-                {
-                    var row = AmpToggle("Put the amplifier in standby after a restart", onReboot, value => window._owner.SetTriggerOnRebootAsync(ip, value));
-                    ToolTip.SetTip(row, "Turn this on if the amplifier stays on after the device restarts. It then goes to standby once the restart " +
-                                        "is complete. The amplifier may switch on briefly while the device restarts.");
-                    trigger.Add(row);
-                }
-                if (trigger.Count > 0)
-                    AddSetting(Card("12V trigger", [Muted("Switches external amplifiers on and off together with the device."), .. trigger]));
 
                 var sound = new List<Control>();
                 if (x.SoundModes.Count > 0)

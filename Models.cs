@@ -2,8 +2,10 @@ namespace WiimControl;
 
 enum OsdCorner { TopLeft, TopRight, BottomLeft, BottomRight }
 
-enum DeviceLayout { Full, Compact, Dashboard }
+enum DeviceLayout { Full, Compact, Dashboard, Rows }
 enum NowPlayingControlsStyle { Classic, Minimal, Glass }
+
+enum CoverFit { Fill, Whole, Stretch }
 
 enum NowPlayingStyle { Cover, Vinyl, BigVinyl, Cassette, Cd, Ambient, Split, Lyrics, Gatefold, Mascot, VuMeter, VuMeters, Analyzer, StereoAnalyzer, LedMatrix, Fire }
 
@@ -115,7 +117,8 @@ sealed record AmpSettings(int? MaxVolume, double? Balance, bool? Fade, bool? Sta
     InputSettings? InputOptions = null, bool? AutoHeadroom = null, double? HeadroomGain = null, int? Channel = null,
     bool? PromptSounds = null, AutoUpdate? AutoUpdate = null, ExperimentalSettings? Experimental = null, List<string>? Formats = null,
     bool? Loudness = null, string? PromptLanguage = null, List<(string Code, string Name)>? PromptLanguages = null,
-    RemoteInfo? Remote = null, int? TvRemoteVolumeStep = null);
+    RemoteInfo? Remote = null, int? TvRemoteVolumeStep = null, bool? VirtualX = null, bool? FixedVolume = null, bool MonoChannel = false,
+    bool? TriggerOn = null, bool? TriggerOnReboot = null);
 
 sealed record RemoteInfo(bool Connected, string Name, int? Battery, string Version, int? Signal);
 
@@ -125,7 +128,8 @@ sealed record MediaServer(string Name, string Udn, string ContentDirectoryUrl, s
 
 sealed record InputsPage(bool Reachable, List<InputVisibility>? Inputs, InputSettings? Options);
 
-sealed record OutputPage(bool Reachable, OutputState? Output, string? OutputName, string? FilterMode, List<DigitalFilter> Filters, int? Filter);
+sealed record OutputPage(bool Reachable, OutputState? Output, string? OutputName, string? FilterMode, List<DigitalFilter> Filters, int? Filter,
+    DigitalOutResolution? Optical = null, DigitalOutResolution? Coax = null, bool DigitalJson = false);
 
 sealed record SharedFolder(string Name, string Host, string Share, string Folder, string User, string Password);
 

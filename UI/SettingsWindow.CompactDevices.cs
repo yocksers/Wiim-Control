@@ -28,18 +28,23 @@ sealed partial class WiimController
             var (button, icon) = IconPill(Icons.ViewGrid, null);
             static DeviceLayout NextOf(DeviceLayout layout) => layout switch
             {
-                DeviceLayout.Full => DeviceLayout.Compact,
+                DeviceLayout.Full => DeviceLayout.Rows,
+                DeviceLayout.Rows => DeviceLayout.Compact,
                 DeviceLayout.Compact => DeviceLayout.Dashboard,
                 _ => DeviceLayout.Full
             };
             void Apply()
             {
                 var next = NextOf(_owner.DeviceLayout);
-                icon.Data = next switch { DeviceLayout.Compact => Icons.ViewGrid, DeviceLayout.Dashboard => Icons.ViewDashboard, _ => Icons.ViewRows };
+                icon.Data = next switch
+                {
+                    DeviceLayout.Compact => Icons.ViewGrid, DeviceLayout.Dashboard => Icons.ViewDashboard, DeviceLayout.Rows => Icons.ViewSlimRows, _ => Icons.ViewRows
+                };
                 ToolTip.SetTip(button, next switch
                 {
                     DeviceLayout.Compact => "Show the devices as small cards side by side",
                     DeviceLayout.Dashboard => "Show a dashboard for the active device",
+                    DeviceLayout.Rows => "Show the devices as slim rows",
                     _ => "Show the devices as full cards"
                 });
             }
@@ -124,7 +129,7 @@ sealed partial class WiimController
             var input = InputButton(d.Ip);
             input.IsEnabled = !locked;
             input.Padding = new Thickness(10, 3);
-            input.Width = CompactInputWidth;
+            input.MaxWidth = CompactInputWidth;
             input.MinHeight = 0;
             input.IsVisible = abilities.Inputs || HasSourceButton(d.Ip);
             var lockButton = LockButton(d.Ip, 16);
@@ -226,6 +231,7 @@ sealed partial class WiimController
             card.Classes.Add("card");
             if (active) card.Classes.Add("active");
             MakeCardSelectable(card, d, active, locked);
+            TintCardFromArt(d.Ip, card, art);
             return card;
         }
 

@@ -224,6 +224,7 @@ sealed partial class WiimController
                                            "firewall or macOS may ask for permission the first time.");
                 cards.Children.Add(BuildArtworkCard());
                 cards.Children.Add(Card("Network", instantRow));
+                cards.Children.Add(OtherDevicesCard());
                 cards.Children.Add(BuildBackupCard());
 
                 var page = window.Page("General", null, [], cards);
@@ -232,6 +233,16 @@ sealed partial class WiimController
                     if (e.Property == IsVisibleProperty && page.IsVisible) ApplyVolumeKeysState(window._owner._volumeKeys);
                 };
                 return page;
+            }
+
+            private Border OtherDevicesCard()
+            {
+                var otherDevices = new ToggleSwitch { IsChecked = window._owner.AllowOtherDevices };
+                otherDevices.IsCheckedChanged += (_, _) => window._owner.AllowOtherDevices = otherDevices.IsChecked == true;
+                return Card("Other devices",
+                    ToggleRow("Allow adding other UPnP devices", otherDevices),
+                    Muted("Discover also lists other network players, such as AV receivers and TVs. They're controlled with UPnP: volume, " +
+                          "playback and what's playing. Turning this off removes the ones already added, so only WiiM devices are left."));
             }
 
             private Border BuildLinuxShortcutsCard()

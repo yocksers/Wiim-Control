@@ -128,6 +128,31 @@ sealed partial class WiimController
         set { _vuFollowVolume = value; SaveConfig(); }
     }
 
+    private bool _nowPlayingAnalogClock;
+    private CoverFit _nowPlayingCoverFit;
+
+    internal bool NowPlayingAnalogClock
+    {
+        get => _nowPlayingAnalogClock;
+        set
+        {
+            if (_nowPlayingAnalogClock == value) return;
+            _nowPlayingAnalogClock = value;
+            SaveConfig();
+        }
+    }
+
+    internal CoverFit NowPlayingCoverFit
+    {
+        get => _nowPlayingCoverFit;
+        set
+        {
+            if (_nowPlayingCoverFit == value) return;
+            _nowPlayingCoverFit = value;
+            SaveConfig();
+        }
+    }
+
     private bool _nowPlayingSplitClock = true;
 
     internal bool NowPlayingSplitClock

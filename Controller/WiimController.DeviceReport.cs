@@ -12,7 +12,7 @@ sealed partial class WiimController
     private static readonly string[] ReportCommands =
     [
         "getStatusEx", "getPlayerStatus", "getMetaInfo", "streamServicesCapability", "GetAcousticCapability", "EQGetDynamicBass", "EQGetHeadroom",
-        "GetFadeFeature", "LED_SWITCH_GET", "VOL_LED_SWITCH_GET", "Button_Enable_GET", "Squeezelite:getState", "audio_cast:get_speaker_list",
+        "GetFadeFeature", "get_virtualx_enable", "LED_SWITCH_GET", "VOL_LED_SWITCH_GET", "Button_Enable_GET", "Squeezelite:getState", "audio_cast:get_speaker_list",
         "audio_cast:speaker_get_transcode_buffer_time", "audio_cast:speaker_get_transcode_profile", "getActiveSoundCardOutputMode",
         "getAllRoutines", "getAudioInputCapbility", "getAudioInputEnable", "getAudioInputPassThroughEnable", "getAudioInputPassThroughSrc",
         "getAuxAutoSenseEnable", "getAuxInMaxCap", MaxCapQuery, "getCecPowerCtrl", "getChannelBalance", "getHDMIAutoSenseEnable", "getIPV6Enable",

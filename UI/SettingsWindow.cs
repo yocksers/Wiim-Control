@@ -26,6 +26,9 @@ sealed partial class WiimController
         private readonly Panel _content = new();
         private Control? _devicesPage;
         private Button? _displayNav;
+        private Border? _sidebar;
+        private Button? _homeTheaterNav;
+        private Button? _showMenuButton;
         private event Action? Reloaded;
         private readonly PresetsPage _presets;
         private readonly AmpPage _amp;
@@ -148,7 +151,6 @@ sealed partial class WiimController
             if (owner._windowMaximized) WindowState = WindowState.Maximized;
             Opened += async (_, _) =>
             {
-                ApplyArtworkBackground();
                 _owner.UpdateNowPlayingInterval();
                 _volumePollTimer.Start();
                 _positionTimer.Start();
@@ -436,6 +438,12 @@ sealed partial class WiimController
             var subwoofer = new SubwooferPage(this);
             Reloaded += subwoofer.FillDevices;
             var subwooferPage = new LazyPage(subwoofer.Build);
+            var barHomeTheater = new BarHomeTheaterPage(this);
+            Reloaded += barHomeTheater.FillDevices;
+            var homeTheaterPage = new LazyPage(barHomeTheater.Build);
+            _homeTheaterPage = homeTheaterPage;
+            _barHomeTheater = barHomeTheater;
+            _homeTheaterNav = Nav("Home Theater", Icons.HomeTheater, homeTheaterPage);
             var audioSettings = new AudioSettingsPage(this);
             Reloaded += audioSettings.FillDevices;
             var audioSettingsPage = new LazyPage(audioSettings.Build);
@@ -463,7 +471,7 @@ sealed partial class WiimController
             DockPanel.SetDock(header, Dock.Top);
             var sidebarItems = new StackPanel();
             sidebarItems.Children.Add(NavSection("Devices", NavGroup(Nav("Devices", Icons.Speaker, devicesPage), Nav("Multiroom", Icons.Link, multiroomPage),
-                Nav("Presets", Icons.Star, presetsPage))));
+                _homeTheaterNav, Nav("Presets", Icons.Star, presetsPage))));
             sidebarItems.Children.Add(NavSection("Library", NavGroup(
                 Nav("Browse", Icons.Library, libraryPage), Nav("Queue", Icons.Queue, queuePage), Nav("Recent", Icons.History, recentPage))));
             sidebarItems.Children.Add(NavSection("Music Services", NavGroup(
@@ -528,7 +536,7 @@ sealed partial class WiimController
             ShowPage(devicesPage);
             _sidebar = sidebar;
             ApplySidebarVisibility();
-            return new Panel { Children = { _backdropA, _backdropB, _backdropScrim, root, BuildNowPlayingOverlay() } };
+            return new Panel { Children = { root, BuildNowPlayingOverlay() } };
         }
 
         private const double MenuScrollBarRoom = 9;
@@ -738,8 +746,17 @@ sealed partial class WiimController
             if (!on && _tidalPage is { IsVisible: true } && _libraryPage != null) ShowPage(_libraryPage);
         }
 
+        private void UpdateHomeTheaterNav()
+        {
+            if (_homeTheaterNav == null) return;
+            bool any = _owner.HasWiimBar;
+            _homeTheaterNav.IsVisible = any;
+            if (!any && _pages.FirstOrDefault(p => p.Item == _homeTheaterNav).Page is { IsVisible: true } && _devicesPage != null) ShowPage(_devicesPage);
+        }
+
         private void UpdateDisplayNav()
         {
+            UpdateHomeTheaterNav();
             if (_displayNav == null) return;
             bool any = _owner._knownDevices.Any(d => _owner.HasScreen(d.Ip));
             _displayNav.IsVisible = any;

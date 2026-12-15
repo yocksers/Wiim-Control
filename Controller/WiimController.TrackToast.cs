@@ -25,7 +25,7 @@ sealed partial class WiimController
     }
 
     private void UpdateNowPlayingInterval() =>
-        _nowPlayingTimer.Interval = _miniPlayerAuto || _trackToasts || (_artworkBackground && _settingsWindow != null)
+        _nowPlayingTimer.Interval = _miniPlayerAuto || _trackToasts
             ? FastNowPlayingInterval
             : NowPlayingInterval;
 
@@ -33,7 +33,6 @@ sealed partial class WiimController
     {
         NoteDeviceInput(ip, status);
         NoteTrack(ip, status);
-        NoteActiveArtwork(ip, status);
     }
 
     private static string TrackKey(DeviceStatus status) => $"{status.Title.Trim()}\n{status.Artist.Trim()}\n{status.Album.Trim()}";

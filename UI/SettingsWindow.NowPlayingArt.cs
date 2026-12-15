@@ -79,6 +79,7 @@ sealed partial class WiimController
             _npCoverPlaceholder.IsVisible = bitmap == null;
             IBrush artFill = NowPlayingArtFill(bitmap);
             foreach (var (art, _) in _npArtShapes) art.Fill = artFill;
+            FitSplitArt();
             _npFadeFromEmpty = previous == null;
             var style = NpStyle;
             _npFlip = flip && previous != null && (style is NowPlayingStyle.Cover or NowPlayingStyle.BigVinyl or NowPlayingStyle.Gatefold or NowPlayingStyle.Split || IsVuStyle(style) || IsAnalyzer(style) || IsAmbient(style));
@@ -114,6 +115,7 @@ sealed partial class WiimController
             _npCoverPlaceholder.IsVisible = bitmap == null;
             IBrush artFill = NowPlayingArtFill(bitmap);
             foreach (var (art, _) in _npArtShapes) art.Fill = artFill;
+            FitSplitArt();
         }
 
         private int _npBackdropVersion;

@@ -26,11 +26,12 @@ Amp Pro, Amp Ultra and other WiiM/LinkPlay devices) from your PC.
   with Queue and Recent pages.
 - Multiroom: link devices, choose the group leader, set left/right channels, home theater (center and surround speakers)
   and group audio delay.
+- WiiM Bar Home Theater page: surround and height speakers, surround and height levels for TV and music, turning the home theater on or off, and aligning the Bar with its surrounds.
 
 **Sound and device settings**
 - Graphic and parametric EQ with presets, quick buttons, REW/AutoEQ import, export and RoomFit.
-- Volume limit, knob and remote steps, balance, fade, headroom, audio channel and Dynamic Bass (on devices that have it).
-- Output switching (including USB DAC, Bluetooth and DLNA out), digital filter, input settings and subwoofer settings,
+- Volume limit, knob and remote steps, balance, fade, fixed volume output, DTS Virtual:X (WiiM Bar), headroom, audio channel and Dynamic Bass (on devices that have them).
+- Output switching (including USB DAC, Bluetooth and DLNA out), digital filter, optical and coaxial output resolution, input settings and subwoofer settings,
   including WiiM Sub Pro pairing.
 - Network, standby, alarms, lights, prompt sounds, automatic updates, restart, and the Amp Ultra screen with your own
   background pictures.

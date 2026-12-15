@@ -186,8 +186,8 @@ sealed partial class WiimController
                 if (card?.Key != key)
                 {
                     var members = GroupMembers(d.Ip);
-                    var slot = CardSlot(d.Ip, _owner.CompactDevices ? CompactDeviceCard(d) : DeviceCard(d, position, _owner._knownDevices.Count));
-                    card = new CachedCard(key, slot, !_owner.CompactDevices && members.Count > 1 ? BuildGroupMembersCard(members) : null);
+                    var slot = CardSlot(d.Ip, _owner.CompactDevices ? CompactDeviceCard(d) : SlimRows ? SlimRowCard(d) : DeviceCard(d, position, _owner._knownDevices.Count));
+                    card = new CachedCard(key, slot, !_owner.CompactDevices && !SlimRows && members.Count > 1 ? BuildGroupMembersCard(members) : null);
                     if (card.Members != null && slot.Children.FirstOrDefault() is Border deviceCard)
                     {
                         deviceCard.Classes.Add("joinedTop");
@@ -202,19 +202,32 @@ sealed partial class WiimController
             _cachedCards.AddRange(cards);
 
             var rows = new List<Control>();
+            _deviceList.MaxWidth = double.PositiveInfinity;
             if (dashboard)
             {
                 _compactGrid = null;
+                _wideGrid = null;
                 ShowDashboard(rows);
             }
-            else if (_owner.CompactDevices && cards.Count > 0) rows.Add(CompactDeviceGrid([.. cards.Select(c => c.Card.Slot)]));
+            else if (_owner.CompactDevices && cards.Count > 0)
+            {
+                _wideGrid = null;
+                rows.Add(CompactDeviceGrid([.. cards.Select(c => c.Card.Slot)]));
+            }
             else
             {
                 _compactGrid = null;
-                foreach (var (_, card) in cards)
+                var units = cards.Select(c => (c.Ip, Parts: c.Card.Members is { } members ? new List<Control> { c.Card.Slot, members } : [c.Card.Slot])).ToList();
+                if (_wideDevices && units.Count > 1 && !SlimRows) rows.Add(WideDeviceGrid(units));
+                else
                 {
-                    rows.Add(card.Slot);
-                    if (card.Members != null) rows.Add(card.Members);
+                    _wideGrid = null;
+                    if (_wideDevices && !SlimRows) _deviceList.MaxWidth = SingleCardMaxWidth;
+                    foreach (var part in units.SelectMany(u => u.Parts))
+                    {
+                        if (part.Parent is Panel parent && parent != _deviceList) parent.Children.Remove(part);
+                        rows.Add(part);
+                    }
                 }
             }
             if (rows.Count == 0) rows.Add(Muted("No devices yet. Use Discover or Add Device."));
@@ -236,6 +249,7 @@ sealed partial class WiimController
             Forget(_inputLabels, Inside);
             Forget(_channelButtons, Inside);
             Forget(_deviceCards, c => Inside(c.Slot));
+            Forget(_cardTints, t => Inside(t.Card));
             Forget(_powerButtons, p => Inside(p.Button));
         }
 
@@ -259,6 +273,10 @@ sealed partial class WiimController
                 power.Margin = new Thickness(-6, 0, -8, 0);
                 title.Children.Add(power);
             }
+            title.Children.Add(new TextBlock
+            {
+                Text = _owner.ModelOf(d.Ip) is { Length: > 0 } model ? $"{model}  ·  {d.Ip}" : d.Ip, Classes = { "muted" }, VerticalAlignment = VerticalAlignment.Center
+            });
             if (active)
                 title.Children.Add(new TextBlock { Text = "●  Active", Classes = { "accent" }, VerticalAlignment = VerticalAlignment.Center });
             if (_owner.FirmwareUpdateFor(d.Ip) is { } update)
@@ -269,10 +287,6 @@ sealed partial class WiimController
             }
             var info = new StackPanel();
             info.Children.Add(title);
-            info.Children.Add(new TextBlock
-            {
-                Text = _owner.ModelOf(d.Ip) is { Length: > 0 } model ? $"{model}  ·  {d.Ip}" : d.Ip, Classes = { "muted" }, Margin = new Thickness(0, 4, 0, 0)
-            });
             if (GroupDescription(d.Ip) is { } group)
                 info.Children.Add(new TextBlock { Text = group.Text, Foreground = group.Brush, Margin = new Thickness(0, 4, 0, 0) });
 
@@ -287,42 +301,25 @@ sealed partial class WiimController
                 input.IsEnabled = !locked;
                 actions.Children.Add(input);
             }
-            var (remove, _) = IconPill(Icons.Delete, "Remove this device from the list");
-            remove.IsEnabled = !locked;
-            remove.Click += async (_, _) =>
-            {
-                if (!await Dialogs.ConfirmAsync(this,
-                        $"Remove {d.Name} from Wiim Control? The device itself isn't changed, and you can add it again with Discover or Add Device.",
-                        _scale)) return;
-                _owner.RemoveDevice(d);
-                ReloadSoon(refreshEq: active);
-            };
-            var lockButton = LockButton(d.Ip, 18);
-            var orderButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Children = { lockButton } };
-
-            var (mini, _) = IconPill(Icons.MiniPlayer, "Open or close the mini player for this device");
-            mini.Click += (_, _) => _owner.ToggleMiniPlayer(d.Ip);
             var (bigPlayer, _) = IconPill(Icons.FullScreen, "Open the big player");
             bigPlayer.Classes.Add("flat");
             bigPlayer.Click += (_, _) => ShowNowPlayingView(d.Ip);
-            var (ownWindow, _) = IconPill(Icons.OpenInWindow, "Open the big player in its own window");
-            ownWindow.Classes.Add("flat");
-            ownWindow.Click += (_, _) => ShowNowPlayingWindow(d.Ip);
-            var playerButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 0, Children = { bigPlayer, ownWindow, mini } };
-            actions.Children.Add(playerButtons);
-            actions.Children.Add(orderButtons);
+            actions.Children.Add(bigPlayer);
             var (link, linkIcon) = IconPill(Icons.Link, null);
+            link.Classes.Add("flat");
             HookLinkButton(link, linkIcon, d.Ip);
             link.IsEnabled = !locked;
             link.IsVisible = abilities.Grouping;
-            foreach (var button in new[] { remove, mini, link }) button.Classes.Add("flat");
-            var linkRow = new StackPanel
-            {
-                Orientation = Orientation.Horizontal, Spacing = 0, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
-                Margin = new Thickness(0, -4, -7, 0), Children = { link, remove }
-            };
+            link.HorizontalAlignment = HorizontalAlignment.Right;
+            link.VerticalAlignment = VerticalAlignment.Top;
+            link.Margin = new Thickness(0, -2, 0, 0);
+            actions.Children.Add(LockButton(d.Ip, 18));
+            var (more, _) = IconPill(Icons.More, "More for this device");
+            more.Classes.Add("flat");
+            more.Click += (_, _) => ShowDropdown(more, DeviceMenu(d, active, locked));
+            actions.Children.Add(more);
 
-            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), RowDefinitions = new RowDefinitions("Auto,Auto,Auto") };
+            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), RowDefinitions = new RowDefinitions("Auto,Auto") };
             grid.Children.Add(info);
             Grid.SetColumn(actions, 1);
             grid.Children.Add(actions);
@@ -335,20 +332,119 @@ sealed partial class WiimController
             Grid.SetRow(nowPlayingRow, 1);
             Grid.SetColumnSpan(nowPlayingRow, 2);
             grid.Children.Add(nowPlayingRow);
-            Grid.SetRow(linkRow, 1);
-            Grid.SetColumn(linkRow, 1);
-            grid.Children.Add(linkRow);
+            Grid.SetRow(link, 1);
+            Grid.SetColumn(link, 1);
+            grid.Children.Add(link);
             var volumeRow = members.Count > 1 ? BuildGroupVolumeRow(d.Ip, members) : BuildVolumeRow(d.Ip);
             if (members.Count == 1) volumeRow.IsEnabled = !locked;
-            Grid.SetRow(volumeRow, 2);
-            Grid.SetColumnSpan(volumeRow, 2);
-            grid.Children.Add(volumeRow);
+            nowPlayingRow.RowDefinitions = new RowDefinitions("Auto,Auto");
+            Grid.SetRow(volumeRow, 1);
+            Grid.SetColumn(volumeRow, 1);
+            nowPlayingRow.Children.Add(volumeRow);
+            if (_nowPlayingControls.TryGetValue(d.Ip, out var cover))
+            {
+                cover.Art.Width = cover.Art.Height = CardWideArtSize;
+                cover.Art.VerticalAlignment = VerticalAlignment.Top;
+                nowPlayingRow.Margin = new Thickness(0, 4, 0, 0);
+                int artIndex = nowPlayingRow.Children.IndexOf(cover.Art);
+                nowPlayingRow.Children.Remove(cover.Art);
+                var artHolder = new Canvas
+                {
+                    Width = CardWideArtSize + cover.Art.Margin.Left + cover.Art.Margin.Right, Height = 0, VerticalAlignment = VerticalAlignment.Top,
+                    Children = { cover.Art }
+                };
+                Grid.SetRowSpan(artHolder, 2);
+                nowPlayingRow.Children.Insert(Math.Max(0, artIndex), artHolder);
+                if (cover.PlayPause.Parent is StackPanel transportButtons)
+                {
+                    nowPlayingRow.Children.Remove(transportButtons);
+                    volumeRow.Margin = new Thickness(0);
+                    volumeRow.VerticalAlignment = VerticalAlignment.Center;
+                    var transportColumn = new ColumnDefinition(GridLength.Auto);
+                    volumeRow.ColumnDefinitions.Add(transportColumn);
+                    Grid.SetColumn(transportButtons, volumeRow.ColumnDefinitions.Count - 1);
+                    Grid.SetRow(transportButtons, 0);
+                    transportButtons.VerticalAlignment = VerticalAlignment.Center;
+                    transportButtons.HorizontalAlignment = HorizontalAlignment.Right;
+                    transportButtons.Margin = new Thickness(14, 0, -8, 0);
+                    volumeRow.Children.Add(transportButtons);
+                    cover.PlayPause.SizeChanged += (_, e) => transportColumn.MinWidth =
+                        e.NewSize.Width * TransportButtonCount + transportButtons.Spacing * (TransportButtonCount - 1) + transportButtons.Margin.Left + transportButtons.Margin.Right;
+                }
+                StyleCardTexts(d.Ip, cover);
+            }
 
             var card = new Border { Child = grid };
             card.Classes.Add("card");
             if (active) card.Classes.Add("active");
             MakeCardSelectable(card, d, active, locked);
+            if (_nowPlayingControls.TryGetValue(d.Ip, out var shown)) TintCardFromArt(d.Ip, card, shown.Art);
             return card;
+        }
+
+        private List<DropdownChoice> DeviceMenu(KnownDevice d, bool active, bool locked)
+        {
+            var choices = new List<DropdownChoice>
+            {
+                DropdownAction("Open the big player in its own window", () => { ShowNowPlayingWindow(d.Ip); return Task.CompletedTask; }),
+                DropdownAction("Open or close the mini player", () => { _owner.ToggleMiniPlayer(d.Ip); return Task.CompletedTask; })
+            };
+            choices.Add(new DropdownChoice("Remove from the list…", false, !locked, async () =>
+            {
+                if (!await Dialogs.ConfirmAsync(this,
+                        $"Remove {d.Name} from Wiim Control? The device itself isn't changed, and you can add it again with Discover or Add Device.",
+                        _scale)) return;
+                _owner.RemoveDevice(d);
+                ReloadSoon(refreshEq: active);
+            }));
+            return choices;
+        }
+
+        private static void ReserveLine(StackPanel lines, Control line, Func<double> height)
+        {
+            int index = lines.Children.IndexOf(line);
+            if (index < 0) return;
+            lines.Children.RemoveAt(index);
+            var slot = new Panel { Children = { line } };
+            slot.Loaded += (_, _) => slot.MinHeight = height();
+            lines.Children.Insert(index, slot);
+        }
+
+        private static double LineHeight(TextBlock text)
+        {
+            var probe = new TextBlock { Text = "Ag", FontSize = text.FontSize, FontFamily = text.FontFamily, FontWeight = text.FontWeight };
+            probe.Measure(Size.Infinity);
+            return probe.DesiredSize.Height;
+        }
+
+        private void StyleCardTexts(string ip, NowPlayingControls cover)
+        {
+            foreach (var time in new[] { cover.Elapsed, cover.Total }) time.Foreground = Palette.Text;
+            cover.Detail.Classes.Remove("dim");
+            cover.Detail.Classes.Add("muted");
+            cover.Elapsed.TextAlignment = TextAlignment.Center;
+            cover.Position.Margin = new Thickness(6, 0, 12, 0);
+            if (cover.PositionRow.Parent is StackPanel lines)
+            {
+                ReserveLine(lines, cover.Artist, () => LineHeight(cover.Artist) + cover.Artist.Margin.Top + cover.Artist.Margin.Bottom);
+                if (cover.Detail.Parent is Control detailRow)
+                    ReserveLine(lines, detailRow, () => Math.Max(LineHeight(cover.Detail), cover.Playing.Height) + detailRow.Margin.Top + detailRow.Margin.Bottom);
+                ReserveLine(lines, cover.PositionRow, () => cover.Position.Height + cover.PositionRow.Margin.Top + cover.PositionRow.Margin.Bottom);
+            }
+            if (!_volumeControls.TryGetValue(ip, out var volume)) return;
+            if (volume.Mute.Parent is Grid volumeRow)
+            {
+                var seekLead = cover.PositionRow.ColumnDefinitions[0];
+                var volumeLead = volumeRow.ColumnDefinitions[0];
+                volume.Mute.HorizontalAlignment = HorizontalAlignment.Center;
+                cover.PositionRow.LayoutUpdated += (_, _) =>
+                {
+                    double lead = Math.Max(volume.Mute.DesiredSize.Width, cover.Elapsed.DesiredSize.Width);
+                    if (Math.Abs(seekLead.MinWidth - lead) > 0.5) seekLead.MinWidth = lead;
+                    if (Math.Abs(volumeLead.MinWidth - lead) > 0.5) volumeLead.MinWidth = lead;
+                };
+            }
+            volume.Value.TextAlignment = TextAlignment.Right;
         }
 
         private const double InputButtonWidth = 140;
@@ -360,7 +456,7 @@ sealed partial class WiimController
             DockPanel.SetDock(chevron, Dock.Right);
             var button = new Button
             {
-                Width = InputButtonWidth, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                MaxWidth = InputButtonWidth, HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 Content = new DockPanel { Children = { chevron, label } }
             };
             button.Classes.Add("pill");
@@ -445,6 +541,8 @@ sealed partial class WiimController
         }
 
         private const double CardArtSize = 92;
+        private const double CardWideArtSize = 124;
+        private const int TransportButtonCount = 5;
         private const double CardPlaceholderSize = 38;
 
         private void HookCoverOpen(ArtworkView art, string ip)
@@ -618,12 +716,12 @@ sealed partial class WiimController
             Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Host.Equals(ip, StringComparison.OrdinalIgnoreCase);
 
         internal bool IsShowingArtwork(Avalonia.Media.Imaging.Bitmap bitmap) =>
-            _nowPlayingControls.Values.Any(c => ReferenceEquals(c.Art.Bitmap, bitmap)) ||
+            _nowPlayingControls.Values.Any(c => c.Art.Shows(bitmap)) ||
             (_npControls != null && ReferenceEquals(_npControls.Art.Bitmap, bitmap)) ||
             (_barControls != null && ReferenceEquals(_barControls.Art.Bitmap, bitmap)) ||
             (_libraryPlayerControls != null && ReferenceEquals(_libraryPlayerControls.Art.Bitmap, bitmap)) ||
             ReferenceEquals(_npCover.Source, bitmap) || ReferenceEquals(_npCoverOld.Source, bitmap) || ReferenceEquals(_npPendingArt, bitmap) ||
-            IsBackdrop(bitmap) ||
+            IsCardBlur(bitmap) ||
             _presets.ShowsImage(bitmap);
 
         private async Task LoadArtworkAsync(ArtworkView view, string url)

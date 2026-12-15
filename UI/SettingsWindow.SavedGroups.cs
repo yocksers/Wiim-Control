@@ -102,7 +102,7 @@ sealed partial class WiimController
         {
             string? leader = ChosenGroupLeader;
             var rows = new List<Control>();
-            foreach (var d in _owner._knownDevices.Where(d => d.Ip != leader && d.Uuid.Length > 0))
+            foreach (var d in _owner._knownDevices.Where(d => d.Ip != leader && d.Uuid.Length > 0 && !IsTheaterSpeaker(d.Ip)))
             {
                 string ip = d.Ip;
                 var check = new CheckBox { Content = d.Name, IsChecked = _groupMemberChoice.Contains(ip) };
@@ -121,7 +121,7 @@ sealed partial class WiimController
         {
             string name = _txtGroupName.Text?.Trim() ?? string.Empty;
             string? leader = ChosenGroupLeader;
-            var members = _owner._knownDevices.Where(d => d.Ip != leader && d.Uuid.Length > 0 && _groupMemberChoice.Contains(d.Ip)).ToList();
+            var members = _owner._knownDevices.Where(d => d.Ip != leader && d.Uuid.Length > 0 && !IsTheaterSpeaker(d.Ip) && _groupMemberChoice.Contains(d.Ip)).ToList();
             string? problem = name.Length == 0 ? "Give the group a name."
                 : leader == null ? "Choose the device that leads the group."
                 : members.Count == 0 ? "Choose at least one device to play along with the leader."

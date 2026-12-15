@@ -11,31 +11,6 @@ sealed partial class WiimController
     {
         private sealed partial class OutputPage
         {
-            private Control FixedVolumeRow(string ip, bool on)
-            {
-                var toggle = new ToggleSwitch { IsChecked = on };
-                bool reverting = false;
-                toggle.IsCheckedChanged += async (_, _) =>
-                {
-                    if (reverting) return;
-                    bool wanted = toggle.IsChecked == true;
-                    if (wanted && !await Dialogs.ConfirmAsync(window,
-                            "Turning on fixed volume output sets the device volume to 100. This can make the sound suddenly much louder and could " +
-                            "damage speakers or hearing. Only use it when an external amplifier, active speakers or a DAC controls the volume. " +
-                            "Turn it on?", window._scale))
-                    {
-                        reverting = true;
-                        toggle.IsChecked = false;
-                        reverting = false;
-                        return;
-                    }
-                    await ChangeOutputAsync(() => window._owner.SetFixedVolumeAsync(ip, wanted));
-                };
-                var row = ToggleRow("Fixed volume output", toggle);
-                ToolTip.SetTip(row, "Keeps the device at volume 100 so an external amplifier, active speakers or a DAC controls the volume");
-                return row;
-            }
-
             private Control OutputLevelRows(string ip, OutputLevel level)
             {
                 var combo = new ComboBox { Width = WideFieldWidth };
@@ -97,7 +72,6 @@ sealed partial class WiimController
                     rows.Add(LabeledRow("Output", combo));
                 }
 
-                if (state.FixedVolume is bool fixedVolume) rows.Add(FixedVolumeRow(ip, fixedVolume));
                 foreach (var level in state.Levels ?? []) rows.Add(OutputLevelRows(ip, level));
 
                 if (state.Usb is { } usb)

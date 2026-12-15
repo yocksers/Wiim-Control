@@ -113,6 +113,11 @@ sealed partial class WiimController
                     .Where(c => c.Ip != null).Select(c => new DragUnit(c.Ip, [c.Card.Slot])).ToList();
                 return (grid, true, cells);
             }
+            if (_wideGrid is { } wide && _deviceList.Children.Contains(wide))
+            {
+                var cells = wide.Children.Where(_wideUnits.ContainsKey).Select(unit => new DragUnit(_wideUnits[unit], [unit])).ToList();
+                return (wide, true, cells);
+            }
             var groups = new List<(string Ip, List<Control> Parts)>();
             foreach (var child in _deviceList.Children)
             {

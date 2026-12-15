@@ -114,8 +114,6 @@ static class ThemeEngine
         Palette.ToggleOffHover.Color = Mix(control, text, 0.19);
         Palette.DropDown.Color = Mix(card, control, 0.3);
         Palette.CardActive.Color = Mix(card, text, 0.135);
-        Palette.CardGlass.Color = WithAlpha(card, 0xD0);
-        Palette.CardActiveGlass.Color = WithAlpha(Mix(card, text, 0.135), 0xD0);
         Palette.NavHover.Color = Mix(sidebar, text, 0.054);
         Palette.GroupHover.Color = Mix(card, text, 0.056);
         Palette.SegmentText.Color = Mix(text, muted, 0.53);
@@ -128,8 +126,6 @@ static class ThemeEngine
         Palette.Outline.Color = Mix(window, text, 0.57);
         Palette.OutlineHover.Color = Mix(window, text, 0.76);
         Palette.GraphZero.Color = Mix(control, text, 0.16);
-        Palette.SidebarGlass.Color = WithAlpha(sidebar, 0xA0);
-        Palette.WindowScrim.Color = WithAlpha(window, 0xA4);
         var scrollbar = ScrollbarColor(theme);
         Palette.ScrollThumb.Color = scrollbar;
         Palette.ScrollThumbHover.Color = Mix(scrollbar, text, 0.18);

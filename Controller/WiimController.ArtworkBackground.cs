@@ -13,32 +13,7 @@ sealed partial class WiimController
     private const int NowPlayingBackdropSize = 256;
     private const float NowPlayingBackdropBlur = 3;
 
-    private bool _artworkBackground = true;
-    private string _activeArtUrl = string.Empty;
     private readonly List<(string Url, Bitmap Bitmap)> _backdrops = [];
-
-    internal bool ArtworkBackground
-    {
-        get => _artworkBackground;
-        set
-        {
-            _artworkBackground = value;
-            UpdateNowPlayingInterval();
-            SaveConfig();
-            _settingsWindow?.ApplyArtworkBackground();
-        }
-    }
-
-    internal string BackgroundArtUrl => _artworkBackground ? _activeArtUrl : string.Empty;
-
-    private void NoteActiveArtwork(string ip, DeviceStatus? status)
-    {
-        if (ip != PlaybackTarget) return;
-        string url = status?.ArtUrl ?? string.Empty;
-        if (url == _activeArtUrl) return;
-        _activeArtUrl = url;
-        _settingsWindow?.ApplyArtworkBackground();
-    }
 
     internal async Task<Bitmap?> GetBackdropAsync(string url)
     {

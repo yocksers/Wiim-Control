@@ -21,9 +21,11 @@ sealed partial class WiimController
         {
             _lblGroupStatus.Text = "Checking…";
             var homeTheater = RefreshHomeTheaterAsync();
+            var barTheaters = RefreshBarTheatersAsync();
             var savedGroups = _owner.GetSavedGroupsAsync();
             _multiroom = await _owner.GetMultiroomSnapshotAsync();
             _savedGroups = await savedGroups;
+            await barTheaters;
             UpdateNowPlayingMenuLabels();
             UpdateDisplayNav();
             RebuildMultiroom();
@@ -80,9 +82,12 @@ sealed partial class WiimController
                 _lblGroupStatus.Text = groups == 0 ? "Not grouped" : $"{groups} group{(groups == 1 ? "" : "s")}";
                 string leaderIp = _owner.EffectiveGroupLeader;
                 cards.Add(BuildLeaderChoiceCard(devices));
+                foreach (var (barIp, theater) in _barTheaters.Where(t => t.Value.Active && t.Value.Members.Count > 0))
+                    cards.Add(BarTheaterCard(snapshot, barIp, theater));
                 cards.Add(BuildLeaderGroupCard(snapshot, leaderIp, devices));
-                foreach (var otherLeader in snapshot.LeaderOf.Values.Distinct().Where(l => l != leaderIp))
-                    cards.Add(BuildOtherGroupCard(snapshot, otherLeader));            }
+                foreach (var otherLeader in snapshot.LeaderOf.Values.Distinct().Where(l => l != leaderIp && !IsActiveBarTheater(l)))
+                    cards.Add(BuildOtherGroupCard(snapshot, otherLeader));
+            }
             if (devices.Count > 1 && snapshot != null) cards.Add(MakeGroupCard());
             if (devices.Count > 1) cards.Add(HomeTheaterCard());
             if (devices.Count > 1) cards.Add(GroupVolumeCard());
@@ -134,7 +139,10 @@ sealed partial class WiimController
             }
             else
             {
-                if (snapshot.MemberCount(leaderIp) > 0)
+                bool theater = IsActiveBarTheater(leaderIp);
+                if (theater)
+                    rows.Add(Muted($"{leaderName} is playing as a home theater. Its surround and height speakers are managed on the Home Theater page."));
+                if (snapshot.MemberCount(leaderIp) > 0 && !theater)
                 {
                     rows.Add(new TextBlock { Text = leaderName, Margin = new Thickness(0, 6, 0, 0) });
                     rows.Add(new TextBlock { Text = "Leader", Classes = { "muted" }, Margin = new Thickness(0, 4, 0, 6) });
@@ -152,7 +160,7 @@ sealed partial class WiimController
                     leaderRow.Margin = new Thickness(0, 0, 0, 10);
                     rows.Add(leaderRow);
                 }
-                foreach (var other in devices.Where(d => d.Ip != leaderIp))
+                foreach (var other in devices.Where(d => d.Ip != leaderIp && !IsTheaterSpeaker(d.Ip)))
                 {
                     var o = other;
                     bool linkedHere = snapshot.LeaderOf.TryGetValue(o.Ip, out var current) && current == leaderIp;
@@ -176,7 +184,7 @@ sealed partial class WiimController
                     channelRow.Margin = new Thickness(0, 0, 0, 10);
                     rows.Add(channelRow);
                 }
-                if (snapshot.MemberCount(leaderIp) > 0)
+                if (snapshot.MemberCount(leaderIp) > 0 && !theater)
                 {
                     var ungroup = Pill("Ungroup");
                     ungroup.Margin = new Thickness(0, 8, 0, 0);

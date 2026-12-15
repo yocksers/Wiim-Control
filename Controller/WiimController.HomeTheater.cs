@@ -17,7 +17,9 @@ sealed partial class WiimController
     internal const int SurroundBothChannel = 10;
     private const int HomeTheaterGroupType = 3;
     private const string HomeTheaterGroupName = "Home Theater";
-    private static readonly string[] HomeTheaterFronts = ["WiiM_Ultra", "WiiM_Amp_Ultra", "WiiM_Amp_Pro", "WiiM_Bar"];
+    private static readonly string[] HomeTheaterFronts = ["WiiM_Ultra", "WiiM_Amp_Ultra", "WiiM_Amp_Pro", "WiiM_Bar", "WiiM_Ultimate", "WiiM_CI_MOD_A80"];
+    private static readonly string[] HomeTheaterFrontCodes = ["220", "257", "232", "223", "245", "253", "222"];
+    private const int HomeTheaterCapabilityBit = 5;
 
     internal static bool IsSoundbar(string? project) => project?.StartsWith("WiiM_Bar", StringComparison.OrdinalIgnoreCase) == true;
 
@@ -27,7 +29,12 @@ sealed partial class WiimController
         project is { Length: > 0 } && SingleSpeakerProjects.Any(p => project.StartsWith(p, StringComparison.OrdinalIgnoreCase));
 
     internal static bool CanBeHomeTheaterFront(string? project) =>
-        project is { Length: > 0 } && HomeTheaterFronts.Any(p => project.StartsWith(p, StringComparison.OrdinalIgnoreCase));
+        project is { Length: > 0 } && (HomeTheaterFronts.Any(p => project.StartsWith(p, StringComparison.OrdinalIgnoreCase)) || HomeTheaterFrontCodes.Contains(project));
+
+    internal static bool HasHomeTheaterCapability(int? capability) => capability is int bits && (bits & (1 << HomeTheaterCapabilityBit)) != 0;
+
+    internal static bool CanBeTheaterSpeaker(HomeTheaterDevice device) =>
+        HasHomeTheaterCapability(device.GroupCapability) && !IsWiimBar(device.Project) && !IsWiimSub(device.Project);
 
     private async Task<string?> PostCommandAsync(string ip, string command)
     {
@@ -57,7 +64,8 @@ sealed partial class WiimController
             if (status == null) return null;
             string project = JsonField(status, "project") ?? string.Empty;
             int? capability = int.TryParse(JsonField(status, "wmrm_capability"), out int bits) ? bits : null;
-            return new HomeTheaterDevice(d.Ip, JsonField(status, "uuid") ?? d.Uuid, d.Name, project, CanBeHomeTheaterFront(project), capability);
+            return new HomeTheaterDevice(d.Ip, JsonField(status, "uuid") ?? d.Uuid, d.Name, project,
+                CanBeHomeTheaterFront(project) && HasHomeTheaterCapability(capability), capability);
         })).ConfigureAwait(false);
         return devices.OfType<HomeTheaterDevice>().Where(d => d.Uuid.Length > 0).ToList();
     }

@@ -144,6 +144,9 @@ sealed partial class WiimController
         Flag("vuFollowVolume", () => _vuFollowVolume, value => _vuFollowVolume = value),
         Flag("taskbarPlayer", () => _taskbarPlayer, value => _taskbarPlayer = value, onUnlessFalse: true),
         Flag("nowPlayingSplitClock", () => _nowPlayingSplitClock, value => _nowPlayingSplitClock = value, onUnlessFalse: true),
+        Flag("nowPlayingAnalogClock", () => _nowPlayingAnalogClock, value => _nowPlayingAnalogClock = value),
+        Legacy("nowPlayingWholeCover", value => { if (IsWord(value, "true")) _nowPlayingCoverFit = CoverFit.Whole; }),
+        Choice("nowPlayingCoverFit", () => _nowPlayingCoverFit, value => _nowPlayingCoverFit = value),
         Flag("nowPlayingAlbumDetails", () => _nowPlayingAlbumDetails, value => _nowPlayingAlbumDetails = value),
         Flag("nowPlayingControlsUnder", () => _nowPlayingControlsUnder, value => _nowPlayingControlsUnder = value),
         Flag("nowPlayingText", () => _nowPlayingTextShown, value => _nowPlayingTextShown = value, onUnlessFalse: true),
@@ -168,7 +171,7 @@ sealed partial class WiimController
         Text("miniPlayerNoControls", () => string.Join('|', _miniPlayerNoControlsIps),
             value => _miniPlayerNoControlsIps.UnionWith(value.Split('|', StringSplitOptions.RemoveEmptyEntries))),
         Flag("trackToasts", () => _trackToasts, value => _trackToasts = value),
-        Flag("artworkBackground", () => _artworkBackground, value => _artworkBackground = value, onUnlessFalse: true),
+        Legacy("artworkBackground", _ => { }),
         Text("loudness", SerializeLoudnessSettings, ParseLoudnessSettings),
         Text("loudnessCurves", SerializeLoudnessCurves, ParseLoudnessCurves),
         Text("loudnessSavedPeq", SerializeSavedPeq, ParseSavedPeq),
@@ -219,6 +222,13 @@ sealed partial class WiimController
             _configSaveQueued = false;
             FlushConfig(wait: false);
         }, ConfigSaveDelay));
+    }
+
+    private async Task SaveConfigNowAsync()
+    {
+        if (_configLocked) return;
+        _configDirty = true;
+        await Dispatcher.UIThread.InvokeAsync(() => FlushConfig(wait: true));
     }
 
     internal void FlushConfig(bool wait = true)

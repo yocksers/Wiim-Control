@@ -4,14 +4,13 @@ using System.Text.Json.Nodes;
 namespace WiimControl;
 
 sealed record ExperimentalSettings(
-    bool? TriggerOn, bool? TriggerOnReboot,
     string? SoundMode, List<string> SoundModes,
     string? DolbyEffect, List<string> DolbyEffects,
     string? VoiceLevel, List<string> VoiceLevels,
     bool? AmazonHd, bool? AlexaMusicHd, bool? TidalMqa,
     bool? HideSsid, bool? DnsSpeedCheck, HighPassFilter? HiddenHighPass = null)
 {
-    public bool IsEmpty => TriggerOn == null && TriggerOnReboot == null && SoundModes.Count == 0 && DolbyEffects.Count == 0 &&
+    public bool IsEmpty => SoundModes.Count == 0 && DolbyEffects.Count == 0 &&
                            VoiceLevels.Count == 0 && AmazonHd == null && AlexaMusicHd == null && TidalMqa == null && HideSsid == null &&
                            DnsSpeedCheck == null && HiddenHighPass == null;
 }
@@ -140,8 +139,6 @@ sealed partial class WiimController
     {
         var statusEx = knownStatus != null ? Task.FromResult<string?>(knownStatus) : SendToDeviceAsync(ip, "getStatusEx");
         var capability = SendToDeviceAsync(ip, "GetAcousticCapability");
-        var trigger = SendToDeviceAsync(ip, "getTriggeroutStatus");
-        var triggerReboot = SendToDeviceAsync(ip, "triggerOnByRebootGet");
         var soundMode = SendToDeviceAsync(ip, "EQGetSoundMode:{}");
         var soundEffect = SendToDeviceAsync(ip, "get_soundeffect:dap");
         var voiceLevel = SendToDeviceAsync(ip, "EQGetVoiceLevel:{}");
@@ -150,7 +147,7 @@ sealed partial class WiimController
         var tidalMqa = SendToDeviceAsync(ip, "getTidalMQAOnOff");
         var dnsSpeed = SendToDeviceAsync(ip, "getSmartDNSSpeedCheckEnable");
         var highPass = SendToDeviceAsync(ip, "getMainProtect");
-        await Task.WhenAll(statusEx, capability, trigger, triggerReboot, soundMode, soundEffect, voiceLevel, amazonHd, alexaHd, tidalMqa,
+        await Task.WhenAll(statusEx, capability, soundMode, soundEffect, voiceLevel, amazonHd, alexaHd, tidalMqa,
             dnsSpeed, highPass).ConfigureAwait(false);
         if (statusEx.Result == null) return null;
 
@@ -158,7 +155,6 @@ sealed partial class WiimController
         var effects = ParseSoundEffects(soundEffect.Result);
         var levels = ParseVoiceLevel(voiceLevel.Result, capability.Result);
         return new ExperimentalSettings(
-            ParseFlag(trigger.Result), ParseFlag(triggerReboot.Result),
             modes.Current, modes.Modes, effects.Current, effects.Effects, levels.Current, levels.Levels,
             ParseFlag(amazonHd.Result), ParseFlag(alexaHd.Result), ParseFlag(tidalMqa.Result),
             ParseFlag(JsonField(statusEx.Result, "hideSSID")), ParseFlag(dnsSpeed.Result),
@@ -170,7 +166,7 @@ sealed partial class WiimController
 
     private static int Bit(bool on) => on ? 1 : 0;
 
-    internal Task<bool> TriggerOnceAsync(string ip, bool on) => SendSettingAsync(ip, $"setTriggeroutStatus:{Bit(on)}");
+    internal Task<bool> SetTriggerAsync(string ip, bool on) => SendSettingAsync(ip, $"setTriggeroutStatus:{Bit(on)}");
     internal Task<bool> SetTriggerOnRebootAsync(string ip, bool on) => SendSettingAsync(ip, $"triggerOnByRebootSet:{Bit(on)}");
     internal Task<bool> SetSoundModeAsync(string ip, string mode) =>
         SendSettingAsync(ip, "EQSetSoundMode:" + new JsonObject { ["UserMode"] = mode }.ToJsonString());

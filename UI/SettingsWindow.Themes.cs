@@ -121,13 +121,9 @@ sealed partial class WiimController
                 var current = ThemeEngine.Current;
                 var tiles = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
                 foreach (var theme in window._owner.AllThemes) tiles.Children.Add(ThemeTile(theme, theme.Name == current.Name));
-                var artworkBackground = new ToggleSwitch { IsChecked = window._owner.ArtworkBackground };
-                artworkBackground.IsCheckedChanged += (_, _) => window._owner.ArtworkBackground = artworkBackground.IsChecked == true;
                 var cards = new List<Control>
                 {
-                    Card("Themes", Muted("Click a theme to use it."), tiles),
-                    Card("Background", ToggleRow("Use the artwork of what's playing as the background", artworkBackground),
-                        Muted("Shows a blurred copy of the active device's cover behind this window."))
+                    Card("Themes", Muted("Click a theme to use it."), tiles)
                 };
 
                 var rows = new List<Control>();

@@ -24,8 +24,6 @@ static class Palette
     public static readonly SolidColorBrush ToggleOffHover = Brush("#606060");
     public static readonly SolidColorBrush DropDown    = Brush("#2F2F2F");
     public static readonly SolidColorBrush CardActive  = Brush("#474747");
-    public static readonly SolidColorBrush CardGlass   = Brush("#D02A2A2A");
-    public static readonly SolidColorBrush CardActiveGlass = Brush("#D0474747");
     public static readonly SolidColorBrush NavHover    = Brush("#2C2C2C");
     public static readonly SolidColorBrush GroupHover  = Brush("#363636");
     public static readonly SolidColorBrush SegmentText = Brush("#D0D0D0");
@@ -38,8 +36,6 @@ static class Palette
     public static readonly SolidColorBrush Outline     = Brush("#9A9A9A");
     public static readonly SolidColorBrush OutlineHover = Brush("#C8C8C8");
     public static readonly SolidColorBrush GraphZero   = Brush("#5A5A5A");
-    public static readonly SolidColorBrush SidebarGlass = Brush("#A0202020");
-    public static readonly SolidColorBrush WindowScrim = Brush("#A4181818");
     public static readonly SolidColorBrush ScrollThumb = Brush("#5A5A5A");
     public static readonly SolidColorBrush ScrollThumbHover = Brush("#727272");
 

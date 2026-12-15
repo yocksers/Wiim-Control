@@ -12,7 +12,7 @@ sealed record CastReceiver(string Id, string Name, bool Selected);
 
 sealed record OutputState(List<OutputChoice> Choices, string ActiveMode, bool BluetoothOut, bool CastOut, string BluetoothName,
     List<CastReceiver>? CastReceivers = null, string? CastProfileKey = null, int? CastLatency = null, UsbResolution? Usb = null,
-    SimultaneousLineOut? LineOut = null, int? SwitchDelay = null, bool? FixedVolume = null, List<OutputLevel>? Levels = null);
+    SimultaneousLineOut? LineOut = null, int? SwitchDelay = null, List<OutputLevel>? Levels = null);
 
 sealed record UsbResolution(List<int> Rates, List<int> Bits, int Rate, int BitDepth);
 
@@ -145,7 +145,8 @@ sealed partial class WiimController
                     string devName = Prop(Prop(card, "soundCard"), "devName").ToString();
                     if (IsSpeakerOutput(devName)) speakerModes.Add(mode);
                     if (!OutputModes.TryGetValue(mode, out var known) || choices.Any(c => c.Mode == mode)) continue;
-                    choices.Add(new OutputChoice(known.Code, mode, OutputChoiceName(mode, known.Name, devName)));
+                    string knownName = known.Code == 2 && IsWiimMini(_deviceProjects.GetValueOrDefault(ip)) ? "Aux out" : known.Name;
+                    choices.Add(new OutputChoice(known.Code, mode, OutputChoiceName(mode, knownName, devName)));
                 }
         }
         catch (JsonException) { }
@@ -170,18 +171,15 @@ sealed partial class WiimController
         await Task.WhenAll(lineOutTask, delayTask).ConfigureAwait(false);
         var lineOut = lineOutTask.Result;
         int? switchDelay = int.TryParse(delayTask.Result?.Trim(), out int delayMs) ? delayMs : null;
-        bool? fixedVolume = !IsAmpProject(JsonField(statusEx.Result, "project")) && choices.Any(c => !speakerModes.Contains(c.Mode))
-            ? FixedVolumeOf(statusEx.Result)
-            : null;
         if (!castOut)
             return new OutputState(choices, activeMode, btOut, castOut, btName, Usb: usb, LineOut: lineOut, SwitchDelay: switchDelay,
-                FixedVolume: fixedVolume, Levels: levels.Result);
+                Levels: levels.Result);
         var receivers = SendToDeviceAsync(ip, "audio_cast:get_speaker_list");
         var profile = SendToDeviceAsync(ip, "audio_cast:speaker_get_transcode_profile");
         var latency = SendToDeviceAsync(ip, "audio_cast:speaker_get_transcode_buffer_time");
         await Task.WhenAll(receivers, profile, latency).ConfigureAwait(false);
         return new OutputState(choices, activeMode, btOut, castOut, btName, ParseCastReceivers(receivers.Result), CastProfileKeyOf(profile.Result),
-            int.TryParse(JsonField(latency.Result, "cache_max_time"), out int ms) ? ms : null, usb, lineOut, switchDelay, fixedVolume, levels.Result);
+            int.TryParse(JsonField(latency.Result, "cache_max_time"), out int ms) ? ms : null, usb, lineOut, switchDelay, Levels: levels.Result);
     }
 
     private const string UsbDacOutputMode = "AUDIO_OUTPUT_UAC_CARD_MODE";
@@ -210,6 +208,16 @@ sealed partial class WiimController
 
     internal static bool IsAmpProject(string? project) =>
         project is { Length: > 0 } && AmpProjects.Any(a => project.Contains(a, StringComparison.Ordinal));
+
+    internal static bool? FixedVolumeSetting(string? statusEx, string? soundCards)
+    {
+        if (IsAmpProject(JsonField(statusEx, "project"))) return null;
+        var modes = ParseOutputModes(soundCards).Modes;
+        bool speakersOnly = modes is { Count: > 0 } && modes.All(m => m == SpeakerMode);
+        return speakersOnly ? null : FixedVolumeOf(statusEx);
+    }
+
+    internal static bool IsWiimMini(string? project) => project is { Length: > 0 } && (project.Contains("Muzo_Mini", StringComparison.Ordinal) || project == "45");
 
     internal static bool? FixedVolumeOf(string? statusEx) => JsonField(statusEx, "volume_control") switch
     {

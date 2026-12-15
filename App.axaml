@@ -63,12 +63,6 @@
       <Setter Property="BorderThickness" Value="0,1,0,0" />
       <Setter Property="BorderBrush" Value="{DynamicResource Wc.Window}" />
     </Style>
-    <Style Selector="Window.artwork Border.card">
-      <Setter Property="Background" Value="{DynamicResource Wc.CardGlass}" />
-    </Style>
-    <Style Selector="Window.artwork Border.card.active">
-      <Setter Property="Background" Value="{DynamicResource Wc.CardActiveGlass}" />
-    </Style>
 
     <Style Selector="Button.pill">
       <Setter Property="Background" Value="{DynamicResource Wc.Input}" />
@@ -261,9 +255,6 @@
       <Setter Property="CornerRadius" Value="{DynamicResource Wc.RadiusGroup}" />
       <Setter Property="ClipToBounds" Value="True" />
       <Setter Property="Margin" Value="0,0,12,0" />
-    </Style>
-    <Style Selector="Window.artwork Border.navgroup">
-      <Setter Property="Background" Value="{DynamicResource Wc.CardGlass}" />
     </Style>
     <Style Selector="Border.navseparator">
       <Setter Property="Height" Value="1" />

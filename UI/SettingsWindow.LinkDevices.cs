@@ -50,7 +50,7 @@ sealed partial class WiimController
 
             var rows = new StackPanel { Width = 380 };
             var choices = new List<(string Ip, CheckBox Box)>();
-            foreach (var device in _owner._knownDevices)
+            foreach (var device in _owner._knownDevices.Where(d => d.Ip == leader || !IsTheaterSpeaker(d.Ip)))
             {
                 bool isLeader = device.Ip == leader;
                 bool online = snapshot.Online.Contains(device.Ip);

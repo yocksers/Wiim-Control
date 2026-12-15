@@ -308,13 +308,13 @@ sealed partial class WiimController
         if (found.TurnedOn && !HasSavedPeq(ip, found.Source))
         {
             RememberWholePeq(ip, found.Source, peq, found.Mode);
-            SaveConfig();
+            await SaveConfigNowAsync();
             if (await FlattenPeqAsync(ip, found.Source, peq) is { } flat) peq = flat;
         }
         var bands = peq.Split ? peq.Left : peq.Stereo;
         int bass = settings.BassBand - 1, treble = settings.TrebleBand - 1;
         if (bands.Length <= Math.Max(bass, treble)) return null;
-        if (RememberPeq(ip, found.Source, peq, found.Mode, settings)) SaveConfig();
+        if (RememberPeq(ip, found.Source, peq, found.Mode, settings)) await SaveConfigNowAsync();
         var target = new LoudnessTarget(found.Source, peq.Split, bands[bass], bands[treble]);
         _loudnessTargets[ip] = target;
         return target;

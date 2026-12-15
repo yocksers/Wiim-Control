@@ -68,7 +68,7 @@ sealed partial class WiimController
             if (!HasSavedPeq(ip, LoudnessRoomFitSource))
             {
                 RememberWholePeq(ip, LoudnessRoomFitSource, RoomFitPeq(live), RoomFitMode(false));
-                SaveConfig();
+                await SaveConfigNowAsync().ConfigureAwait(false);
             }
             if (!await SetRoomFitEnabledAsync(ip, true).ConfigureAwait(false)) return null;
             var flat = Enumerable.Range(0, live.Stereo.Length).Select(i => (i, FlatRoomFitBand(i))).ToList();
@@ -79,7 +79,7 @@ sealed partial class WiimController
             return new LoudnessTarget(LoudnessRoomFitSource, live.Split, FlatRoomFitBand(bass), FlatRoomFitBand(treble));
         }
         if (live.Name.Length > 0 && !RoomFitWasOff(ip)) _loudnessRoomFitProfile[ip] = live.Name;
-        if (RememberPeq(ip, LoudnessRoomFitSource, RoomFitPeq(live), RoomFitMode(true), RoomFitAsPeq(settings))) SaveConfig();
+        if (RememberPeq(ip, LoudnessRoomFitSource, RoomFitPeq(live), RoomFitMode(true), RoomFitAsPeq(settings))) await SaveConfigNowAsync().ConfigureAwait(false);
         var bands = live.Split ? live.Left! : live.Stereo;
         return new LoudnessTarget(LoudnessRoomFitSource, live.Split, bands[bass], bands[treble]);
     }

@@ -26,7 +26,9 @@ sealed partial class WiimController
         var network = GetNetworkSettingsAsync(ip);
         var prompts = SendToDeviceAsync(ip, "getLowPriorityPromptDisable");
         var autoUpdate = SendToDeviceAsync(ip, "getMVRemoteAutoOTAEnable");
-        await Task.WhenAll(led, volumeLight, buttons, screen, screenUi, wallpapers, alarms, network, prompts, autoUpdate).ConfigureAwait(false);
+        var trigger = SendToDeviceAsync(ip, "getTriggeroutStatus");
+        var triggerReboot = SendToDeviceAsync(ip, "triggerOnByRebootGet");
+        await Task.WhenAll(led, volumeLight, buttons, screen, screenUi, wallpapers, alarms, network, prompts, autoUpdate, trigger, triggerReboot).ConfigureAwait(false);
         var remoteTask = remote ? SendToDeviceAsync(ip, "getblehidstatus") : Task.FromResult<string?>(null);
         var remoteStepTask = remote ? SendToDeviceAsync(ip, "get_remote_volume_step") : Task.FromResult<string?>(null);
         var tvStepTask = remote ? SendToDeviceAsync(ip, "get_cec_volume_step") : Task.FromResult<string?>(null);
@@ -71,7 +73,9 @@ sealed partial class WiimController
             PromptLanguage: promptLanguage.Current,
             PromptLanguages: promptLanguage.Languages,
             Remote: ParseRemoteStatus(remoteTask.Result),
-            TvRemoteVolumeStep: int.TryParse(JsonField(tvStepTask.Result, "cec_volume_step"), out int tvStep) ? tvStep : null);
+            TvRemoteVolumeStep: int.TryParse(JsonField(tvStepTask.Result, "cec_volume_step"), out int tvStep) ? tvStep : null,
+            TriggerOn: ParseFlag(trigger.Result),
+            TriggerOnReboot: ParseFlag(triggerReboot.Result));
     }
 
     private static readonly TimeSpan StatusRetryDelay = TimeSpan.FromMilliseconds(400);
@@ -91,8 +95,10 @@ sealed partial class WiimController
         var filter = GetDigitalFilterAsync(ip);
         var hardware = SendToDeviceAsync(ip, "getNewAudioOutputHardwareMode");
         var soundCards = SendToDeviceAsync(ip, "getSoundCardModeSupportList");
-        await Task.WhenAll(state, filter, hardware, soundCards).ConfigureAwait(false);
+        var statusEx = SendToDeviceAsync(ip, "getStatusEx");
+        await Task.WhenAll(state, filter, hardware, soundCards, statusEx).ConfigureAwait(false);
         var (mode, filters, value) = filter.Result;
+        var digital = await GetDigitalOutResolutionsAsync(ip, statusEx.Result, soundCards.Result).ConfigureAwait(false);
         if (state.Result == null && hardware.Result == null && mode == null) return new OutputPage(false, null, null, null, [], null);
         string? name = null;
         if (state.Result == null && hardware.Result != null)
@@ -100,9 +106,10 @@ sealed partial class WiimController
             var (modes, usbDac) = ParseOutputModes(soundCards.Result);
             name = JsonField(hardware.Result, "audiocast") == "1" ? "DLNA out"
                 : JsonField(hardware.Result, "source") == "1" ? "Bluetooth out"
-                : OutputName(int.TryParse(JsonField(hardware.Result, "hardware"), out int hw) ? hw : null, modes, usbDac);
+                : OutputName(int.TryParse(JsonField(hardware.Result, "hardware"), out int hw) ? hw : null, modes, usbDac,
+                    IsWiimMini(_deviceProjects.GetValueOrDefault(ip)));
         }
-        return new OutputPage(true, state.Result, name, mode, filters, value);
+        return new OutputPage(true, state.Result, name, mode, filters, value, digital.Optical, digital.Coax, digital.Json);
     }
 
     private async Task<(string? Mode, List<DigitalFilter> Filters, int? Value)> GetDigitalFilterAsync(string ip)
@@ -119,10 +126,14 @@ sealed partial class WiimController
         var fade = SendToDeviceAsync(ip, "GetFadeFeature");
         var buttonStep = SendToDeviceAsync(ip, "get_button_volume_step");
         var headroom = SendToDeviceAsync(ip, "EQGetHeadroom");
-        var channel = GetChannelAsync(ip);
+        var channel = GetChannelModeAsync(ip);
         var loudness = GetLoudnessAsync(ip);
-        await Task.WhenAll(statusEx, balance, fade, buttonStep, headroom, channel, loudness).ConfigureAwait(false);
+        var soundCards = SendToDeviceAsync(ip, "getSoundCardModeSupportList");
+        await Task.WhenAll(statusEx, balance, fade, buttonStep, headroom, channel, loudness, soundCards).ConfigureAwait(false);
         if (statusEx.Result == null) return null;
+        bool? virtualX = HasVirtualX(JsonField(statusEx.Result, "project"))
+            ? ParseVirtualX(await SendToDeviceAsync(ip, "get_virtualx_enable").ConfigureAwait(false))
+            : null;
 
         return new AmpSettings(
             int.TryParse(JsonField(statusEx.Result, "max_volume"), out int max) ? max : null,
@@ -133,9 +144,27 @@ sealed partial class WiimController
             AutoHeadroom: JsonField(headroom.Result, "Mode") is { } headroomMode ? headroomMode.Equals("Auto", StringComparison.OrdinalIgnoreCase) : null,
             HeadroomGain: double.TryParse(JsonField(headroom.Result, "Gain"), NumberStyles.Float, CultureInfo.InvariantCulture, out double headroomGain)
                 ? headroomGain : null,
-            Channel: channel.Result,
-            Loudness: loudness.Result);
+            Channel: channel.Result.Channel,
+            MonoChannel: channel.Result.Mono,
+            Loudness: loudness.Result,
+            VirtualX: virtualX,
+            FixedVolume: FixedVolumeSetting(statusEx.Result, soundCards.Result));
     }
+
+    internal static bool HasVirtualX(string? project) => IsWiimBar(project);
+
+    internal static bool? ParseVirtualX(string? reply)
+    {
+        string text = reply?.Trim() ?? string.Empty;
+        if (text.Length == 0 || text.Equals("unknown command", StringComparison.OrdinalIgnoreCase)) return null;
+        return text == "1";
+    }
+
+    internal static bool VirtualXSet(string? reply) =>
+        string.Equals(JsonField(reply, "status") ?? reply?.Trim(), "OK", StringComparison.OrdinalIgnoreCase);
+
+    internal async Task<bool> SetVirtualXAsync(string ip, bool enabled) =>
+        VirtualXSet(await SendToDeviceAsync(ip, $"set_virtualx_enable:{(enabled ? 1 : 0)}").ConfigureAwait(false));
 
     private async Task<bool?> GetLoudnessAsync(string ip)
     {
@@ -203,7 +232,7 @@ sealed partial class WiimController
         _ => null
     };
 
-    internal static string OutputName(int? hardware, List<string>? supported = null, string? usbDac = null)
+    internal static string OutputName(int? hardware, List<string>? supported = null, string? usbDac = null, bool mini = false)
     {
         if (hardware == null) return "Unknown";
         string? mode = OutputModeOf(hardware);
@@ -211,7 +240,7 @@ sealed partial class WiimController
         return hardware switch
         {
             1 => "Optical out",
-            2 => "Line out",
+            2 => mini ? "Aux out" : "Line out",
             3 => "Coaxial out",
             7 => "Speakers",
             8 => usbDac is { Length: > 0 } ? $"USB DAC ({usbDac})" : "USB DAC",

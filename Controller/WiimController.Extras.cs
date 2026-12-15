@@ -102,7 +102,8 @@ sealed partial class WiimController
     {
         lock (_inputRenames)
             if (_inputRenames.TryGetValue(ip, out var cached) && cached.Names.TryGetValue(RenameKey(input), out var name)) return name;
-        return input.Equals("wifi", StringComparison.OrdinalIgnoreCase) && UsesEthernet(ip) ? "Ethernet" : InputLabel(input);
+        if (input.Equals("wifi", StringComparison.OrdinalIgnoreCase) && UsesEthernet(ip)) return "Ethernet";
+        return input.Equals("line-in", StringComparison.OrdinalIgnoreCase) && IsWiimMini(_deviceProjects.GetValueOrDefault(ip)) ? "Aux in" : InputLabel(input);
     }
 
     private bool UsesEthernet(string ip)

@@ -45,7 +45,9 @@ sealed partial class WiimController
         {
             _deviceList.Margin = new Thickness(0, 0, 12, 0);
             var body = new Grid { RowDefinitions = new RowDefinitions("*,Auto") };
-            body.Children.Add(new ScrollViewer { Content = _deviceList });
+            var deviceScroll = new ScrollViewer { Content = _deviceList };
+            deviceScroll.SizeChanged += (_, e) => OnDeviceAreaResized(e.NewSize.Width);
+            body.Children.Add(deviceScroll);
             Grid.SetRow(_playerBar, 1);
             body.Children.Add(_playerBar);
             _playerBar.Classes.Add("card");

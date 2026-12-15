@@ -37,22 +37,27 @@ sealed partial class WiimController
                     DropdownAction("Show controls", () => SetNowPlayingControls(true, null), _owner.NowPlayingControlsShown),
                     DropdownAction("Hide controls", () => SetNowPlayingControls(false, null), !_owner.NowPlayingControlsShown),
                     DropdownAction("Show text", () => SetNowPlayingText(true), _owner.NowPlayingTextShown),
-                    DropdownAction("Hide text", () => SetNowPlayingText(false), !_owner.NowPlayingTextShown),
-                    DropdownHeading("Place controls")
+                    DropdownAction("Hide text", () => SetNowPlayingText(false), !_owner.NowPlayingTextShown)
                 };
-                bool canMove = CanPlaceControlsUnder(NpStyle);
-                foreach (bool under in new[] { false, true })
-                    choices.Add(new DropdownChoice(under ? "Under the artwork" : "On the artwork", canMove && under == _owner.NowPlayingControlsUnder, canMove,
-                        () => SetControlsUnder(under)));
-                choices.Add(DropdownHeading("Place text"));
-                foreach (bool under in new[] { false, true })
-                    choices.Add(new DropdownChoice(under ? "Under the artwork" : "On the artwork", canMove && under == _owner.NowPlayingTextUnder, canMove,
-                        () => SetTextUnder(under)));
+                if (CanPlaceControlsUnder(NpStyle))
+                {
+                    choices.Add(DropdownHeading("Place controls"));
+                    foreach (bool under in new[] { false, true })
+                        choices.Add(DropdownAction(under ? "Under the artwork" : "On the artwork", () => SetControlsUnder(under), under == _owner.NowPlayingControlsUnder));
+                    choices.Add(DropdownHeading("Place text"));
+                    foreach (bool under in new[] { false, true })
+                        choices.Add(DropdownAction(under ? "Under the artwork" : "On the artwork", () => SetTextUnder(under), under == _owner.NowPlayingTextUnder));
+                }
                 if (IsSplit(NpStyle))
                 {
-                    choices.Add(DropdownHeading("Flip clock"));
-                    choices.Add(DropdownAction("Show the clock", () => SetSplitClock(true), _owner.NowPlayingSplitClock));
+                    choices.Add(DropdownHeading("Clock"));
+                    choices.Add(DropdownAction("Flip clock", () => SetSplitClockStyle(false), _owner.NowPlayingSplitClock && !_owner.NowPlayingAnalogClock));
+                    choices.Add(DropdownAction("Analog clock", () => SetSplitClockStyle(true), _owner.NowPlayingSplitClock && _owner.NowPlayingAnalogClock));
                     choices.Add(DropdownAction("Hide the clock", () => SetSplitClock(false), !_owner.NowPlayingSplitClock));
+                    choices.Add(DropdownHeading("Artwork"));
+                    choices.Add(DropdownAction("Fill the space", () => SetCoverFit(CoverFit.Fill), _owner.NowPlayingCoverFit == CoverFit.Fill));
+                    choices.Add(DropdownAction("Show whole cover", () => SetCoverFit(CoverFit.Whole), _owner.NowPlayingCoverFit == CoverFit.Whole));
+                    choices.Add(DropdownAction("Stretch to fill", () => SetCoverFit(CoverFit.Stretch), _owner.NowPlayingCoverFit == CoverFit.Stretch));
                     choices.Add(DropdownHeading("Album details"));
                     choices.Add(DropdownAction("Show album details", () => SetAlbumDetails(true), _owner.NowPlayingAlbumDetails));
                     choices.Add(DropdownAction("Hide album details", () => SetAlbumDetails(false), !_owner.NowPlayingAlbumDetails));

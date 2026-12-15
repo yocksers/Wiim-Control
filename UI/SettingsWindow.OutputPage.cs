@@ -51,6 +51,7 @@ sealed partial class WiimController
                     if (page.Output is { } state) cards.Add(BuildOutputCard(ip, state));
                     else if (page.OutputName is { } name) cards.Add(Card("Output", LabeledRow("Output", Info(name))));
                     if (page.FilterMode is { } mode && page.Filters.Count > 0) cards.Add(BuildDigitalFilterCard(ip, mode, page.Filters, page.Filter));
+                    if (page.Optical != null || page.Coax != null) cards.Add(BuildDigitalResolutionCard(ip, page));
                     if (cards.Count == 0) cards.Add(Muted("This device has no output settings."));
                 }
                 SetRows(_outputRows, cards);
@@ -69,6 +70,46 @@ sealed partial class WiimController
                 var row = LabeledRow("Digital filter", combo);
                 ToolTip.SetTip(row, "How the device's DAC filters the sound");
                 return Card("Digital filter", row);
+            }
+
+            private static string RateText(int rate) => (rate / 1000.0).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " kHz";
+
+            private Border BuildDigitalResolutionCard(string ip, WiimControl.OutputPage page)
+            {
+                var rows = new List<Control>
+                {
+                    Muted("Fixed resolution: everything sent out of this output is converted to the chosen sample rate and bit depth, so the " +
+                          "connected DAC or receiver always gets the same format. Off: the output follows the music, up to the chosen sample rate and bit depth.")
+                };
+                foreach (var (output, name, resolution) in new[] { (OpticalOut, "Optical", page.Optical), (CoaxOut, "Coaxial", page.Coax) })
+                {
+                    if (resolution is not { } current) continue;
+                    var rate = new ComboBox { Width = (FieldWidth - FieldGap) / 2 };
+                    foreach (int r in DigitalOutRates.Append(current.Rate).Distinct().Order()) rate.Items.Add(ComboItem(r, RateText(r)));
+                    rate.SelectedItem = rate.Items.OfType<ComboBoxItem>().First(i => i.Tag is int v && v == current.Rate);
+                    var depth = new ComboBox { Width = (FieldWidth - FieldGap) / 2 };
+                    foreach (int b in DigitalOutBits.Append(current.Bits).Distinct().Order()) depth.Items.Add(ComboItem(b, $"{b}-bit"));
+                    depth.SelectedItem = depth.Items.OfType<ComboBoxItem>().First(i => i.Tag is int v && v == current.Bits);
+                    var fixedToggle = new ToggleSwitch { IsChecked = current.Fixed };
+                    async Task Apply()
+                    {
+                        if ((rate.SelectedItem as ComboBoxItem)?.Tag is not int r || (depth.SelectedItem as ComboBoxItem)?.Tag is not int b) return;
+                        bool fixedOn = fixedToggle.IsChecked == true;
+                        if (r == current.Rate && b == current.Bits && fixedOn == current.Fixed) return;
+                        await ChangeOutputAsync(() => window._owner.SetDigitalOutResolutionAsync(ip, output, r, b, fixedOn, page.DigitalJson));
+                    }
+                    rate.SelectionChanged += async (_, _) => await Apply();
+                    depth.SelectionChanged += async (_, _) => await Apply();
+                    fixedToggle.IsCheckedChanged += async (_, _) => await Apply();
+                    var resolutionRow = LabeledRow($"{name} output resolution", new StackPanel
+                    {
+                        Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = FieldGap, Children = { rate, depth }
+                    });
+                    ToolTip.SetTip(resolutionRow, $"The sample rate and bit depth of the {name.ToLowerInvariant()} digital output");
+                    rows.Add(resolutionRow);
+                    rows.Add(ToggleRow($"Fixed {name.ToLowerInvariant()} resolution", fixedToggle));
+                }
+                return Card("Digital output resolution", [.. rows]);
             }
 
             private async Task ChangeOutputAsync(Func<Task<bool>> change)

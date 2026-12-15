@@ -129,7 +129,13 @@ sealed partial class WiimController
                         (_referenceRow = LabeledRow("Reference volume", referenceRow)),
                         (_levelRow = LabeledRow("Listening level", levelRow)),
                         (_referenceSplRow = LabeledRow("Reference loudness", _referenceSpl)),
-                        LabeledRow("Strength", strengthRow),
+                        LabeledRow("Strength", strengthRow)
+                    }
+                };
+                var advancedRows = new StackPanel
+                {
+                    Children =
+                    {
                         Described(ToggleRow("Cut the mids", _chkCutMids), "Lowers the midrange instead of boosting bass and treble to avoid clipping. Recommended."),
                         ToggleRow("Boost bass and treble", _chkBoost),
                         new TextBlock
@@ -167,7 +173,18 @@ sealed partial class WiimController
                                 TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 10)
                             },
                             _accept)),
-                        Card("Dynamic-EQ", ToggleRow("Dynamic-EQ", _chkOn),
+                        Card("Dynamic-EQ",
+                            new TextBlock
+                            {
+                                Text = "This feature requires Wiim Control to keep running to function and also two free bands in PEQ or RoomFit to function. Make sure two bands are made free before enabling.",
+                                Classes = { "accent" }, TextWrapping = TextWrapping.Wrap
+                            },
+                            new TextBlock
+                            {
+                                Text = "Use the \u201cFree two bands for Dynamic-EQ\u201d function below to modify the currently used curve to free 2 bands.",
+                                Classes = { "accent" }, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 8)
+                            },
+                            ToggleRow("Dynamic-EQ", _chkOn),
                             Described(ToggleRow("Use for the whole group", _chkGroup),
                                 "When this device leads a group, the devices playing with it use these settings too. Each device follows its own volume. " +
                                 "Devices with Dynamic-EQ of their own, devices that aren't in your device list and WiiM subwoofers are left out."),
@@ -175,7 +192,8 @@ sealed partial class WiimController
                                 "Dynamic-EQ remembers the two PEQ bands it uses and how EQ was set for each input before it started. When Dynamic-EQ is " +
                                 "turned off, or Wiim Control closes, they're put back. When this is off, the two bands are reset to 0 dB and PEQ is turned off."),
                             _settingsRows, _effect),
-                        BuildFitCard()
+                        BuildFitCard(),
+                        Card("Advanced Settings", advancedRows)
                     }
                 };
                 var page = window.Page("Dynamic-EQ", _status, [_cboDevice], body);
