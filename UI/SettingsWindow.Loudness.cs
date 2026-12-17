@@ -350,22 +350,22 @@ sealed partial class WiimController
             private void ShowPreview()
             {
                 var settings = Current();
-                string verb = settings.CutMids ? "Changes" : "Adds";
+                string verb = Loc.T(settings.CutMids ? "Changes" : "Adds");
                 if (settings.Fixed)
                 {
                     var (bass, treble) = LoudnessGains(0, settings);
                     _preview.Text = bass == 0 && treble == 0
                         ? "Raise the listening level to use Dynamic-EQ."
-                        : $"{verb} {LoudnessEffect(bass, treble, settings.CutMids)}, whatever the WiiM volume is.";
+                        : Loc.F("{0} {1}, whatever the WiiM volume is.", verb, Loc.T(LoudnessEffect(bass, treble, settings.CutMids)));
                     return;
                 }
                 var shown = PreviewSteps.Select(step => settings.Reference - step).Where(v => v >= 0).ToList();
                 _preview.Text = shown.Count == 0
                     ? "Dynamic-EQ only works below the reference volume."
-                    : $"{verb} at volume " + string.Join("  ·  ", shown.Select(v =>
+                    : $"{verb} {Loc.T("at volume")} " + string.Join("  ·  ", shown.Select(v =>
                     {
                         var (bass, treble) = Ip is { } ip ? window._owner.LoudnessPreview(ip, v, settings) : LoudnessGains(v, settings);
-                        return $"{v}: {LoudnessEffect(bass, treble, settings.CutMids)}";
+                        return $"{v}: {Loc.T(LoudnessEffect(bass, treble, settings.CutMids))}";
                     }));
             }
 

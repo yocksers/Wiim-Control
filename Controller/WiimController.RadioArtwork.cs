@@ -45,6 +45,32 @@ sealed partial class WiimController
         return key.Length > 0 && !key.Contains(':') && !key.Contains('/') && RadioVendorWords.Any(key.Contains);
     }
 
+    private const int BlurbArtistLength = 120;
+    private const int BlurbTitleLength = 150;
+    private static readonly TimeSpan RadioSongHold = TimeSpan.FromMinutes(10);
+    private readonly ConcurrentDictionary<string, (DateTime At, int Mode, string Vendor, string Title, string Artist, string Album)> _radioLastSong = new();
+    private static readonly TimeSpan StationCoverHold = TimeSpan.FromMinutes(30);
+    private readonly ConcurrentDictionary<string, (string Cover, DateTime At)> _stationLastCover = new();
+
+    internal static bool IsStationBlurb(string title, string artist) =>
+        title.Contains('\n') || title.Length > BlurbTitleLength || artist.Contains('\n') || artist.Length > BlurbArtistLength;
+
+    internal static string RadioArtist(string artist) => artist.TrimStart('/', ' ', '\t').Trim();
+
+    private (string Title, string Artist, string Album) RadioSongShown(string ip, int mode, int durationMs, string vendor, string title, string artist, string album)
+    {
+        if (durationMs > 0 || !IsRadioVendor(vendor)) return (title, artist, album);
+        artist = RadioArtist(artist);
+        if (!IsStationBlurb(title, artist))
+        {
+            if (title.Length > 0) _radioLastSong[ip] = (DateTime.UtcNow, mode, vendor, title, artist, album);
+            return (title, artist, album);
+        }
+        if (_radioLastSong.TryGetValue(ip, out var last) && last.Mode == mode && last.Vendor == vendor && DateTime.UtcNow - last.At < RadioSongHold)
+            return (last.Title, last.Artist, last.Album);
+        return (title, artist, album);
+    }
+
     internal static bool IsStationTalk(string title, string album)
     {
         if (StationTalk.IsMatch(title)) return true;
@@ -77,7 +103,7 @@ sealed partial class WiimController
 
     private DeviceStatus WithRadioArtwork(DeviceStatus status)
     {
-        if (!_onlineArtwork || !IsInternetRadio(status) || IsStationTalk(status.Title, status.Album)) return status;
+        if (!_onlineArtwork || !IsInternetRadio(status) || IsStationTalk(status.Title, status.Album) || IsStationBlurb(status.Title, status.Artist)) return status;
         if (RadioSong(status.Title, status.Artist) is not var (songTitle, songArtist)) return status;
         string link = status.ArtUrl.Trim();
         if (link.Length > 0 && !link.StartsWith(ComputerArtPrefix, StringComparison.Ordinal))
@@ -92,7 +118,17 @@ sealed partial class WiimController
         var track = new ComputerTrack(string.Empty, songTitle, songArtist, string.Empty, status.IsPlaying, 0, 0, DateTime.UtcNow,
             string.Empty, null);
         _radioLookups.Add(OnlineArtworkKey(track));
-        return OnlineArtworkFor(track, bothOrders: true) is { Length: > 0 } cover ? status with { ArtUrl = cover } : status;
+        string? found = OnlineArtworkFor(track, bothOrders: true);
+        bool stationPicture = link.Length > 0 && !link.StartsWith(ComputerArtPrefix, StringComparison.Ordinal);
+        if (found is { Length: > 0 } cover)
+        {
+            if (!stationPicture) return status with { ArtUrl = cover };
+            _stationLastCover[link] = (cover, DateTime.UtcNow);
+            return status with { ArtUrl = cover, StationLogo = link };
+        }
+        if (found != null && stationPicture && _stationLastCover.TryGetValue(link, out var last) && DateTime.UtcNow - last.At < StationCoverHold)
+            return status with { ArtUrl = last.Cover, StationLogo = link };
+        return status;
     }
 
     private async Task ProbeRadioArtLinkAsync(string link)

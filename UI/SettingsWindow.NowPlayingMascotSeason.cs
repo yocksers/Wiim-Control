@@ -21,7 +21,7 @@ sealed partial class WiimController
         private const double PartyHatHeight = 92;
         private readonly Canvas _partyHat = PartyHat();
         private readonly SnowLayer _snowLayer = new(SnowFlakesMost) { IsVisible = false };
-        private readonly FrameTimer _mascotAmbientTimer = new();
+        private readonly FrameTimer _mascotAmbientTimer = new() { Capped = true };
         private DateTime _mascotAmbientLast = DateTime.UtcNow;
         private DateTime _mascotSeasonCheckedAt = DateTime.MinValue;
         private bool _mascotChristmas;

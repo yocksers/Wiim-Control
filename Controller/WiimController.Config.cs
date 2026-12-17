@@ -84,6 +84,10 @@ sealed partial class WiimController
         Flag("windowMaximized", () => _windowMaximized, value => _windowMaximized = value),
         Flag("sidebarHidden", () => _sidebarHidden, value => _sidebarHidden = value),
         Flag("borderlessWindow", () => _borderlessWindow, value => _borderlessWindow = value),
+        Number("clockHours", () => _nowPlayingClockHours, value => _nowPlayingClockHours = ClockHoursChoice(value)),
+        Flag("nowPlayingStationLogo", () => _nowPlayingStationLogo, value => _nowPlayingStationLogo = value),
+        Number("bigPlayerFps", () => FrameTimer.CappedFps, value => FrameTimer.CappedFps = BigPlayerFpsChoice(value)),
+        Text("language", () => _language, value => _language = value),
         Text("theme", () => ThemeEngine.Serialize(_activeTheme), value => { if (ThemeEngine.ParseTheme(value) is { } theme) _activeTheme = theme; }),
         Text("themes", () => ThemeEngine.Serialize(_customThemes), value => _customThemes = ThemeEngine.ParseThemes(value)),
         Number("uiScale", () => _uiScalePercent, value => { if (value is >= 50 and <= 300) _uiScalePercent = value; }),
@@ -376,6 +380,56 @@ sealed partial class WiimController
     }
 
     private bool _borderlessWindow;
+    private string _language = string.Empty;
+
+    internal string Language => Loc.Current;
+
+    internal void SetLanguage(string code)
+    {
+        if (code == Loc.Current) return;
+        _language = code;
+        Loc.Load(code);
+        SaveConfig();
+        RebuildTrayIcon();
+        if (_settingsWindow is not { } window) return;
+        var position = window.Position;
+        bool normal = window.WindowState == Avalonia.Controls.WindowState.Normal;
+        window.Closed += (_, _) => Dispatcher.UIThread.Post(() =>
+        {
+            ShowSettingsWindow();
+            if (normal && _settingsWindow != null) _settingsWindow.Position = position;
+        });
+        window.Close();
+    }
+
+    private bool _nowPlayingStationLogo = true;
+
+    internal bool NowPlayingStationLogo
+    {
+        get => _nowPlayingStationLogo;
+        set
+        {
+            if (_nowPlayingStationLogo == value) return;
+            _nowPlayingStationLogo = value;
+            SaveConfig();
+        }
+    }
+
+    internal const int LowBigPlayerFps = 30;
+    internal const int HighBigPlayerFps = 60;
+    internal const int ScreenBigPlayerFps = 0;
+
+    private static int BigPlayerFpsChoice(int value) => value is LowBigPlayerFps or HighBigPlayerFps ? value : ScreenBigPlayerFps;
+
+    internal int BigPlayerFps
+    {
+        get => FrameTimer.CappedFps;
+        set
+        {
+            FrameTimer.CappedFps = BigPlayerFpsChoice(value);
+            SaveConfig();
+        }
+    }
 
     internal bool BorderlessWindow
     {

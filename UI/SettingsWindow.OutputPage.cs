@@ -48,7 +48,12 @@ sealed partial class WiimController
                 if (!page.Reachable) cards.Add(Muted("Couldn't reach this device."));
                 else
                 {
-                    if (page.Output is { } state) cards.Add(BuildOutputCard(ip, state));
+                    if (page.Output is { } state)
+                    {
+                        cards.Add(BuildOutputListCard(ip, state));
+                        cards.Add(BuildBluetoothCard(ip, state));
+                        if (BuildOutputSettingsCard(ip, state) is { } settings) cards.Add(settings);
+                    }
                     else if (page.OutputName is { } name) cards.Add(Card("Output", LabeledRow("Output", Info(name))));
                     if (page.FilterMode is { } mode && page.Filters.Count > 0) cards.Add(BuildDigitalFilterCard(ip, mode, page.Filters, page.Filter));
                     if (page.Optical != null || page.Coax != null) cards.Add(BuildDigitalResolutionCard(ip, page));

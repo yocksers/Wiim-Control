@@ -66,8 +66,9 @@ sealed partial class WiimController
                 _mascotGlyphs.Children.Add(sparkle);
             }
             _mascotGlyphs.Children.Add(_glyphQuestion);
+            _mascotGlyphs.Children.Add(_glyphShock);
             _mascot.Children.Add(_mascotGlyphs);
-            _visitProps = [_propCloth, _propBaton, _propPhone, _propFlash, _propBoard, _propBalloon, _propString, _propGuitar, _propCape, _glyphQuestion, .. _glyphSparkles];
+            _visitProps = [_propCloth, _propBaton, _propPhone, _propFlash, _propBoard, _propBalloon, _propString, _propGuitar, _propCape, _glyphQuestion, _glyphShock, .. _glyphSparkles];
         }
 
         private Control[] _visitProps = [];
@@ -142,6 +143,9 @@ sealed partial class WiimController
                 case MascotVisit.Zoomies:
                     StartMascotZoomies();
                     break;
+                case MascotVisit.Stampede:
+                    StartMascotStampede();
+                    break;
                 default:
                     StartMascotEnter(MascotState.Act, MascotWalkSpeed, _mascotFromRight);
                     break;
@@ -162,6 +166,7 @@ sealed partial class WiimController
             MascotVisit.Fireworks => FireworksSeconds,
             MascotVisit.Thief => ThiefSeconds,
             MascotVisit.Zoomies => ZoomiesSeconds,
+            MascotVisit.Stampede => StampedeSeconds,
             MascotVisit.Fishing or MascotVisit.Climb or MascotVisit.SkipRope or MascotVisit.PaperPlane or MascotVisit.Sweep or MascotVisit.Karaoke
                 or MascotVisit.Juggling or MascotVisit.Kite => MascotIdleLength(),
             _ => MascotActSeconds
@@ -331,6 +336,9 @@ sealed partial class WiimController
                 case MascotVisit.Zoomies:
                     offset = StepMascotZoomies(s);
                     break;
+                case MascotVisit.Stampede:
+                    offset = StepMascotStampede(s);
+                    break;
                 default:
                     Pose(lean: 0, bounce: Math.Sin(s * 2) * 2, arms: (20, -150 + Math.Sin(s * 10) * 28), legs: (0, 0));
                     break;
@@ -348,6 +356,11 @@ sealed partial class WiimController
             ClearMascotNotes();
             _mascotCone.ScaleX = _mascotCone.ScaleY = 1;
             _mascotRunFrom = MascotSpot;
+            if (_mascotVisit == MascotVisit.Stampede)
+            {
+                EndMascotStampede();
+                return;
+            }
             if (_mascotVisit == MascotVisit.Balloon)
             {
                 SetMascotState(MascotState.RunOff);

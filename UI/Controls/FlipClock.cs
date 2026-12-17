@@ -16,7 +16,7 @@ sealed class FlipDigit : Control
     private static readonly IPen Seam = new Pen(new SolidColorBrush(Color.Parse("#0A0A0A")), 3);
     private static readonly Typeface Face = new(FontFamily.Default, FontStyle.Normal, FontWeight.Bold);
 
-    private readonly FrameTimer _timer = new();
+    private readonly FrameTimer _timer = new() { Capped = true };
     private string _shown = string.Empty;
     private string _previous = string.Empty;
     private DateTime _flipStart = DateTime.MinValue;
@@ -125,7 +125,27 @@ sealed class FlipClock : StackPanel
         }
     }
 
-    private static bool TwentyFourHour => CultureInfo.CurrentCulture.DateTimeFormat.ShortTimePattern.Contains('H');
+    private int _hourMode;
+
+    public int HourMode
+    {
+        get => _hourMode;
+        set
+        {
+            if (_hourMode == value) return;
+            _hourMode = value;
+            if (_tick.IsEnabled) ShowTime(animate: false);
+        }
+    }
+
+    public static bool SystemTwentyFourHour => CultureInfo.CurrentCulture.DateTimeFormat.ShortTimePattern.Contains('H');
+
+    private bool TwentyFourHour => _hourMode switch
+    {
+        24 => true,
+        12 => false,
+        _ => SystemTwentyFourHour
+    };
 
     private void ShowTime(bool animate)
     {

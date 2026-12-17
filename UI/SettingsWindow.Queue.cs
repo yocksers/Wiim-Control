@@ -27,6 +27,7 @@ sealed partial class WiimController
             private string _ip = string.Empty;
             private int _version;
             private bool _busy;
+            private string _checkedTitle = string.Empty;
 
             public void FillDevices() => window.FillAmpCombo(_amp);
 
@@ -84,7 +85,7 @@ sealed partial class WiimController
                     if (!force && ip == _ip)
                     {
                         var state = await window._owner.GetQueueStateAsync(ip);
-                        if (state.Signature == _view.Signature && state.Kind == _view.Kind)
+                        if (state.Signature == _view.Signature && state.Kind == _view.Kind && !TitleChanged(ip, state.Current))
                         {
                             if (state.Current != _view.Current)
                             {
@@ -106,6 +107,15 @@ sealed partial class WiimController
                 {
                     _busy = false;
                 }
+            }
+
+            private bool TitleChanged(string ip, int current)
+            {
+                if (!window._statuses.TryGetValue(ip, out var status) || status.Title.Trim().Length == 0) return false;
+                string title = status.Title.Trim();
+                if (title == _checkedTitle) return false;
+                _checkedTitle = title;
+                return current >= 0 && current < _view.Entries.Count && !SameTitle(_view.Entries[current].Title, title);
             }
 
             private void Render(bool resetScroll = false)

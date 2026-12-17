@@ -76,12 +76,20 @@ sealed partial class WiimController
         private void ApplySplitClock()
         {
             bool shown = _owner.NowPlayingSplitClock, analog = _owner.NowPlayingAnalogClock;
+            _npSplitClock.HourMode = _owner.NowPlayingClockHours;
             bool running = _npOverlay.IsVisible && IsSplit(NpStyle) && shown;
             _npSplitClock.IsVisible = shown && !analog;
             _npSplitAnalog.IsVisible = shown && analog;
             _npSplitClock.Running = running && !analog;
             _npSplitAnalog.Running = running && analog;
             RefreshAlbumDetails();
+        }
+
+        private Task SetClockHours(int hours)
+        {
+            _owner.NowPlayingClockHours = hours;
+            _npSplitClock.HourMode = _owner.NowPlayingClockHours;
+            return Task.CompletedTask;
         }
 
         private Task SetSplitClockStyle(bool analog)

@@ -49,29 +49,9 @@ sealed partial class WiimController
                 return new StackPanel { Spacing = 4, Children = { row, note } };
             }
 
-            private Border BuildOutputCard(string ip, OutputState state)
+            private Border? BuildOutputSettingsCard(string ip, OutputState state)
             {
                 var rows = new List<Control>();
-                if (state.Choices.Count > 0)
-                {
-                    var combo = new ComboBox { Width = WideFieldWidth };
-                    foreach (var choice in state.Choices) combo.Items.Add(ComboItem(choice, choice.Name));
-                    int active = state.Choices.FindIndex(c => c.Mode == state.ActiveMode);
-                    if (active < 0)
-                    {
-                        combo.Items.Insert(0, ComboItem(string.Empty, UnlistedOutputName(state.ActiveMode)));
-                        active = 0;
-                    }
-                    combo.SelectedIndex = active;
-                    ToolTip.SetTip(combo, "Where the device sends its sound");
-                    combo.SelectionChanged += async (_, _) =>
-                    {
-                        if ((combo.SelectedItem as ComboBoxItem)?.Tag is not OutputChoice choice || choice.Mode == state.ActiveMode) return;
-                        await ChangeOutputAsync(() => window._owner.SetOutputAsync(ip, choice));
-                    };
-                    rows.Add(LabeledRow("Output", combo));
-                }
-
                 foreach (var level in state.Levels ?? []) rows.Add(OutputLevelRows(ip, level));
 
                 if (state.Usb is { } usb)
@@ -111,28 +91,6 @@ sealed partial class WiimController
                     rows.Add(delayRow);
                 }
 
-                var find = Pill("Find speakers");
-                var disconnect = Pill("Disconnect");
-                disconnect.IsEnabled = state.BluetoothName.Length > 0 || state.BluetoothOut;
-                ToolTip.SetTip(find, "Look for Bluetooth speakers and headphones and connect one. The device then plays through it.");
-                find.Click += async (_, _) => await ChooseBluetoothSpeakerAsync(ip);
-                disconnect.Click += async (_, _) => await ChangeOutputAsync(() => window._owner.DisconnectBluetoothSpeakerAsync(ip));
-                string bluetooth = state.BluetoothName.Length > 0 ? $"Connected to {state.BluetoothName}" : state.BluetoothOut ? "Connected" : "Not connected";
-                rows.Add(LabeledRow("Bluetooth speaker", new StackPanel
-                {
-                    Orientation = Orientation.Horizontal, Spacing = 8,
-                    Children = { new TextBlock { Text = bluetooth, Classes = { "muted" }, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) }, find, disconnect }
-                }));
-                var receiversButton = Pill("Receivers");
-                ToolTip.SetTip(receiversButton, "Pick the DLNA speakers this device sends its sound to. Picking one switches DLNA out on; removing all switches it off.");
-                receiversButton.Click += async (_, _) => await ChooseCastReceiversAsync(ip);
-                var selectedNames = state.CastReceivers?.Where(r => r.Selected).Select(r => r.Name).ToList() ?? [];
-                string castText = !state.CastOut ? "Off" : selectedNames.Count > 0 ? $"On, to {string.Join(", ", selectedNames)}" : "On";
-                rows.Add(LabeledRow("DLNA out", new StackPanel
-                {
-                    Orientation = Orientation.Horizontal, Spacing = 8,
-                    Children = { new TextBlock { Text = castText, Classes = { "muted" }, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) }, receiversButton }
-                }));
                 if (state.CastOut)
                 {
                     var profile = new ComboBox { Width = WideFieldWidth };
@@ -156,7 +114,7 @@ sealed partial class WiimController
                     };
                     rows.Add(LabeledRow("DLNA latency", latency));
                 }
-                return Card("Output", rows.ToArray());
+                return rows.Count == 0 ? null : Card("Output settings", rows.ToArray());
             }
 
             private async Task ChooseCastReceiversAsync(string ip)
@@ -210,48 +168,6 @@ sealed partial class WiimController
                     foreach (var (id, on) in changes.OrderByDescending(c => c.On)) all &= await window._owner.SetCastReceiverAsync(ip, id, on);
                     return all;
                 });
-            }
-
-            private async Task ChooseBluetoothSpeakerAsync(string ip)
-            {
-                var status = new TextBlock { Text = "Looking for Bluetooth speakers… Put the speaker in pairing mode.", Classes = { "muted" }, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
-                var list = new StackPanel { Spacing = 6 };
-                var content = new StackPanel
-                {
-                    Spacing = 10, Width = 440,
-                    Children = { new TextBlock { Text = "Connect a Bluetooth speaker", Classes = { "heading" } }, status, new ScrollViewer { Content = list, MaxHeight = 320 } }
-                };
-                var choices = new Dictionary<string, RadioButton>();
-                void Show(IEnumerable<BluetoothSpeaker> speakers)
-                {
-                    foreach (var speaker in speakers)
-                    {
-                        if (choices.ContainsKey(speaker.Address)) continue;
-                        var radio = new RadioButton { Content = speaker.Name, GroupName = "bt", Tag = speaker.Address };
-                        ToolTip.SetTip(radio, speaker.Address);
-                        choices[speaker.Address] = radio;
-                        list.Children.Add(radio);
-                    }
-                }
-                using var cancel = new CancellationTokenSource();
-                Show(await window._owner.GetPairedSpeakersAsync(ip));
-                _ = Task.Run(async () =>
-                {
-                    List<BluetoothSpeaker> found;
-                    try { found = await window._owner.ScanBluetoothSpeakersAsync(ip, cancel.Token); }
-                    catch (OperationCanceledException) { return; }
-                    await Dispatcher.UIThread.InvokeAsync(() =>
-                    {
-                        Show(found);
-                        status.Text = choices.Count == 0
-                            ? "No Bluetooth speakers found. Put the speaker in pairing mode and try again."
-                            : "Pick the speaker to connect.";
-                    });
-                });
-                bool ok = await Dialogs.ChooseAsync(window, content, "Connect", window._scale);
-                cancel.Cancel();
-                if (!ok || choices.Values.FirstOrDefault(r => r.IsChecked == true)?.Tag is not string address) return;
-                await ChangeOutputAsync(() => window._owner.ConnectBluetoothSpeakerAsync(ip, address));
             }
         }
     }

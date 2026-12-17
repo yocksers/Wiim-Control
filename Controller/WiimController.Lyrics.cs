@@ -37,7 +37,7 @@ sealed partial class WiimController
 
     private bool _nowPlayingControls = true;
 
-    private sealed record NowPlayingLayout(bool Controls, bool Text, bool ControlsUnder, bool TextUnder, NowPlayingControlsStyle Style, bool PlayerBar = false);
+    private sealed record NowPlayingLayout(bool Controls, bool Text, bool ControlsUnder, bool TextUnder, NowPlayingControlsStyle Style, bool PlayerBar = false, bool Queue = false, bool NextUp = false);
 
     private readonly Dictionary<NowPlayingStyle, NowPlayingLayout> _nowPlayingLayouts = new();
 
@@ -54,7 +54,7 @@ sealed partial class WiimController
     }
 
     private string SerializeNowPlayingLayouts() => string.Join(';', _nowPlayingLayouts.Select(p =>
-        $"{p.Key}:{p.Value.Controls},{p.Value.Text},{p.Value.ControlsUnder},{p.Value.TextUnder},{p.Value.Style},{p.Value.PlayerBar}"));
+        $"{p.Key}:{p.Value.Controls},{p.Value.Text},{p.Value.ControlsUnder},{p.Value.TextUnder},{p.Value.Style},{p.Value.PlayerBar},{p.Value.Queue},{p.Value.NextUp}"));
 
     private void ParseNowPlayingLayouts(string value)
     {
@@ -64,9 +64,10 @@ sealed partial class WiimController
             var parts = entry.Split(':', 2);
             if (parts.Length != 2 || !Enum.TryParse<NowPlayingStyle>(parts[0], true, out var style)) continue;
             var fields = parts[1].Split(',');
-            if (fields.Length is < 5 or > 6 || !Enum.TryParse<NowPlayingControlsStyle>(fields[4], true, out var controls)) continue;
+            if (fields.Length is < 5 or > 8 || !Enum.TryParse<NowPlayingControlsStyle>(fields[4], true, out var controls)) continue;
             _nowPlayingLayouts[style] = new NowPlayingLayout(IsWord(fields[0], "true"), IsWord(fields[1], "true"), IsWord(fields[2], "true"),
-                IsWord(fields[3], "true"), controls, fields.Length == 6 && IsWord(fields[5], "true"));
+                IsWord(fields[3], "true"), controls, fields.Length >= 6 && IsWord(fields[5], "true"),
+                fields.Length >= 7 && IsWord(fields[6], "true"), fields.Length == 8 && IsWord(fields[7], "true"));
         }
     }
 
@@ -80,6 +81,18 @@ sealed partial class WiimController
     {
         get => CurrentLayout.PlayerBar;
         set => ChangeLayout(layout => layout with { PlayerBar = value });
+    }
+
+    internal bool NowPlayingNextUp
+    {
+        get => CurrentLayout.NextUp;
+        set => ChangeLayout(layout => layout with { NextUp = value });
+    }
+
+    internal bool NowPlayingQueue
+    {
+        get => CurrentLayout.Queue;
+        set => ChangeLayout(layout => layout with { Queue = value });
     }
 
     internal const int VuSensitivityLimit = 10;
@@ -136,6 +149,25 @@ sealed partial class WiimController
 
     private bool _nowPlayingAnalogClock;
     private CoverFit _nowPlayingCoverFit;
+
+    internal const int SystemClock = 0;
+    internal const int TwelveHourClock = 12;
+    internal const int TwentyFourHourClock = 24;
+    private int _nowPlayingClockHours = SystemClock;
+
+    private static int ClockHoursChoice(int value) => value is TwelveHourClock or TwentyFourHourClock ? value : SystemClock;
+
+    internal int NowPlayingClockHours
+    {
+        get => _nowPlayingClockHours;
+        set
+        {
+            value = ClockHoursChoice(value);
+            if (_nowPlayingClockHours == value) return;
+            _nowPlayingClockHours = value;
+            SaveConfig();
+        }
+    }
 
     internal bool NowPlayingAnalogClock
     {

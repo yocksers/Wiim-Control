@@ -34,6 +34,7 @@ sealed partial class WiimController
                     })
                     .ToList() ?? [];
                 string name = g["group_name"]?.ToString() is { Length: > 0 } n ? n : "Unnamed group";
+                if (name != "Unnamed group") Loc.KeepName(name);
                 return new SavedGroup(leaderIp, id, name, members, string.Equals(id, current, StringComparison.OrdinalIgnoreCase));
             })
             .ToList();

@@ -185,14 +185,21 @@ sealed partial class WiimController
                     actions.Children.Add(delete);
                 }
                 rows.Add(actions);
-                cards.Add(Card($"Edit {current.Name}", rows.ToArray()));
+                cards.Add(Card(Loc.F("Edit {0}", Loc.T(current.Name)), rows.ToArray()));
                 var borderless = new ToggleSwitch { IsChecked = window._owner.BorderlessWindow };
                 borderless.IsCheckedChanged += (_, _) =>
                 {
                     window._owner.BorderlessWindow = borderless.IsChecked == true;
                     window.ApplyBorderless();
                 };
-                cards.Add(Card("Window", ToggleRow("Borderless window", borderless)));
+                var fps = SegmentSwitch([(LowBigPlayerFps, "30 fps"), (HighBigPlayerFps, "60 fps"), (ScreenBigPlayerFps, "Unlimited")], window._owner.BigPlayerFps, WideFieldWidth, value =>
+                {
+                    window._owner.BigPlayerFps = value;
+                    return Task.CompletedTask;
+                });
+                var fpsRow = LabeledRow("Big player animations", fps);
+                ToolTip.SetTip(fpsRow, "30 fps uses much less of the graphics card. 60 fps moves more smoothly. Unlimited follows the screen's refresh rate, like earlier versions, and uses the most.");
+                cards.Add(Card("Window", ToggleRow("Borderless window", borderless), fpsRow));
                 SetRows(_themeRows, cards);
             }
         }

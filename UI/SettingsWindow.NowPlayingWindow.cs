@@ -46,10 +46,16 @@ sealed partial class WiimController
             _npBorderlessToggle.Button.Click += (_, _) => SetNowPlayingBorderless(!_npBorderless);
             _npTopBar.PointerPressed += (_, e) =>
             {
-                if (_npWindow is not { } window || !_npBorderless || _npRestoreState != null) return;
                 if (!e.GetCurrentPoint(_npTopBar).Properties.IsLeftButtonPressed) return;
                 if (e.Source is Visual source && (source as Button ?? source.FindAncestorOfType<Button>()) != null) return;
-                window.BeginMoveDrag(e);
+                if (_npWindow is { } window)
+                {
+                    if (_npBorderless && _npRestoreState == null) window.BeginMoveDrag(e);
+                    return;
+                }
+                if (!_owner.BorderlessWindow || WindowState == WindowState.FullScreen) return;
+                if (e.ClickCount == 2) ToggleMaximized();
+                else BeginMoveDrag(e);
             };
             ApplyBorderlessButton();
             return _npBorderlessToggle.Button;
@@ -145,6 +151,7 @@ sealed partial class WiimController
             };
             window.PropertyChanged += (_, e) =>
             {
+                if (e.Property == WindowStateProperty) UpdateScreenAwake();
                 if (e.Property != WindowStateProperty || window.WindowState == WindowState.FullScreen || _npRestoreState == null) return;
                 AfterStateSettles(window, () =>
                 {

@@ -121,6 +121,7 @@ sealed partial class WiimController
 
         private void OnNowPlayingPointer(PointerEventArgs e)
         {
+            OnNowPlayingCursor(e);
             WakeNowPlayingControls();
             if (e.GetPosition(_npOverlay).Y <= TopBarZone) ShowNowPlayingTopBar(TopBarLinger);
         }
@@ -147,11 +148,16 @@ sealed partial class WiimController
             bool under = _owner.NowPlayingControlsUnder && CanPlaceControlsUnder(style);
             Decorator host = style == NowPlayingStyle.Ambient ? _npAmbientControls : card;
             UpdateNowPlayingCards();
-            _npUnder.Margin = new Thickness(ShadowRoom.Left + (style == NowPlayingStyle.Mascot ? MascotCoverLeft : 0), UnderControlsGap - ShadowRoom.Bottom,
-                ShadowRoom.Right, ShadowRoom.Bottom);
+            PlaceUnderControls();
             if (panel.Parent == host) return;
             if (panel.Parent is Decorator previous) previous.Child = null;
             host.Child = panel;
+        }
+
+        private void PlaceUnderControls()
+        {
+            double left = ShadowRoom.Left + (NpStyle == NowPlayingStyle.Mascot ? MascotCoverLeft : 0) + (_npNextMargin ? NextUpRoom : 0);
+            _npUnder.Margin = new Thickness(left, UnderControlsGap - ShadowRoom.Bottom, ShadowRoom.Right, ShadowRoom.Bottom);
         }
 
         private void UpdateStageMotion()

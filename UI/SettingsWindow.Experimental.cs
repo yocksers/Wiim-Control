@@ -41,12 +41,6 @@ sealed partial class WiimController
                     Muted("Dynamic-EQ waits until the volume has been still this long before it changes the PEQ."));
             }
 
-            private static string OptionName(string value)
-            {
-                string text = value.Replace('_', ' ').Trim();
-                return text.Length == 0 ? value : char.ToUpperInvariant(text[0]) + text[1..];
-            }
-
             private Grid TextChoice(string text, List<string> values, string? current, Func<string, string> name, Func<string, Task<bool>> apply)
             {
                 int index = current != null ? values.FindIndex(v => v.Equals(current, StringComparison.OrdinalIgnoreCase)) : -1;
@@ -82,19 +76,6 @@ sealed partial class WiimController
                     settingCards.Add(card);
                     cards.Add(card);
                 }
-
-                var sound = new List<Control>();
-                if (x.SoundModes.Count > 0)
-                    sound.Add(TextChoice("Sound mode", x.SoundModes, x.SoundMode, OptionName, mode => window._owner.SetSoundModeAsync(ip, mode)));
-                if (x.DolbyEffects.Count > 0)
-                    sound.Add(TextChoice("Dolby sound effect", x.DolbyEffects, x.DolbyEffect, OptionName, effect => window._owner.SetDolbyEffectAsync(ip, effect)));
-                if (x.VoiceLevels.Count > 0)
-                {
-                    var row = TextChoice("Voice level", x.VoiceLevels, x.VoiceLevel, v => v, level => window._owner.SetVoiceLevelAsync(ip, level));
-                    ToolTip.SetTip(row, "How much speech and dialogue are lifted above the rest of the sound");
-                    sound.Add(row);
-                }
-                if (sound.Count > 0) AddSetting(Card("Sound", sound.ToArray()));
 
                 if (x.HiddenHighPass is { } highPass)
                 {

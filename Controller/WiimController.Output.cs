@@ -12,7 +12,7 @@ sealed record CastReceiver(string Id, string Name, bool Selected);
 
 sealed record OutputState(List<OutputChoice> Choices, string ActiveMode, bool BluetoothOut, bool CastOut, string BluetoothName,
     List<CastReceiver>? CastReceivers = null, string? CastProfileKey = null, int? CastLatency = null, UsbResolution? Usb = null,
-    SimultaneousLineOut? LineOut = null, int? SwitchDelay = null, List<OutputLevel>? Levels = null);
+    SimultaneousLineOut? LineOut = null, int? SwitchDelay = null, List<OutputLevel>? Levels = null, List<BluetoothSpeaker>? PairedSpeakers = null);
 
 sealed record UsbResolution(List<int> Rates, List<int> Bits, int Rate, int BitDepth);
 
@@ -110,7 +110,7 @@ sealed partial class WiimController
     {
         var list = SendToDeviceAsync(ip, "getSoundCardModeSupportList");
         var active = SendToDeviceAsync(ip, "getActiveSoundCardOutputMode");
-        var bluetooth = SendToDeviceAsync(ip, "getbtstatus");
+        var bluetooth = GetPairedSpeakersAsync(ip);
         var usbCap = SendToDeviceAsync(ip, "getUacOutMaxCap");
         var statusEx = SendToDeviceAsync(ip, "getStatusEx");
         var levels = GetOutputLevelsAsync(ip);
@@ -154,14 +154,7 @@ sealed partial class WiimController
         string activeMode = JsonField(active.Result, "mode") ?? string.Empty;
         bool btOut = JsonField(active.Result, "btSource") == "1";
         bool castOut = JsonField(active.Result, "audioCast") == "1";
-        string btName = string.Empty;
-        try
-        {
-            using var doc = JsonDocument.Parse(bluetooth.Result ?? "{}");
-            var sink = Prop(doc.RootElement, "a2dp_sink");
-            if (Prop(sink, "link_state").ToString() == "connected") btName = Prop(sink, "name").ToString();
-        }
-        catch (JsonException) { }
+        string btName = bluetooth.Result.FirstOrDefault(s => s.Connected)?.Name ?? string.Empty;
         UsbResolution? usb = null;
         if (usbCaps is { Rates.Count: > 0, Bits.Count: > 0 } caps && usbCap.Result?.Trim().Split(':') is [var r, var b, ..] &&
             int.TryParse(r, out int usbRate) && int.TryParse(b, out int usbBits))
@@ -173,13 +166,14 @@ sealed partial class WiimController
         int? switchDelay = int.TryParse(delayTask.Result?.Trim(), out int delayMs) ? delayMs : null;
         if (!castOut)
             return new OutputState(choices, activeMode, btOut, castOut, btName, Usb: usb, LineOut: lineOut, SwitchDelay: switchDelay,
-                Levels: levels.Result);
+                Levels: levels.Result, PairedSpeakers: bluetooth.Result);
         var receivers = SendToDeviceAsync(ip, "audio_cast:get_speaker_list");
         var profile = SendToDeviceAsync(ip, "audio_cast:speaker_get_transcode_profile");
         var latency = SendToDeviceAsync(ip, "audio_cast:speaker_get_transcode_buffer_time");
         await Task.WhenAll(receivers, profile, latency).ConfigureAwait(false);
         return new OutputState(choices, activeMode, btOut, castOut, btName, ParseCastReceivers(receivers.Result), CastProfileKeyOf(profile.Result),
-            int.TryParse(JsonField(latency.Result, "cache_max_time"), out int ms) ? ms : null, usb, lineOut, switchDelay, Levels: levels.Result);
+            int.TryParse(JsonField(latency.Result, "cache_max_time"), out int ms) ? ms : null, usb, lineOut, switchDelay, Levels: levels.Result,
+            PairedSpeakers: bluetooth.Result);
     }
 
     private const string UsbDacOutputMode = "AUDIO_OUTPUT_UAC_CARD_MODE";
@@ -198,7 +192,8 @@ sealed partial class WiimController
         if (!CommandSucceeded(await SendToDeviceAsync(ip, $"setAudioOutputHardwareMode:{choice.Code}").ConfigureAwait(false))) return false;
         for (int attempt = 0; attempt < OutputSwitchChecks; attempt++)
         {
-            if (JsonField(await SendToDeviceAsync(ip, "getActiveSoundCardOutputMode").ConfigureAwait(false), "mode") == choice.Mode) break;
+            string? active = await SendToDeviceAsync(ip, "getActiveSoundCardOutputMode").ConfigureAwait(false);
+            if (JsonField(active, "mode") == choice.Mode && JsonField(active, "btSource") != "1") break;
             await Task.Delay(OutputSwitchCheckPause).ConfigureAwait(false);
         }
         return true;
@@ -268,12 +263,40 @@ sealed partial class WiimController
         return ParseBluetoothList(result);
     }
 
-    internal async Task<bool> ConnectBluetoothSpeakerAsync(string ip, string address) =>
-        CommandSucceeded(await SendToDeviceAsync(ip, $"connectbta2dpsynk:{address}").ConfigureAwait(false));
+    private static readonly TimeSpan BluetoothSettleStep = TimeSpan.FromSeconds(2);
+    private const int BluetoothSettleTries = 10;
+
+    internal async Task<bool> ConnectBluetoothSpeakerAsync(string ip, string address)
+    {
+        if (!CommandSucceeded(await SendToDeviceAsync(ip, $"connectbta2dpsynk:{address}").ConfigureAwait(false))) return false;
+        await WaitForBluetoothSpeakerAsync(ip, speakers => speakers.Any(s => s.Connected && s.Address.Equals(address, StringComparison.OrdinalIgnoreCase)))
+            .ConfigureAwait(false);
+        return true;
+    }
+
+    internal async Task<bool> ForgetBluetoothSpeakerAsync(string ip, BluetoothSpeaker speaker)
+    {
+        if (speaker.Connected) await SendToDeviceAsync(ip, $"disconnectbta2dpsynk:{speaker.Address}").ConfigureAwait(false);
+        if (!CommandSucceeded(await SendToDeviceAsync(ip, $"delbthistory:{speaker.Address}").ConfigureAwait(false))) return false;
+        await WaitForBluetoothSpeakerAsync(ip, speakers => !speakers.Any(s => s.Address.Equals(speaker.Address, StringComparison.OrdinalIgnoreCase)))
+            .ConfigureAwait(false);
+        return true;
+    }
+
+    private async Task WaitForBluetoothSpeakerAsync(string ip, Func<List<BluetoothSpeaker>, bool> settled)
+    {
+        for (int i = 0; i < BluetoothSettleTries; i++)
+        {
+            await Task.Delay(BluetoothSettleStep).ConfigureAwait(false);
+            if (settled(await GetPairedSpeakersAsync(ip).ConfigureAwait(false))) return;
+        }
+    }
 
     internal async Task<bool> DisconnectBluetoothSpeakerAsync(string ip)
     {
         var connected = (await GetPairedSpeakersAsync(ip).ConfigureAwait(false)).FirstOrDefault(s => s.Connected);
-        return connected != null && CommandSucceeded(await SendToDeviceAsync(ip, $"disconnectbta2dpsynk:{connected.Address}").ConfigureAwait(false));
+        if (connected == null || !CommandSucceeded(await SendToDeviceAsync(ip, $"disconnectbta2dpsynk:{connected.Address}").ConfigureAwait(false))) return false;
+        await WaitForBluetoothSpeakerAsync(ip, speakers => !speakers.Any(s => s.Connected)).ConfigureAwait(false);
+        return true;
     }
 }

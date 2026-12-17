@@ -41,7 +41,7 @@ sealed partial class WiimController
                 _ = _eq.RefreshEqAsync();
                 _ = RefreshMultiroomAsync();
             };
-            var page = Page("Devices", _lblDeviceCount, [LayoutButton(), AppFullScreenButton(), IdleBigPlayerButton(), GroupsButton(_devicesGroupMenuLabel, () => GroupMenuText(_owner._deviceIp)), btnDiscover, btnAdd], BuildDevicesBody(), scroll: false);
+            var page = Page("Devices", _lblDeviceCount, [LanguageButton(), LayoutButton(), AppFullScreenButton(), IdleBigPlayerButton(), GroupsButton(_devicesGroupMenuLabel, () => GroupMenuText(_owner._deviceIp)), btnDiscover, btnAdd], BuildDevicesBody(), scroll: false);
             page.PropertyChanged += (_, e) =>
             {
                 if (e.Property == IsVisibleProperty && page.IsVisible) _ = RefreshDashboardPresetsAsync();
@@ -67,7 +67,33 @@ sealed partial class WiimController
 
         private void UpdateDevicesGroupMenuLabel()
         {
-            if (_devicesGroupMenuLabel.Text != "Switching…") _devicesGroupMenuLabel.Text = GroupMenuText(_owner._deviceIp);
+            if (_devicesGroupMenuLabel.Text != Loc.T("Switching…")) _devicesGroupMenuLabel.Text = GroupMenuText(_owner._deviceIp);
+        }
+
+        private Button LanguageButton()
+        {
+            var label = Loc.Keep(new TextBlock { Text = Loc.NameOf(Loc.Current), VerticalAlignment = VerticalAlignment.Center });
+            var button = new Button
+            {
+                Content = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal, Spacing = 6,
+                    Children =
+                    {
+                        new PathIcon { Data = Icons.Language, Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center },
+                        label,
+                        new PathIcon { Data = Icons.ChevronDown, Width = 12, Height = 12, VerticalAlignment = VerticalAlignment.Center }
+                    }
+                }
+            };
+            button.Classes.Add("pill");
+            ToolTip.SetTip(button, "Language");
+            button.Click += (_, _) => ShowDropdown(button, Loc.Languages.Select(language => DropdownAction(language.Name, () =>
+            {
+                _owner.SetLanguage(language.Code);
+                return Task.CompletedTask;
+            }, language.Code == Loc.Current)).ToList());
+            return button;
         }
 
         private Button GroupsButton(TextBlock label, Func<string> text)
@@ -582,8 +608,8 @@ sealed partial class WiimController
             foreach (var input in inputs)
             {
                 string name = nameOf(input);
-                var pill = Pill(input == playing ? $"•  {name}" : name, accent: input == selected);
-                ToolTip.SetTip(pill, input == playing ? $"{name} is playing now" : tipFor(name));
+                var pill = Pill(input == playing ? $"•  {Loc.T(name)}" : name, accent: input == selected);
+                ToolTip.SetTip(pill, input == playing ? Loc.F("{0} is playing now", Loc.T(name)) : tipFor(name));
                 pill.Click += async (_, _) => { if (input != selected) await choose(input); };
                 panel.Children.Add(pill);
             }
@@ -667,7 +693,7 @@ sealed partial class WiimController
             if (!_statuses.TryGetValue(ip, out var status))
             {
                 if (ReferenceEquals(c, _npControls)) ForgetHeldText();
-                c.Title.Text = _volumes.Count == 0 && _statuses.Count == 0 ? "Loading…" : "Not reachable";
+                c.Title.Text = Loc.T(_volumes.Count == 0 && _statuses.Count == 0 ? "Loading…" : "Not reachable");
                 c.Artist.Text = c.Detail.Text = string.Empty;
                 c.Playing.IsVisible = false;
                 c.PositionRow.IsVisible = c.Shuffle.IsVisible = c.Repeat.IsVisible = false;
@@ -700,6 +726,8 @@ sealed partial class WiimController
             {
                 CheckVuStyle();
                 UpdateLyricsTrack(status);
+                UpdateQueueTrack(status);
+                UpdateStationLogo(status);
                 UpdateGatefoldTrack(status);
                 UpdateAlbumDetailsTrack(status);
                 _npArtworkNotice.IsVisible = _owner.ArtworkLookupLimited(status);

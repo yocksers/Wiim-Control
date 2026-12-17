@@ -53,6 +53,11 @@ sealed partial class WiimController
 
         private void OpenQueueFromBigPlayer()
         {
+            if (QueueAllowed)
+            {
+                ToggleQueuePanel(!QueueShown);
+                return;
+            }
             if (_queuePage == null) return;
             HideNowPlayingView();
             ShowPage(_queuePage);

@@ -25,6 +25,7 @@ public partial class App : Application
                 e.Handled = true;
                 _controller?.ReportError();
             };
+            Loc.Hook();
             _controller = new WiimController(desktop);
             TaskScheduler.UnobservedTaskException += (_, e) =>
             {

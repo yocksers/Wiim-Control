@@ -86,6 +86,7 @@ sealed partial class WiimController
         string title = Clean(meta.GetValueOrDefault("title")) ?? Clean(HexText(JsonField(status, "Title"))) ?? string.Empty;
         string artist = Clean(meta.GetValueOrDefault("artist")) ?? Clean(HexText(JsonField(status, "Artist"))) ?? string.Empty;
         string album = Clean(meta.GetValueOrDefault("album")) ?? Clean(HexText(JsonField(status, "Album"))) ?? string.Empty;
+        (title, artist, album) = RadioSongShown(ip, mode, duration, Clean(JsonField(status, "vendor")) ?? string.Empty, title, artist, album);
         return WithPcAudioTitle(ip, await ApplyRoonAsync(ip, new DeviceStatus(
             deviceVolume,
             JsonField(status, "status") ?? string.Empty,
@@ -338,9 +339,9 @@ sealed partial class WiimController
         if (status.SampleRate > 0) parts.Add((status.SampleRate / 1000.0).ToString("0.#", CultureInfo.InvariantCulture) + " kHz");
         if (status.SampleRate > 0 && status.BitDepth > 0) parts.Add($"{status.BitDepth}-bit");
         if (!compact && status.BitRate > 0) parts.Add($"{status.BitRate} kbps");
-        if (IsLive(status)) parts.Add("Live");
-        if (status.ServiceQuality.Length == 0 && status.AudioFormat.Length == 0 && LosslessTag(status) is { Length: > 0 } tag) parts.Add(compact ? "Lossless" : tag);
-        if (grouped && (status.SampleRate > CdMaxSampleRate || status.BitDepth > CdBitDepth)) parts.Add(GroupQualityNote);
+        if (IsLive(status)) parts.Add(Loc.T("Live"));
+        if (status.ServiceQuality.Length == 0 && status.AudioFormat.Length == 0 && LosslessTag(status) is { Length: > 0 } tag) parts.Add(Loc.T(compact ? "Lossless" : tag));
+        if (grouped && (status.SampleRate > CdMaxSampleRate || status.BitDepth > CdBitDepth)) parts.Add(Loc.T(GroupQualityNote));
         return string.Join("  ·  ", parts);
     }
 
@@ -358,11 +359,11 @@ sealed partial class WiimController
     {
         string source = status.Mode == 41 && status.BluetoothName.Length > 0
             ? $"Bluetooth  ·  {status.BluetoothName}"
-            : ServiceName(status);
-        if (source.Length == 0 && InputOfMode(status.Mode) is { } input && input != "wifi") source = InputName(leaderIp, input);
+            : Loc.T(ServiceName(status));
+        if (source.Length == 0 && InputOfMode(status.Mode) is { } input && input != "wifi") source = Loc.T(InputName(leaderIp, input));
         if (!following) return source;
         string leader = DeviceNameOf(leaderIp);
-        return source.Length > 0 ? $"With {leader}  ·  {source}" : $"With {leader}";
+        return source.Length > 0 ? $"{Loc.F("With {0}", leader)}  ·  {source}" : Loc.F("With {0}", leader);
     }
 
     internal (string Title, string Artist, string Detail) NowPlayingTexts(DeviceStatus status, string leaderIp, bool following, bool compact = false)
@@ -371,8 +372,8 @@ sealed partial class WiimController
         if (!following && status.Title.Length == 0 && InputOfMode(status.Mode) is { } input && input != "wifi")
         {
             string subtitle = input == "bluetooth" && status.BluetoothName.Length > 0 ? status.BluetoothName
-                : status.IsPlaying ? "Playing" : "Not playing";
-            return (InputName(leaderIp, input), subtitle, Quality(status, following || IsGrouped(leaderIp), compact));
+                : Loc.T(status.IsPlaying ? "Playing" : "Not playing");
+            return (Loc.T(InputName(leaderIp, input)), subtitle, Quality(status, following || IsGrouped(leaderIp), compact));
         }
         string title = TitleText(status, source);
         return (title, ArtistText(status, title), DetailText(status, source, following || IsGrouped(leaderIp), compact));
@@ -380,8 +381,8 @@ sealed partial class WiimController
 
     internal static string TitleText(DeviceStatus status, string source) =>
         status.Title.Length > 0 ? status.Title
-        : status.IsPlaying ? (source.Length > 0 ? source : "Playing")
-        : "Not playing";
+        : status.IsPlaying ? (source.Length > 0 ? source : Loc.T("Playing"))
+        : Loc.T("Not playing");
 
     internal static string ArtistText(DeviceStatus status, string? title) =>
         string.Join("  ·  ", new[] { status.Artist.Trim(), status.Album.Trim() }

@@ -71,7 +71,9 @@ sealed partial class WiimController
                 _borderlessHooked = true;
                 PropertyChanged += (_, e) =>
                 {
-                    if (e.Property == WindowStateProperty) ApplyBorderless();
+                    if (e.Property != WindowStateProperty) return;
+                    ApplyBorderless();
+                    UpdateScreenAwake();
                 };
             }
             bool on = _owner.BorderlessWindow;

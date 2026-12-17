@@ -40,6 +40,18 @@ sealed partial class WiimController
                     DropdownAction("Show text", () => SetNowPlayingText(true), _owner.NowPlayingTextShown),
                     DropdownAction("Hide text", () => SetNowPlayingText(false), !_owner.NowPlayingTextShown)
                 };
+                if (_npCoverCard.IsVisible)
+                {
+                    choices.Add(DropdownHeading("Station logo"));
+                    choices.Add(DropdownAction("Show the station logo", () => SetNowPlayingStationLogo(true), _owner.NowPlayingStationLogo));
+                    choices.Add(DropdownAction("Hide the station logo", () => SetNowPlayingStationLogo(false), !_owner.NowPlayingStationLogo));
+                }
+                if (NextUpAllowed(NpStyle))
+                {
+                    choices.Add(DropdownHeading("Next track"));
+                    choices.Add(DropdownAction("Show the next track", () => SetNowPlayingNextUp(true), _owner.NowPlayingNextUp));
+                    choices.Add(DropdownAction("Hide the next track", () => SetNowPlayingNextUp(false), !_owner.NowPlayingNextUp));
+                }
                 if (CanPlaceControlsUnder(NpStyle))
                 {
                     choices.Add(DropdownHeading("Place controls"));
@@ -54,6 +66,14 @@ sealed partial class WiimController
                     choices.Add(DropdownHeading("Clock"));
                     choices.Add(DropdownAction("Flip clock", () => SetSplitClockStyle(false), _owner.NowPlayingSplitClock && !_owner.NowPlayingAnalogClock));
                     choices.Add(DropdownAction("Analog clock", () => SetSplitClockStyle(true), _owner.NowPlayingSplitClock && _owner.NowPlayingAnalogClock));
+                    if (_owner.NowPlayingSplitClock && !_owner.NowPlayingAnalogClock)
+                    {
+                        bool fullDay = _owner.NowPlayingClockHours == TwentyFourHourClock ||
+                                       (_owner.NowPlayingClockHours == SystemClock && FlipClock.SystemTwentyFourHour);
+                        choices.Add(DropdownHeading("Hours"));
+                        choices.Add(DropdownAction("24-hour", () => SetClockHours(TwentyFourHourClock), fullDay));
+                        choices.Add(DropdownAction("12-hour", () => SetClockHours(TwelveHourClock), !fullDay));
+                    }
                     choices.Add(DropdownAction("Hide the clock", () => SetSplitClock(false), !_owner.NowPlayingSplitClock));
                     choices.Add(DropdownHeading("Artwork"));
                     choices.Add(DropdownAction("Fill the space", () => SetCoverFit(CoverFit.Fill), _owner.NowPlayingCoverFit == CoverFit.Fill));

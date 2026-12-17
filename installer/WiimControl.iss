@@ -1,10 +1,10 @@
 #define MyAppName "Wiim Control"
-#define MyAppVersion "1.46"
+#define MyAppVersion "1.47"
 #define MyAppPublisher "Wiim Control"
 #define MyAppExeName "WiimControl.exe"
 #define MyOldAppName "Wiim Volume Control"
 #define MyOldExeName "WiimVolumeControl.exe"
-#define MyPublishDir "..\bin\Release\net9.0-windows10.0.19041.0\win-x64\publish"
+#define MyPublishDir "..\bin\Release\net10.0-windows10.0.19041.0\win-x64\publish"
 
 #define RequireFile(str Name) \
   FileExists(AddBackslash(SourcePath) + MyPublishDir + "\" + Name) ? "" : \

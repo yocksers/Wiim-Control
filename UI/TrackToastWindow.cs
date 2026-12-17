@@ -19,15 +19,15 @@ sealed class TrackToastWindow : Window
         Data = Icons.Music, Width = 26, Height = 26, Foreground = Palette.TextMuted,
         HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
     };
-    private readonly TextBlock _title = new()
+    private readonly TextBlock _title = Loc.Keep(new TextBlock
     {
         FontSize = 14, FontWeight = FontWeight.Bold, Foreground = Palette.Text, TextTrimming = TextTrimming.CharacterEllipsis
-    };
-    private readonly TextBlock _artist = new()
+    });
+    private readonly TextBlock _artist = Loc.Keep(new TextBlock
     {
         FontSize = 12.5, Foreground = Palette.SegmentText, TextTrimming = TextTrimming.CharacterEllipsis,
         Margin = new Thickness(0, 2, 0, 0)
-    };
+    });
     private readonly TextBlock _footer = new()
     {
         FontSize = 11.5, Foreground = Palette.TextMuted, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 5, 0, 0)

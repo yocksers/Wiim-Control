@@ -167,6 +167,7 @@ sealed partial class WiimController
             _npLyricsPlainText.LineHeight = only ? 48 : 36;
             _npLyricsMessage.FontSize = only ? 26 : 20;
             _npLyricsPlainText.TextAlignment = _npLyricsNote.TextAlignment = _npLyricsMessage.TextAlignment = alignment;
+            ApplyQueueState();
             LayoutLyrics();
             Dispatcher.UIThread.Post(ScrollLyrics, DispatcherPriority.Background);
             if (!on) ClearLyrics();
@@ -175,11 +176,13 @@ sealed partial class WiimController
 
         private void LayoutLyrics()
         {
-            bool only = LyricsOnly, beside = _npLyricsPanel.IsVisible && !only;
+            bool only = LyricsOnly, beside = (_npLyricsPanel.IsVisible && !only) || _npQueuePanel.IsVisible;
             double width = only ? Math.Clamp(_npOverlay.Bounds.Width * 0.7, 360, 1100) : Math.Clamp(_npOverlay.Bounds.Width * 0.36, 300, 640);
             double side = beside && !IsSplit(NpStyle) ? LyricsGroupSide(width) : 0;
             _npLyricsPanel.Width = width;
             _npLyricsPanel.Margin = only ? new Thickness(0, 76, 0, 40) : new Thickness(0, 76, 32 + side, 40);
+            _npQueuePanel.Width = width;
+            _npQueuePanel.Margin = new Thickness(0, 76, 32 + side, 40);
             _npStageBox.Margin = new Thickness(side, 30, beside ? width + 32 + side : 0, 0);
             _npAmbient.Margin = new Thickness(side, 0, beside ? width + 40 + side : 0, 0);
             LayoutSplitText(beside ? width + 32 : 0);
@@ -302,10 +305,10 @@ sealed partial class WiimController
 
         private TextBlock LyricText(LyricLine line)
         {
-            var text = new TextBlock
+            var text = Loc.Keep(new TextBlock
             {
                 FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Foreground = LyricDim, Cursor = new Cursor(StandardCursorType.Hand)
-            };
+            });
             if (line.Words is { Count: > 0 } words)
             {
                 var runs = words.Select(word => new Run(word.Text)).ToArray();

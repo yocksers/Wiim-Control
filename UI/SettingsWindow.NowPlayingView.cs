@@ -21,6 +21,7 @@ sealed partial class WiimController
         private const double DegreesPerSecond = 200;
         private const double ArtFadeSeconds = 0.5;
         private const double ArtFlipSeconds = 0.8;
+        private const double CoverCorner = 6;
         private const double ArtSwapSeconds = 2.2;
         private const double SwapInEnd = 0.3;
         private const double SwapFlipEnd = 0.65;
@@ -41,7 +42,7 @@ sealed partial class WiimController
         private readonly Image _npBackdropOld = new() { Stretch = Stretch.UniformToFill, Opacity = 0 };
         private readonly Image _npCover = new() { Stretch = Stretch.UniformToFill };
         private readonly Image _npCoverOld = new() { Stretch = Stretch.UniformToFill, Opacity = 0, IsHitTestVisible = false };
-        private readonly FrameTimer _npFadeTimer = new();
+        private readonly FrameTimer _npFadeTimer = new() { Capped = true };
         private DateTime _npFadeStart;
         private bool _npFadeFromEmpty;
         private bool _npFlip;
@@ -67,8 +68,7 @@ sealed partial class WiimController
         private readonly Canvas _npStage = new() { Height = StageCover, Margin = ShadowRoom };
         private readonly Border _npCoverCard = new()
         {
-            Width = StageCover, Height = StageCover, CornerRadius = new CornerRadius(6), ClipToBounds = true, Background = Palette.Card,
-            BoxShadow = BoxShadows.Parse("0 12 48 0 #E0000000")
+            Width = StageCover, Height = StageCover, CornerRadius = new CornerRadius(CoverCorner)
         };
         private readonly Grid _npCoverContent = new();
         private readonly TextBlock _npDeviceMenuLabel = new() { Text = "Device", MaxWidth = 300, TextTrimming = TextTrimming.CharacterEllipsis };
@@ -115,11 +115,20 @@ sealed partial class WiimController
             _npCoverContent.Children.Add(_npCoverPlaceholder);
             _npCoverContent.Children.Add(_npCover);
             _npCoverContent.Children.Add(_npCoverOld);
-            _npCoverCard.Child = _npCoverContent;
+            _npCoverCard.Child = new Panel
+            {
+                Children =
+                {
+                    _npCoverShadow,
+                    new Border { CornerRadius = new CornerRadius(CoverCorner), ClipToBounds = true, Background = Palette.Card, Child = WithStationLogo(_npCoverContent) }
+                }
+            };
+            HookCoverShadow();
             _npCoverCard.RenderTransform = new TransformGroup { Children = { _npCoverFlip, _npCoverTurn, _npCoverFit, _mascotCoverScale, _mascotCoverShift } };
             _npDisc.RenderTransform = _npDiscSlide;
             _npSheen.RenderTransform = _npSheenSlide;
             _npCassette.RenderTransform = _npCassetteSlide;
+            _npStage.Children.Add(BuildNextUpCard());
             _npStage.Children.Add(_npDisc);
             _npStage.Children.Add(_npSheen);
             _npStage.Children.Add(Place(_npCassette, CassetteLeft, (StageCover - CassetteHeight) / 2));
@@ -174,7 +183,7 @@ sealed partial class WiimController
             };
             var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(10, 3), Children = { close, _npArtworkNotice } };
             _npTopBar.Children.Add(left);
-            var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(10, 3), Children = { BuildNowPlayingDeviceButton(), _npLyricsDelayButton, _npLyricsButton, BuildControlsButton(), _npStyleButton, BuildBrightnessButton(), BuildBorderlessButton(), BuildPopOutButton(), _npFullScreen.Button } };
+            var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(10, 3), Children = { _npQueueButton, BuildNowPlayingDeviceButton(), _npLyricsDelayButton, _npLyricsButton, BuildControlsButton(), _npStyleButton, BuildBrightnessButton(), BuildBorderlessButton(), BuildPopOutButton(), _npFullScreen.Button } };
             Grid.SetColumn(right, 2);
             _npTopBar.Children.Add(right);
             foreach (var button in left.Children.Concat(right.Children).OfType<Button>())
@@ -197,9 +206,11 @@ sealed partial class WiimController
             _npOverlay.Children.Add(_npAmbient);
             _npOverlay.Children.Add(_npSplit);
             _npOverlay.Children.Add(BuildLyricsPanel());
+            _npOverlay.Children.Add(BuildQueuePanel());
             _npOverlay.Children.Add(_npTopBar);
             Grid.SetRow(_npPlayerBar, 1);
             _npOverlay.Children.Add(_npPlayerBar);
+            _npOverlay.Children.Add(BuildCursorShield());
 
             _npFadeTimer.Host = _npOverlay;
             _npFadeTimer.Tick += (_, _) => StepArtFade();
@@ -292,7 +303,7 @@ sealed partial class WiimController
 
         private void UpdateNowPlayingMenuLabels()
         {
-            if (string.IsNullOrEmpty(_npIp) || _npDeviceMenuLabel.Text == "Switching…") return;
+            if (string.IsNullOrEmpty(_npIp) || _npDeviceMenuLabel.Text == Loc.T("Switching…")) return;
             _npDeviceMenuLabel.Text = NowPlayingMenuText();
         }
 
@@ -453,6 +464,7 @@ sealed partial class WiimController
                 host.WindowState = restore;
             }
             ApplyFullScreenButton();
+            if (!on) ShowNowPlayingCursor();
         }
 
         private Button BuildBrightnessButton()
@@ -509,6 +521,9 @@ sealed partial class WiimController
             UpdateStageMotion();
             ClearNowPlayingControls();
             ClearLyrics();
+            ClearQueuePanel();
+            UpdateStationLogo(null);
+            ShowNowPlayingCursor();
             _npLyricsStatus = null;
             _npIdleTimer.Stop();
             _npTopTimer.Stop();

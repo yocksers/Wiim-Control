@@ -34,7 +34,7 @@ sealed partial class WiimController
         private readonly Border _npStereoRightBox = new() { CornerRadius = new CornerRadius(6) };
         private readonly Canvas _npStereoPanel = new() { Width = StereoStageWidth, Height = StereoStageHeight, IsVisible = false };
         private readonly StackPanel _npStereoInfo = new() { Width = StereoInfoWidth, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
-        private readonly FrameTimer _npAnalyzerTimer = new();
+        private readonly FrameTimer _npAnalyzerTimer = new() { Capped = true };
         private readonly float[] _npAnalyzerSamples = new float[SpectrumAnalyzer.SampleCount];
         private IAudioSamples? _npAnalyzerSource;
         private string? _npAnalyzerSourceId;

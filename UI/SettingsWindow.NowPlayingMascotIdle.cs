@@ -81,8 +81,8 @@ sealed partial class WiimController
 
         private void ApplyMascotHeadroom(double headroom)
         {
-            var margin = new Thickness(ShadowRoom.Left, ShadowRoom.Top + headroom, ShadowRoom.Right, ShadowRoom.Bottom);
-            if (_npStage.Margin != margin) _npStage.Margin = margin;
+            _npStageHeadroom = headroom;
+            ApplyStageMargin();
         }
 
         private void HideMascotStageProps()

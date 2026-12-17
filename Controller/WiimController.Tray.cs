@@ -54,6 +54,15 @@ sealed partial class WiimController
 
     private static NativeMenuItem Submenu(string header, NativeMenu menu) => new(header) { Menu = menu };
 
+    private void RebuildTrayIcon()
+    {
+        if (_tray == null) return;
+        _tray.IsVisible = false;
+        _tray.Dispose();
+        _tray = null;
+        BuildTrayIcon();
+    }
+
     private void BuildTrayIcon()
     {
         var menu = new NativeMenu();
@@ -133,7 +142,7 @@ sealed partial class WiimController
         {
             Icon = new WindowIcon(AssetLoader.Open(new Uri(
                 $"avares://WiimControl/Assets/{(OperatingSystem.IsWindows() ? "logo.ico" : "tray.png")}"))),
-            ToolTipText = TrayTooltip(),
+            ToolTipText = Loc.T(TrayTooltip()),
             Menu = menu,
             IsVisible = true
         };
@@ -243,7 +252,7 @@ sealed partial class WiimController
             Dispatcher.UIThread.Post(UpdateTrayStatus);
             return;
         }
-        if (_tray != null) _tray.ToolTipText = TrayTooltip();
+        if (_tray != null) _tray.ToolTipText = Loc.T(TrayTooltip());
         if (_mnuDeviceStatus != null) _mnuDeviceStatus.Header = TrayText();
         if (_mnuOutputStatus != null) _mnuOutputStatus.Header = OutputStatusText();
     }

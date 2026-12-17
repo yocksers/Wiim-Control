@@ -47,6 +47,8 @@ sealed record DeviceStatus(DeviceVolume Volume, string PlayState, int Mode, stri
 
     public DateTime PositionAt { get; init; } = DateTime.UtcNow;
 
+    public string StationLogo { get; init; } = string.Empty;
+
     public string AudioFormat { get; init; } = "";
 
     public bool StreamFromComputer { get; init; }

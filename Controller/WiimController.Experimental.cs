@@ -4,14 +4,10 @@ using System.Text.Json.Nodes;
 namespace WiimControl;
 
 sealed record ExperimentalSettings(
-    string? SoundMode, List<string> SoundModes,
-    string? DolbyEffect, List<string> DolbyEffects,
-    string? VoiceLevel, List<string> VoiceLevels,
     bool? AmazonHd, bool? AlexaMusicHd, bool? TidalMqa,
     bool? HideSsid, bool? DnsSpeedCheck, HighPassFilter? HiddenHighPass = null)
 {
-    public bool IsEmpty => SoundModes.Count == 0 && DolbyEffects.Count == 0 &&
-                           VoiceLevels.Count == 0 && AmazonHd == null && AlexaMusicHd == null && TidalMqa == null && HideSsid == null &&
+    public bool IsEmpty => AmazonHd == null && AlexaMusicHd == null && TidalMqa == null && HideSsid == null &&
                            DnsSpeedCheck == null && HiddenHighPass == null;
 }
 
@@ -139,23 +135,16 @@ sealed partial class WiimController
     {
         var statusEx = knownStatus != null ? Task.FromResult<string?>(knownStatus) : SendToDeviceAsync(ip, "getStatusEx");
         var capability = SendToDeviceAsync(ip, "GetAcousticCapability");
-        var soundMode = SendToDeviceAsync(ip, "EQGetSoundMode:{}");
-        var soundEffect = SendToDeviceAsync(ip, "get_soundeffect:dap");
-        var voiceLevel = SendToDeviceAsync(ip, "EQGetVoiceLevel:{}");
         var amazonHd = SendToDeviceAsync(ip, "GetAmazonHD");
         var alexaHd = SendToDeviceAsync(ip, "getAvsMusicHDEnable");
         var tidalMqa = SendToDeviceAsync(ip, "getTidalMQAOnOff");
         var dnsSpeed = SendToDeviceAsync(ip, "getSmartDNSSpeedCheckEnable");
         var highPass = SendToDeviceAsync(ip, "getMainProtect");
-        await Task.WhenAll(statusEx, capability, soundMode, soundEffect, voiceLevel, amazonHd, alexaHd, tidalMqa,
+        await Task.WhenAll(statusEx, capability, amazonHd, alexaHd, tidalMqa,
             dnsSpeed, highPass).ConfigureAwait(false);
         if (statusEx.Result == null) return null;
 
-        var modes = ParseSoundModes(soundMode.Result);
-        var effects = ParseSoundEffects(soundEffect.Result);
-        var levels = ParseVoiceLevel(voiceLevel.Result, capability.Result);
         return new ExperimentalSettings(
-            modes.Current, modes.Modes, effects.Current, effects.Effects, levels.Current, levels.Levels,
             ParseFlag(amazonHd.Result), ParseFlag(alexaHd.Result), ParseFlag(tidalMqa.Result),
             ParseFlag(JsonField(statusEx.Result, "hideSSID")), ParseFlag(dnsSpeed.Result),
             HiddenHighPass(capability.Result, highPass.Result));
@@ -168,11 +157,6 @@ sealed partial class WiimController
 
     internal Task<bool> SetTriggerAsync(string ip, bool on) => SendSettingAsync(ip, $"setTriggeroutStatus:{Bit(on)}");
     internal Task<bool> SetTriggerOnRebootAsync(string ip, bool on) => SendSettingAsync(ip, $"triggerOnByRebootSet:{Bit(on)}");
-    internal Task<bool> SetSoundModeAsync(string ip, string mode) =>
-        SendSettingAsync(ip, "EQSetSoundMode:" + new JsonObject { ["UserMode"] = mode }.ToJsonString());
-    internal Task<bool> SetDolbyEffectAsync(string ip, string effect) => SendSettingAsync(ip, $"set_soundeffect:dap:{effect}");
-    internal Task<bool> SetVoiceLevelAsync(string ip, string level) =>
-        SendSettingAsync(ip, "EQSetVoiceLevel:" + new JsonObject { ["Level"] = level }.ToJsonString());
     internal Task<bool> SetAmazonHdAsync(string ip, bool on) => SendSettingAsync(ip, $"EnableAmazonHD:{Bit(on)}");
     internal Task<bool> SetAlexaMusicHdAsync(string ip, bool on) => SendSettingAsync(ip, $"setAvsMusicHDEnable:{Bit(on)}");
     internal Task<bool> SetTidalMqaAsync(string ip, bool on) => SendSettingAsync(ip, $"setTidalMQAOnOff:{Bit(on)}");

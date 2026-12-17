@@ -12,7 +12,7 @@ sealed partial class WiimController
     {
         private enum MascotState { Gone, Push, Dance, WalkOff, RushIn, PushOut, Enter, RunOff, React, Poke, Dizzy, Zip, ZipFall, FlipArt, Whoosh, Act, Stroll, Peek, Skate, Exit, Fly, Magic, Paint, Crate, Ufo, Claw, Sleeve, Jigsaw, Catapult, Held, Dropped, HighFive, Oops, SpinArt, Shutter, Crumple, Slots, Argue, Hinge }
 
-        private enum MascotVisit { Dance, Loud, Wave, Peekaboo, Polish, AirGuitar, Conductor, Paused, Selfie, Skateboard, Balloon, Superhero, Fishing, Climb, SkipRope, PaperPlane, Sweep, Karaoke, Juggling, Kite, Ironing, ShadowPuppets, Bump, Fireworks, Thief, Zoomies }
+        private enum MascotVisit { Dance, Loud, Wave, Peekaboo, Polish, AirGuitar, Conductor, Paused, Selfie, Skateboard, Balloon, Superhero, Fishing, Climb, SkipRope, PaperPlane, Sweep, Karaoke, Juggling, Kite, Ironing, ShadowPuppets, Bump, Fireworks, Thief, Zoomies, Stampede }
 
         private enum MascotSwap { Push, Zip, Flip, Whoosh, Magic, Paint, Crate, Ufo, Claw, Sleeve, Jigsaw, Catapult, Oops, Spin, Shutter, Crumple, Slots, Argue, Hinge }
 
@@ -91,7 +91,7 @@ sealed partial class WiimController
         private bool _mascotAngry;
         private readonly Ellipse _mascotShadow = new() { Width = 130, Height = 16, Fill = new SolidColorBrush(Color.FromArgb(90, 0, 0, 0)) };
         private readonly Canvas _mascotSpeed = new() { Opacity = 0 };
-        private readonly FrameTimer _mascotTimer = new();
+        private readonly FrameTimer _mascotTimer = new() { Capped = true };
         private MascotState _mascotState = MascotState.Gone;
         private DateTime _mascotStart = DateTime.UtcNow;
         private double _mascotRunFrom;

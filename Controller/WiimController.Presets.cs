@@ -97,7 +97,7 @@ sealed partial class WiimController
                 var parts = new List<string>();
                 if (routine.TryGetProperty("steps", out var steps) && steps.ValueKind == JsonValueKind.Array)
                     foreach (var step in steps.EnumerateArray())
-                        if (RoutineStepText(step) is { Length: > 0 } text) parts.Add(text);
+                        if (RoutineStepText(step) is { Length: > 0 } text) parts.Add(Loc.T(text));
                 result[routineId] = (name, string.Join(" · ", parts));
             }
         }

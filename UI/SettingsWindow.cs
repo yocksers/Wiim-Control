@@ -544,8 +544,25 @@ sealed partial class WiimController
             ApplySidebarVisibility();
             _appResizeGrips = BuildResizeGrips(this, () => WindowState != WindowState.Normal);
             var layout = new Panel { Children = { root, BuildNowPlayingOverlay(), _appResizeGrips } };
+            _mainRoot = root;
+            _npOverlay.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == IsVisibleProperty) HideMainBehindBigPlayer();
+            };
+            _npOverlay.AttachedToVisualTree += (_, _) => HideMainBehindBigPlayer();
+            _npOverlay.DetachedFromVisualTree += (_, _) => HideMainBehindBigPlayer();
             ApplyBorderless();
             return layout;
+        }
+
+        private Grid? _mainRoot;
+
+        private void HideMainBehindBigPlayer()
+        {
+            UpdateScreenAwake();
+            if (_mainRoot == null) return;
+            bool covered = _npOverlay.IsVisible && ReferenceEquals(TopLevel.GetTopLevel(_npOverlay), this);
+            if (_mainRoot.IsVisible == covered) _mainRoot.IsVisible = !covered;
         }
 
         private const double MenuScrollBarRoom = 9;

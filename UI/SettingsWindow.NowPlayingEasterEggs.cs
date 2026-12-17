@@ -26,7 +26,7 @@ sealed partial class WiimController
         private static void Animate(Visual host, TimeSpan duration, Action<double> step, Action? done = null)
         {
             var start = DateTime.UtcNow;
-            var timer = new FrameTimer { Host = host };
+            var timer = new FrameTimer { Host = host, Capped = true };
             timer.Tick += (_, _) =>
             {
                 double progress = Math.Min(1, (DateTime.UtcNow - start).TotalSeconds / duration.TotalSeconds);

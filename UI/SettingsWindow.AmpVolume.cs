@@ -23,6 +23,7 @@ sealed partial class WiimController
                 refresh.Click += async (_, _) => await RefreshAudioSettingsAsync();
                 var page = window.Page("Audio settings", null, [_cboVolumeAmp, refresh], body);
                 body.Children.Add(BuildAmpVolumeCard(page));
+                body.Children.Add(_soundModesHost);
                 body.Children.Add(_dynamicBassHost);
                 body.Children.Add(GroupDelayCard());
                 body.Children.Add(SyncAudioCard());
@@ -48,15 +49,18 @@ sealed partial class WiimController
                 if (AmpOf(_cboVolumeAmp) is not { } ip)
                 {
                     SetRows(_ampVolumeRows, [Muted("Add a WiiM device on the Devices page first.")]);
+                    _soundModesHost.Children.Clear();
                     return;
                 }
                 if (_ampVolumeRows.Children.Count == 0) SetRows(_ampVolumeRows, [Muted("Loading…")]);
                 var settingsTask = window._owner.GetVolumeSettingsAsync(ip);
                 var bassTask = window._owner.GetDynamicBassAsync(ip);
-                await Task.WhenAll(settingsTask, bassTask);
+                var modesTask = window._owner.GetSoundModesAsync(ip);
+                await Task.WhenAll(settingsTask, bassTask, modesTask);
                 if (version != _ampVolumeVersion) return;
                 var settings = settingsTask.Result;
                 ShowDynamicBass(ip, bassTask.Result);
+                ShowSoundModes(ip, modesTask.Result);
                 var rows = settings == null ? [Muted("Couldn't reach this device.")] : AmpVolumeRows(ip, settings);
                 if (rows.Count == 0) rows.Add(Muted("This device has no volume settings."));
                 SetRows(_ampVolumeRows, rows);

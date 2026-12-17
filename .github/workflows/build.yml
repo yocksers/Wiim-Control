@@ -16,7 +16,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 9.0.x
+          dotnet-version: 10.0.x
 
       - name: Publish
         run: dotnet publish WiimControl.csproj -c Release -r win-x64
@@ -36,7 +36,7 @@ jobs:
         run: >
           & $env:SIGNTOOL sign /f "$env:RUNNER_TEMP\cert.pfx" /p $env:WINDOWS_CERTIFICATE_PASSWORD
           /fd SHA256 /tr http://timestamp.digicert.com /td SHA256
-          bin\Release\net9.0\win-x64\publish\WiimControl.exe
+          bin\Release\net10.0-windows10.0.19041.0\win-x64\publish\WiimControl.exe
 
       - name: Build installer
         shell: pwsh
@@ -64,7 +64,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 9.0.x
+          dotnet-version: 10.0.x
 
       - name: Build AppImage
         env:
@@ -93,7 +93,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 9.0.x
+          dotnet-version: 10.0.x
 
       - name: Import signing certificate
         if: env.MACOS_CERTIFICATE != ''

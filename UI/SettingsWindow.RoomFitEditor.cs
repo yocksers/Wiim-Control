@@ -177,7 +177,7 @@ sealed partial class WiimController
             private void ShowRoomFitSaved(bool saved)
             {
                 _btnRfSave.IsEnabled = _btnRfUndo.IsEnabled = !saved;
-                _lblRoomFitStatus.Text = (_chkRoomFit.IsChecked == true ? "On" : "Off") + (saved ? string.Empty : " · changed, not saved");
+                _lblRoomFitStatus.Text = Loc.T(_chkRoomFit.IsChecked == true ? "On" : "Off") + (saved ? string.Empty : Loc.T(" · changed, not saved"));
             }
 
             private async Task<bool> FlushRoomFitAsync()
