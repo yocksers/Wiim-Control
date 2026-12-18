@@ -40,6 +40,18 @@ sealed partial class WiimController
                     DropdownAction("Show text", () => SetNowPlayingText(true), _owner.NowPlayingTextShown),
                     DropdownAction("Hide text", () => SetNowPlayingText(false), !_owner.NowPlayingTextShown)
                 };
+                if (NpStyle == NowPlayingStyle.Pixel)
+                {
+                    choices.Add(DropdownHeading("Artwork"));
+                    choices.Add(DropdownAction("Pixelated artwork", () => SetPixelArtwork(true), _owner.PixelArtwork));
+                    choices.Add(DropdownAction("Normal artwork", () => SetPixelArtwork(false), !_owner.PixelArtwork));
+                }
+                if (NpStyle == NowPlayingStyle.Polaroid)
+                {
+                    choices.Add(DropdownHeading("Artist photo"));
+                    choices.Add(DropdownAction("Show the artist photo", () => SetPolaroidArtistPhoto(true), _owner.PolaroidArtistPhoto));
+                    choices.Add(DropdownAction("Hide the artist photo", () => SetPolaroidArtistPhoto(false), !_owner.PolaroidArtistPhoto));
+                }
                 if (_npCoverCard.IsVisible)
                 {
                     choices.Add(DropdownHeading("Station logo"));
@@ -83,6 +95,17 @@ sealed partial class WiimController
                     choices.Add(DropdownAction("Show album details", () => SetAlbumDetails(true), _owner.NowPlayingAlbumDetails));
                     choices.Add(DropdownAction("Hide album details", () => SetAlbumDetails(false), !_owner.NowPlayingAlbumDetails));
                 }
+                choices.Add(DropdownHeading("Corner clock"));
+                choices.Add(DropdownAction("Show the corner clock", () => SetCornerClock(true), _owner.NowPlayingCornerClock));
+                choices.Add(DropdownAction("Hide the corner clock", () => SetCornerClock(false), !_owner.NowPlayingCornerClock));
+                if (_owner.NowPlayingCornerClock && !(IsSplit(NpStyle) && _owner.NowPlayingSplitClock && !_owner.NowPlayingAnalogClock))
+                {
+                    bool fullDay = _owner.NowPlayingClockHours == TwentyFourHourClock ||
+                                   (_owner.NowPlayingClockHours == SystemClock && FlipClock.SystemTwentyFourHour);
+                    choices.Add(DropdownHeading("Hours"));
+                    choices.Add(DropdownAction("24-hour", () => SetClockHours(TwentyFourHourClock), fullDay));
+                    choices.Add(DropdownAction("12-hour", () => SetClockHours(TwelveHourClock), !fullDay));
+                }
                 choices.Add(DropdownHeading("Style"));
                 choices.AddRange(Enum.GetValues<NowPlayingControlsStyle>().Select(style =>
                     DropdownAction(ControlsStyleName(style), () => SetNowPlayingControls(true, style), style == _owner.NowPlayingControlsStyle)));
@@ -124,7 +147,10 @@ sealed partial class WiimController
         {
             var style = NpStyle;
             bool movable = CanPlaceControlsUnder(style);
-            bool controls = NpControlsShown, text = _owner.NowPlayingTextShown;
+            bool controls = NpControlsShown && style != NowPlayingStyle.Pixel, text = _owner.NowPlayingTextShown && style is not (NowPlayingStyle.Polaroid or NowPlayingStyle.Pixel);
+            ApplyPolaroidCaption();
+            ApplyPixelText();
+            ApplyPixelControls();
             bool controlsUnder = movable && _owner.NowPlayingControlsUnder, textUnder = movable && _owner.NowPlayingTextUnder;
             _npUnder.IsVisible = controls && controlsUnder || text && textUnder;
             if (_npControlCard != null)

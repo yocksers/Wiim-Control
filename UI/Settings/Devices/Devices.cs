@@ -396,6 +396,7 @@ sealed partial class WiimController
                     volumeRow.Children.Add(transportButtons);
                     cover.PlayPause.SizeChanged += (_, e) => transportColumn.MinWidth =
                         e.NewSize.Width * TransportButtonCount + transportButtons.Spacing * (TransportButtonCount - 1) + transportButtons.Margin.Left + transportButtons.Margin.Right;
+                    AlignSeekWithVolume(cover.PositionRow, cover.Position, volumeRow);
                 }
                 StyleCardTexts(d.Ip, cover);
             }
@@ -615,6 +616,23 @@ sealed partial class WiimController
             }
         }
 
+        private static void AlignSeekWithVolume(Control positionRow, Control position, Grid volumeRow)
+        {
+            void Align()
+            {
+                if (volumeRow.Children.OfType<LevelSlider>().FirstOrDefault() is not { } volume) return;
+                if (positionRow.Bounds.Width <= 0 || volume.Bounds.Width <= 0) return;
+                double volumeTail = volumeRow.Bounds.Width - volume.Bounds.Right;
+                double seekTail = positionRow.Bounds.Width - position.Bounds.Right;
+                double right = Math.Max(0, volumeTail - seekTail);
+                var m = positionRow.Margin;
+                if (Math.Abs(m.Right - right) > 0.5) positionRow.Margin = new Thickness(m.Left, m.Top, right, m.Bottom);
+            }
+            positionRow.SizeChanged += (_, _) => Align();
+            volumeRow.SizeChanged += (_, _) => Align();
+            foreach (var slider in volumeRow.Children.OfType<LevelSlider>()) slider.SizeChanged += (_, _) => Align();
+        }
+
         private Grid BuildNowPlayingRow(string ip)
         {
             var art = new ArtworkView { VerticalAlignment = VerticalAlignment.Center };
@@ -726,6 +744,8 @@ sealed partial class WiimController
             {
                 CheckVuStyle();
                 UpdateLyricsTrack(status);
+                UpdatePolaroidTrack(ip, status);
+                UpdatePixelTrack(status);
                 UpdateQueueTrack(status);
                 UpdateStationLogo(status);
                 UpdateGatefoldTrack(status);

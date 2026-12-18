@@ -22,6 +22,7 @@ sealed partial class WiimController
         private const double ArtFadeSeconds = 0.5;
         private const double ArtFlipSeconds = 0.8;
         private const double CoverCorner = 6;
+        private const int CoverContentFixedParts = 4;
         private const double ArtSwapSeconds = 2.2;
         private const double SwapInEnd = 0.3;
         private const double SwapFlipEnd = 0.65;
@@ -115,6 +116,7 @@ sealed partial class WiimController
             _npCoverContent.Children.Add(_npCoverPlaceholder);
             _npCoverContent.Children.Add(_npCover);
             _npCoverContent.Children.Add(_npCoverOld);
+            _npCoverContent.Children.Add(_npPixelCover);
             _npCoverCard.Child = new Panel
             {
                 Children =
@@ -149,6 +151,8 @@ sealed partial class WiimController
                 Canvas.SetLeft(layer, DiscLeft);
                 Canvas.SetTop(layer, (StageCover - DiscSize) / 2);
             }
+            BuildPolaroid();
+            BuildPixel();
 
             var close = Pill("✕  Close");
             _npCloseButton = close;
@@ -200,6 +204,7 @@ sealed partial class WiimController
             Grid.SetRowSpan(_npBackdropLayer, 2);
             Grid.SetRowSpan(_snowLayer, 2);
             _npOverlay.Children.Add(_npBackdropLayer);
+            _npOverlay.Children.Add(_npPixelScanlines);
             _npStageFade.Children.Add(_npStageBox);
             _npOverlay.Children.Add(_npStageFade);
             _npOverlay.Children.Add(_snowLayer);
@@ -207,6 +212,7 @@ sealed partial class WiimController
             _npOverlay.Children.Add(_npSplit);
             _npOverlay.Children.Add(BuildLyricsPanel());
             _npOverlay.Children.Add(BuildQueuePanel());
+            _npOverlay.Children.Add(BuildCornerClock());
             _npOverlay.Children.Add(_npTopBar);
             Grid.SetRow(_npPlayerBar, 1);
             _npOverlay.Children.Add(_npPlayerBar);
@@ -435,11 +441,17 @@ sealed partial class WiimController
             _npControls = new NowPlayingControls(art, title, artist, detail, playing, playPause, playPauseIcon, previous, next,
                 shuffle, shuffleIcon, repeat, repeatIcon, positionRow, position, elapsed, total);
             _npVolume = volume;
+            volume.Slider.ValueChanged += (_, _) => UpdatePixelVolume();
+            volume.MuteIcon.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == PathIcon.DataProperty) UpdatePixelVolume(force: true);
+            };
 
             if (art.Bitmap != null && art.ImageUrl.Length > 0) _ = ShowSharpArtworkAsync(art, art.ImageUrl, art.Bitmap, fade: false);
             else ShowNowPlayingArt(art.Bitmap, fade: false);
             ApplyNowPlayingStyle();
             _npOverlay.IsVisible = true;
+            ApplyCornerClock();
             ApplySplitClock();
             ApplyNowPlaying(ip);
             ApplyVolume(ip);
@@ -523,6 +535,7 @@ sealed partial class WiimController
             ClearLyrics();
             ClearQueuePanel();
             UpdateStationLogo(null);
+            ApplyCornerClock();
             ShowNowPlayingCursor();
             _npLyricsStatus = null;
             _npIdleTimer.Stop();
@@ -533,7 +546,7 @@ sealed partial class WiimController
 
         private void ClearNowPlayingControls()
         {
-            while (_npCoverContent.Children.Count > 3) _npCoverContent.Children.RemoveAt(3);
+            while (_npCoverContent.Children.Count > CoverContentFixedParts) _npCoverContent.Children.RemoveAt(CoverContentFixedParts);
             _npAmbientControls.Child = null;
             _npUnder.IsVisible = false;
             ClearBigVinylControls();

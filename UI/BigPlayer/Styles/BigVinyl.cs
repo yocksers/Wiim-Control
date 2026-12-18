@@ -108,7 +108,7 @@ sealed partial class WiimController
                 ? NpStyle : NowPlayingStyle.Cover;
             var controls = _owner.NowPlayingControlsStyle;
             bool under = _owner.NowPlayingControlsUnder && CanPlaceControlsUnder(NpStyle);
-            bool text = _owner.NowPlayingTextShown;
+            bool text = _owner.NowPlayingTextShown && NpStyle is not (NowPlayingStyle.Polaroid or NowPlayingStyle.Pixel);
             bool textUnder = _owner.NowPlayingTextUnder && CanPlaceControlsUnder(NpStyle);
             bool bar = _owner.NowPlayingPlayerBar;
             if (layout == _npPartsLayout && controls == _npPartsControls && under == _npPartsUnder && text == _npPartsText && textUnder == _npPartsTextUnder &&

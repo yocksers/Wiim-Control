@@ -47,6 +47,25 @@ sealed partial class WiimController
         return (unanswered ? null : string.Empty, limited);
     }
 
+    private const int ArtistSnapshotCacheSize = 100;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _artistSnapshots = new();
+
+    internal async Task<string?> ArtistSnapshotUrlAsync(string artist)
+    {
+        string name = artist.Trim();
+        if (!_onlineArtwork || Comparable(name).Length == 0) return null;
+        if (_artistSnapshots.TryGetValue(name, out var known)) return known;
+        var (doc, _) = await GetOnlineJsonAsync($"https://api.deezer.com/search/artist?limit=10&q={Uri.EscapeDataString(name)}").ConfigureAwait(false);
+        using var owned = doc;
+        if (doc == null || doc.RootElement.ValueKind != JsonValueKind.Object || doc.RootElement.TryGetProperty("error", out _)) return null;
+        string photo = doc.RootElement.TryGetProperty("data", out var results) && results.ValueKind == JsonValueKind.Array
+            ? BestArtistPhoto(name, results.EnumerateArray().Select(r => (JsonText(r, "name"), JsonText(r, "picture_xl"))))
+            : string.Empty;
+        if (_artistSnapshots.Count >= ArtistSnapshotCacheSize) _artistSnapshots.Clear();
+        _artistSnapshots[name] = photo;
+        return photo;
+    }
+
     internal static string BestArtistPhoto(string wanted, IEnumerable<(string Name, string Picture)> results)
     {
         var wantedForms = ArtistForms(wanted);

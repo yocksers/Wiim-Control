@@ -26,6 +26,8 @@ sealed partial class WiimController
             NowPlayingStyle.StereoAnalyzer => "Stereo Spectrum",
             NowPlayingStyle.LedMatrix => "Dot Matrix",
             NowPlayingStyle.Fire => "Fire",
+            NowPlayingStyle.Polaroid => "Polaroid board",
+            NowPlayingStyle.Pixel => "Pixel art",
             _ => "Cover only"
         };
 
@@ -60,6 +62,8 @@ sealed partial class WiimController
                 NowPlayingStyle.VuMeter => (AnalyzerStageWidth, StageCover),
                 NowPlayingStyle.Analyzer or NowPlayingStyle.LedMatrix or NowPlayingStyle.Fire => (AnalyzerStageWidth, StageCover),
                 NowPlayingStyle.StereoAnalyzer => (StereoStageWidth, StereoStageHeight),
+                NowPlayingStyle.Polaroid => (PolaroidStageWidth, PolaroidStageHeight),
+                NowPlayingStyle.Pixel => (PixelStageWidth, PixelStageHeight),
                 _ => (StageCover, StageCover)
             };
             _npStyleButton.Content = new StackPanel
@@ -84,6 +88,9 @@ sealed partial class WiimController
             ApplyVuStyle(style);
             ApplyAnalyzerStyle(style);
             ApplyStereoAnalyzerStyle(style == NowPlayingStyle.StereoAnalyzer);
+            ApplyPolaroidStyle(style);
+            ApplyPixelStyle(style);
+            ApplyCornerClock();
             ApplyNowPlayingControls();
             ApplySplitClock();
             if (_npOverlay.IsVisible) WakeNowPlaying();
@@ -178,6 +185,7 @@ sealed partial class WiimController
         {
             double progress = _npControls is { PositionRow.IsVisible: true } c ? (double)c.Position.Value / Math.Max(1, c.Position.Maximum) : 0.5;
             _npCassetteReels?.Wind(progress);
+            UpdatePixelProgress();
         }
     }
 }

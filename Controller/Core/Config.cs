@@ -86,6 +86,9 @@ sealed partial class WiimController
         Flag("borderlessWindow", () => _borderlessWindow, value => _borderlessWindow = value),
         Number("clockHours", () => _nowPlayingClockHours, value => _nowPlayingClockHours = ClockHoursChoice(value)),
         Flag("nowPlayingStationLogo", () => _nowPlayingStationLogo, value => _nowPlayingStationLogo = value),
+        Flag("polaroidArtistPhoto", () => _polaroidArtistPhoto, value => _polaroidArtistPhoto = value),
+        Flag("pixelArtwork", () => _pixelArtwork, value => _pixelArtwork = value),
+        Flag("nowPlayingCornerClock", () => _nowPlayingCornerClock, value => _nowPlayingCornerClock = value),
         Number("bigPlayerFps", () => FrameTimer.CappedFps, value => FrameTimer.CappedFps = BigPlayerFpsChoice(value)),
         Text("language", () => _language, value => _language = value),
         Text("theme", () => ThemeEngine.Serialize(_activeTheme), value => { if (ThemeEngine.ParseTheme(value) is { } theme) _activeTheme = theme; }),
@@ -403,6 +406,42 @@ sealed partial class WiimController
     }
 
     private bool _nowPlayingStationLogo = true;
+    private bool _polaroidArtistPhoto = true;
+    private bool _pixelArtwork = true;
+    private bool _nowPlayingCornerClock;
+
+    internal bool NowPlayingCornerClock
+    {
+        get => _nowPlayingCornerClock;
+        set
+        {
+            if (_nowPlayingCornerClock == value) return;
+            _nowPlayingCornerClock = value;
+            SaveConfig();
+        }
+    }
+
+    internal bool PixelArtwork
+    {
+        get => _pixelArtwork;
+        set
+        {
+            if (_pixelArtwork == value) return;
+            _pixelArtwork = value;
+            SaveConfig();
+        }
+    }
+
+    internal bool PolaroidArtistPhoto
+    {
+        get => _polaroidArtistPhoto;
+        set
+        {
+            if (_polaroidArtistPhoto == value) return;
+            _polaroidArtistPhoto = value;
+            SaveConfig();
+        }
+    }
 
     internal bool NowPlayingStationLogo
     {
