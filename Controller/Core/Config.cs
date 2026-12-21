@@ -89,7 +89,9 @@ sealed partial class WiimController
         Flag("polaroidArtistPhoto", () => _polaroidArtistPhoto, value => _polaroidArtistPhoto = value),
         Flag("pixelArtwork", () => _pixelArtwork, value => _pixelArtwork = value),
         Flag("nowPlayingCornerClock", () => _nowPlayingCornerClock, value => _nowPlayingCornerClock = value),
-        Number("bigPlayerFps", () => FrameTimer.CappedFps, value => FrameTimer.CappedFps = BigPlayerFpsChoice(value)),
+        Choice("nowPlayingClockCorner", () => _nowPlayingClockCorner, value => _nowPlayingClockCorner = value),
+        Flag("nowPlayingTextBackdrop", () => _nowPlayingTextBackdrop, value => _nowPlayingTextBackdrop = value),
+        Number("backgroundMotion", () => (int)_backgroundMotion, value => _backgroundMotion = Enum.IsDefined((BackgroundMotion)value) ? (BackgroundMotion)value : BackgroundMotion.Off),
         Text("language", () => _language, value => _language = value),
         Text("theme", () => ThemeEngine.Serialize(_activeTheme), value => { if (ThemeEngine.ParseTheme(value) is { } theme) _activeTheme = theme; }),
         Text("themes", () => ThemeEngine.Serialize(_customThemes), value => _customThemes = ThemeEngine.ParseThemes(value)),
@@ -142,7 +144,11 @@ sealed partial class WiimController
         {
             if (IsWord(value, "AmbientControls")) _nowPlayingStyle = NowPlayingStyle.Ambient;
             else if (Enum.TryParse<NowPlayingStyle>(value, true, out var style)) _nowPlayingStyle = style;
+            if (_nowPlayingStyle == NowPlayingStyle.VuMeters) _vuStereo = true;
+            if (_nowPlayingStyle == NowPlayingStyle.StereoAnalyzer) _spectrumStereo = true;
         }),
+        Flag("nowPlayingVuStereo", () => _vuStereo, value => _vuStereo = value),
+        Flag("nowPlayingSpectrumStereo", () => _spectrumStereo, value => _spectrumStereo = value),
         Text("nowPlayingBackdrop", () => SerializeStyleLevels(_nowPlayingBrightness), value => ParseStyleLevels(value, _nowPlayingBrightness)),
         Flag("nowPlayingLyrics", () => _nowPlayingLyrics, value => _nowPlayingLyrics = value),
         Flag("nowPlayingControls", () => _nowPlayingControls, value => _nowPlayingControls = value, onUnlessFalse: true),
@@ -314,6 +320,43 @@ sealed partial class WiimController
         set { _nowPlayingStyle = value; SaveConfig(); }
     }
 
+    private bool _vuStereo;
+    private bool _spectrumStereo;
+
+    internal static NowPlayingStyle StyleFamily(NowPlayingStyle style) => style switch
+    {
+        NowPlayingStyle.VuMeters => NowPlayingStyle.VuMeter,
+        NowPlayingStyle.StereoAnalyzer => NowPlayingStyle.Analyzer,
+        _ => style
+    };
+
+    internal static bool HasChannelChoice(NowPlayingStyle style) => StyleFamily(style) is NowPlayingStyle.VuMeter or NowPlayingStyle.Analyzer;
+
+    internal static bool IsStereoStyle(NowPlayingStyle style) => style is NowPlayingStyle.VuMeters or NowPlayingStyle.StereoAnalyzer;
+
+    internal static NowPlayingStyle WithChannels(NowPlayingStyle style, bool stereo) => StyleFamily(style) switch
+    {
+        NowPlayingStyle.VuMeter => stereo ? NowPlayingStyle.VuMeters : NowPlayingStyle.VuMeter,
+        NowPlayingStyle.Analyzer => stereo ? NowPlayingStyle.StereoAnalyzer : NowPlayingStyle.Analyzer,
+        var other => other
+    };
+
+    internal bool StereoChosen(NowPlayingStyle style) => StyleFamily(style) switch
+    {
+        NowPlayingStyle.VuMeter => _vuStereo,
+        NowPlayingStyle.Analyzer => _spectrumStereo,
+        _ => false
+    };
+
+    internal void ChooseStereo(NowPlayingStyle style, bool stereo)
+    {
+        if (StyleFamily(style) == NowPlayingStyle.VuMeter) _vuStereo = stereo;
+        else if (StyleFamily(style) == NowPlayingStyle.Analyzer) _spectrumStereo = stereo;
+        else return;
+        _nowPlayingStyle = WithChannels(style, stereo);
+        SaveConfig();
+    }
+
     internal static int DefaultNowPlayingBrightness(NowPlayingStyle style) => style == NowPlayingStyle.Ambient ? 63 : 18;
 
     internal int NowPlayingBrightness(NowPlayingStyle style) =>
@@ -409,6 +452,43 @@ sealed partial class WiimController
     private bool _polaroidArtistPhoto = true;
     private bool _pixelArtwork = true;
     private bool _nowPlayingCornerClock;
+    private bool _nowPlayingTextBackdrop;
+    private BackgroundMotion _backgroundMotion;
+
+    internal BackgroundMotion NowPlayingBackgroundMotion
+    {
+        get => _backgroundMotion;
+        set
+        {
+            if (_backgroundMotion == value) return;
+            _backgroundMotion = value;
+            SaveConfig();
+        }
+    }
+
+    internal bool NowPlayingTextBackdrop
+    {
+        get => _nowPlayingTextBackdrop;
+        set
+        {
+            if (_nowPlayingTextBackdrop == value) return;
+            _nowPlayingTextBackdrop = value;
+            SaveConfig();
+        }
+    }
+
+    private OsdCorner _nowPlayingClockCorner = OsdCorner.TopLeft;
+
+    internal OsdCorner NowPlayingClockCorner
+    {
+        get => _nowPlayingClockCorner;
+        set
+        {
+            if (_nowPlayingClockCorner == value) return;
+            _nowPlayingClockCorner = value;
+            SaveConfig();
+        }
+    }
 
     internal bool NowPlayingCornerClock
     {
@@ -450,22 +530,6 @@ sealed partial class WiimController
         {
             if (_nowPlayingStationLogo == value) return;
             _nowPlayingStationLogo = value;
-            SaveConfig();
-        }
-    }
-
-    internal const int LowBigPlayerFps = 30;
-    internal const int HighBigPlayerFps = 60;
-    internal const int ScreenBigPlayerFps = 0;
-
-    private static int BigPlayerFpsChoice(int value) => value is LowBigPlayerFps or HighBigPlayerFps ? value : ScreenBigPlayerFps;
-
-    internal int BigPlayerFps
-    {
-        get => FrameTimer.CappedFps;
-        set
-        {
-            FrameTimer.CappedFps = BigPlayerFpsChoice(value);
             SaveConfig();
         }
     }

@@ -177,6 +177,11 @@ sealed partial class WiimController
             try
             {
                 int mode = _statuses.TryGetValue(ip, out var status) ? status.Mode : -1;
+                if (status != null && _owner.ComputerAppShownOn(status) is { } app)
+                {
+                    await RefreshComputerQueueAsync(ip, status, app, force || trackChanged);
+                    return;
+                }
                 if (mode == NpSpotifyMode)
                 {
                     await RefreshSpotifyQueueAsync(ip, status, force || trackChanged);
@@ -234,7 +239,21 @@ sealed partial class WiimController
             return current >= 0 && current < _npQueueView.Entries.Count && !SameTitle(_npQueueView.Entries[current].Title, title);
         }
 
-        private async Task RefreshSpotifyQueueAsync(string ip, DeviceStatus? status, bool now)
+        private async Task RefreshComputerQueueAsync(string ip, DeviceStatus status, string app, bool now)
+        {
+            string? name = ComputerAppName(app);
+            string why = ComputerQueueReason(name);
+            if (name == "Spotify" || (name == WebBrowserApp && _owner.SpotifyLinked))
+            {
+                await RefreshSpotifyQueueAsync(ip, _owner.WithComputerPlayback(status), now, name == WebBrowserApp ? why : null);
+                return;
+            }
+            _npQueueIp = ip;
+            _npQueueView = QueueView.Empty;
+            ShowQueueMessage($"computer|{name}", why, reason: why);
+        }
+
+        private async Task RefreshSpotifyQueueAsync(string ip, DeviceStatus? status, bool now, string? otherReason = null)
         {
             if (!_owner.SpotifyLinked)
             {
@@ -251,7 +270,7 @@ sealed partial class WiimController
             string? problem = queue == null
                 ? "Spotify didn't answer."
                 : queue.Current is not { } playing || (status != null && !SameTitle(playing.Name, status.Title))
-                    ? "Spotify is playing from another account."
+                    ? otherReason ?? "Spotify is playing from another account."
                     : null;
             if (problem != null)
             {

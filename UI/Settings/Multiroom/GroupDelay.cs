@@ -45,10 +45,10 @@ sealed partial class WiimController
                 if (_delayRows.Children.Count == 0) SetRows(_delayRows, [Muted("Loading…")]);
                 var delaysTask = window._owner.GetGroupDelaysAsync(ip);
                 var syncTask = window._owner.GetSyncAudioAsync(ip);
-                var (delays, inputs) = await delaysTask;
+                var (delays, inputs, measured) = await delaysTask;
                 var sync = await syncTask;
                 if (version != _delayVersion) return;
-                SetRows(_delayRows, delays is { Count: > 0 } ? GroupDelayRows(ip, delays, inputs)
+                SetRows(_delayRows, delays is { Count: > 0 } ? GroupDelayRows(ip, delays, inputs, measured)
                     : sync.LegacyGroupDelay is int legacy ? [LegacyGroupDelayRow(ip, legacy)]
                     : [Muted("This device has no group audio delay settings, or it couldn't be reached.")]);
                 if (_syncCard != null) _syncCard.IsVisible = sync.ExtraDelayMs != null;
@@ -123,9 +123,10 @@ sealed partial class WiimController
                 return row;
             }
 
-            private List<Control> GroupDelayRows(string ip, List<GroupDelay> delays, List<InputVisibility>? inputs)
+            private List<Control> GroupDelayRows(string ip, List<GroupDelay> delays, List<InputVisibility>? inputs, List<DelayLevel>? measured)
             {
                 var rows = new List<Control>();
+                var levels = measured ?? StandardDelayLevels;
                 if (inputs == null || inputs.Any(i => i.Mode == "wifi"))
                     rows.Add(LabeledRow(window._owner.InputName(ip, "wifi"), Info(GroupDelayName(800))));
                 var shown = inputs == null ? delays
@@ -134,8 +135,8 @@ sealed partial class WiimController
                 {
                     string input = delay.Input;
                     var combo = new ComboBox { Width = FieldWidth };
-                    foreach (int ms in GroupDelayLevels.Select(l => l.Milliseconds).Append(delay.Milliseconds).Distinct().OrderByDescending(ms => ms))
-                        combo.Items.Add(ComboItem(ms, GroupDelayName(ms)));
+                    foreach (int ms in levels.Select(l => l.Milliseconds).Append(delay.Milliseconds).Distinct().OrderByDescending(ms => ms))
+                        combo.Items.Add(ComboItem(ms, GroupDelayName(ms, levels)));
                     combo.SelectedItem = combo.Items.OfType<ComboBoxItem>().First(i => i.Tag is int ms && ms == delay.Milliseconds);
                     combo.SelectionChanged += async (_, _) =>
                     {
@@ -146,6 +147,8 @@ sealed partial class WiimController
                     };
                     rows.Add(LabeledRow(window._owner.InputName(ip, input), combo));
                 }
+                if (measured != null)
+                    rows.Add(Muted("Low, Medium and High are based on the latest network check of this device's group, like in the WiiM Home app."));
                 return rows;
             }
         }

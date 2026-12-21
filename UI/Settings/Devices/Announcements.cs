@@ -30,6 +30,17 @@ sealed partial class WiimController
             if (IsVisible) _ = RefreshMultiroomAsync();
         }
 
+        internal void OnVolumeRejected(string ip, int? kept)
+        {
+            _pendingVolumes.Remove(ip);
+            if (kept is int volume && _volumes.TryGetValue(ip, out var known))
+            {
+                _volumes[ip] = known with { Volume = Math.Clamp(volume, 0, 100) };
+                ApplyVolume(ip);
+            }
+            if (IsVisible) _ = RefreshDeviceStatusesAsync();
+        }
+
         internal void OnScreenChanged(string ip)
         {
             if (_ampPageRef is { IsVisible: true }) _amp.OnScreenChanged(ip);

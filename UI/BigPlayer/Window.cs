@@ -125,6 +125,7 @@ sealed partial class WiimController
             SetNowPlayingFullScreen(false);
             _npOverlayHome = home;
             home.Children.Remove(_npOverlay);
+            UpdateLayout();
             _npWindowScaler = new ScaledContent { Scale = _scale, Child = _npOverlay };
             var window = new Window
             {
@@ -145,7 +146,7 @@ sealed partial class WiimController
             window.KeyDown += (_, e) =>
             {
                 if (e.Key == Key.F11) SetNowPlayingFullScreen(_npRestoreState == null);
-                if (e.Key != Key.Escape) return;
+                if (e.Key != Key.Escape || CloseNowPlayingSettings()) return;
                 if (_npRestoreState != null) SetNowPlayingFullScreen(false);
                 else HideNowPlayingView();
             };
@@ -164,6 +165,8 @@ sealed partial class WiimController
             {
                 if (window.WindowState == WindowState.Normal)
                     _npWindowBounds = new PixelRect(window.Position, new PixelSize((int)window.Width, (int)window.Height));
+                if (_npWindow == window && _npWindowScaler != null) _npWindowScaler.Child = null;
+                window.UpdateLayout();
             };
             window.Closed += (_, _) =>
             {
@@ -177,6 +180,7 @@ sealed partial class WiimController
             ApplyPopOutButton();
             window.Show();
             WakeNowPlaying();
+            Avalonia.Threading.Dispatcher.UIThread.Post(RestartStageMotion, Avalonia.Threading.DispatcherPriority.Loaded);
         }
 
         private void ShowNowPlayingWindow(string ip)
@@ -208,7 +212,11 @@ sealed partial class WiimController
             if (_npWindowScaler != null) _npWindowScaler.Child = null;
             _npOverlay.ClearValue(RenderTransformProperty);
             _npOverlay.ClearValue(RenderTransformOriginProperty);
-            if (_npOverlay.Parent == null && _npOverlayHome != null) _npOverlayHome.Children.Add(_npOverlay);
+            if (_npOverlay.Parent == null && _npOverlayHome != null)
+            {
+                _npOverlayHome.Children.Add(_npOverlay);
+                Avalonia.Threading.Dispatcher.UIThread.Post(RestartStageMotion, Avalonia.Threading.DispatcherPriority.Loaded);
+            }
             _npWindow = null;
             _npWindowScaler = null;
             _npResizeGrips = null;

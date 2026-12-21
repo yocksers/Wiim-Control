@@ -27,10 +27,20 @@ sealed partial class WiimController
         {
             return await GetDeviceTextAsync($"https://{ip}/httpapi.asp?command={Uri.EscapeDataString(command)}").ConfigureAwait(false);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            NoteUnreachable(ip, command, ex);
             return null;
         }
+    }
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _unreachableLogged = new();
+
+    private void NoteUnreachable(string ip, string command, Exception ex)
+    {
+        if (!_unreachableLogged.TryAdd(ip, 0)) return;
+        string model = _deviceModels.GetValueOrDefault(ip) ?? "unknown model";
+        ErrorLog.Write($"Device connection ({model}, {command.Split(':')[0]})", ex);
     }
 
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _deviceModels = new();
@@ -42,7 +52,11 @@ sealed partial class WiimController
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> _screensSeen = new();
 
     internal static bool IsScreenProject(string? project) =>
-        project is { Length: > 0 } && ScreenProjects.Any(p => project.StartsWith(p, StringComparison.OrdinalIgnoreCase));
+        project is { Length: > 0 } && !IsSoundLite(project) && ScreenProjects.Any(p => project.StartsWith(p, StringComparison.OrdinalIgnoreCase));
+
+    internal static bool IsSoundLite(string? project) =>
+        project is { Length: > 0 } && (project.StartsWith("WiiM_Sound_Lite", StringComparison.OrdinalIgnoreCase) ||
+                                       project.StartsWith("WiiM_SoundLite", StringComparison.OrdinalIgnoreCase));
 
     internal bool HasScreen(string ip) => _screensSeen.ContainsKey(ip) || IsScreenProject(_deviceProjects.GetValueOrDefault(ip));
 
@@ -72,7 +86,7 @@ sealed partial class WiimController
             if (r.Status == null && r.Slaves == null) continue;
             online.Add(r.Device.Ip);
             NoteFirmwareStatus(r.Device.Ip, r.Status);
-            if (JsonField(r.Status, "project") is { Length: > 0 } project)
+            if (ProjectOf(r.Status) is { Length: > 0 } project)
             {
                 _deviceModels[r.Device.Ip] = ModelName(project);
                 _deviceProjects[r.Device.Ip] = project;

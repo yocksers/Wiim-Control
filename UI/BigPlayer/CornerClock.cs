@@ -27,6 +27,26 @@ sealed partial class WiimController
             return _npCornerClock;
         }
 
+        private const double ClockSide = 28;
+        private const double ClockTop = 46;
+
+        private Task SetClockCorner(OsdCorner corner)
+        {
+            _owner.NowPlayingClockCorner = corner;
+            ApplyCornerClock();
+            return Task.CompletedTask;
+        }
+
+        private void PlaceCornerClock()
+        {
+            var corner = _owner.NowPlayingClockCorner;
+            bool right = corner is OsdCorner.TopRight or OsdCorner.BottomRight;
+            bool bottom = corner is OsdCorner.BottomLeft or OsdCorner.BottomRight;
+            _npCornerClock.HorizontalAlignment = right ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+            _npCornerClock.VerticalAlignment = bottom ? VerticalAlignment.Bottom : VerticalAlignment.Top;
+            _npCornerClock.Margin = new Thickness(right ? 0 : ClockSide, bottom ? 0 : ClockTop, right ? ClockSide : 0, bottom ? ClockSide : 0);
+        }
+
         private Task SetCornerClock(bool show)
         {
             _owner.NowPlayingCornerClock = show;
@@ -45,6 +65,7 @@ sealed partial class WiimController
                 _ => CornerClockFont
             };
             _npCornerClock.FontSize = style == NowPlayingStyle.Pixel ? 20 : 26;
+            PlaceCornerClock();
             _npCornerClock.IsVisible = on;
             if (on)
             {

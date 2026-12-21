@@ -14,6 +14,8 @@ interface ILocalPlayer : IDisposable
 
     void Open(Uri url);
     void Open(Stream stream, string contentType);
+    bool PlaysLiveFrames => false;
+    Task<bool> OpenLiveAsync(LiveAudioStream audio, string contentType) => Task.FromResult(false);
     void Play();
     void Pause();
     void Stop();

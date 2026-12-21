@@ -38,12 +38,15 @@ sealed partial class WiimController
                         }
                 }
 
-                foreach (var (input, value) in new[] { ("optical", s.OpticalAutoSense), ("HDMI", s.HdmiAutoSense), ("line-in", s.LineInAutoSense) })
+                bool combined = s.AutoSense != null;
+                var autoSense = s.AutoSense?.Select(a => (a.Mode, (bool?)a.On)).ToList() ??
+                                [("optical", s.OpticalAutoSense), ("HDMI", s.HdmiAutoSense), ("line-in", s.LineInAutoSense)];
+                foreach (var (input, value) in autoSense)
                 {
                     if (value is not bool on) continue;
-                    if (inputs != null && !inputs.Any(i => i.Mode == input)) continue;
+                    if (!combined && inputs != null && !inputs.Any(i => i.Mode == input)) continue;
                     string mode = input;
-                    var row = InputToggle($"Auto-sensing of {window._owner.InputName(ip, mode)}", on, enabled => window._owner.SetAutoSenseAsync(ip, mode, enabled));
+                    var row = InputToggle($"Auto-sensing of {window._owner.InputName(ip, mode)}", on, enabled => window._owner.SetAutoSenseAsync(ip, mode, enabled, combined));
                     ToolTip.SetTip(row, "Switch to this input automatically when a signal arrives on it");
                     rows.Add(row);
                 }

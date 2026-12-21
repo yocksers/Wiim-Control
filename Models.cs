@@ -3,7 +3,7 @@ namespace WiimControl;
 enum OsdCorner { TopLeft, TopRight, BottomLeft, BottomRight }
 
 enum DeviceLayout { Full, Compact, Dashboard, Rows }
-enum NowPlayingControlsStyle { Classic, Minimal, Glass }
+enum NowPlayingControlsStyle { Classic, Minimal, Glass, Inline }
 
 enum CoverFit { Fill, Whole, Stretch }
 
@@ -38,6 +38,8 @@ sealed record MultiroomSnapshot(HashSet<string> Online, Dictionary<string, strin
 }
 
 readonly record struct DeviceVolume(int Volume, bool Muted);
+
+enum BackgroundMotion { Off, Drift, Underwater }
 
 sealed record DeviceStatus(DeviceVolume Volume, string PlayState, int Mode, string Title, string Artist, string Album,
     string ArtUrl, int SampleRate, int BitDepth, int Loop = 4, int PositionMs = 0, int DurationMs = 0, int BitRate = 0,
@@ -91,7 +93,9 @@ sealed record NetworkInfo(bool Wired, string WifiName, string Ip, int? Rssi, str
 
 sealed record IpConfig(bool Manual, string Address, int Prefix, string Gateway, string Dns);
 
-sealed record PresetInfo(int Number, string Name, string Source, string PictureUrl, string Detail = "", bool IsRoutine = false);
+sealed record PresetInfo(int Number, string Name, string Source, string PictureUrl, string Detail = "", bool IsRoutine = false, string Url = "");
+
+sealed record QueueNow(string ListName, string TrackUrl);
 
 sealed record PresetList(int Slots, List<PresetInfo> Presets);
 

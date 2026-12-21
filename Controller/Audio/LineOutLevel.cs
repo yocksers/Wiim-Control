@@ -66,6 +66,7 @@ sealed partial class WiimController
 
     private async Task<List<OutputLevel>> GetOutputLevelsAsync(string ip)
     {
+        if (!Allows(await GetDeviceFeaturesAsync(ip).ConfigureAwait(false), FeatureLineOutLevel)) return [];
         var lists = ParseNewLevelLists(await SendToDeviceAsync(ip, "getAudioOutputVrmsSupportList:{\"ver\":\"1.1\"}").ConfigureAwait(false));
         if (lists.Count > 0)
         {

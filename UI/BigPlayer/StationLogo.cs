@@ -12,16 +12,17 @@ sealed partial class WiimController
     {
         private const double StationLogoShare = 0.17;
         private const double StationLogoInset = 0.03;
-        private static readonly IBrush StationLogoBackdrop = new SolidColorBrush(Color.FromArgb(90, 0, 0, 0));
+        private const double StationLogoUnderSnapshot = 8 + SnapshotHeight / 2 + 24;
         private readonly Image _npStationLogoImage = new() { Stretch = Stretch.Uniform };
         private readonly Border _npStationLogo = new()
         {
-            HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, ClipToBounds = true,
-            Background = StationLogoBackdrop, IsHitTestVisible = false, IsVisible = false
+            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, ClipToBounds = true,
+            IsHitTestVisible = false, IsVisible = false
         };
         private string _npStationLogoUrl = string.Empty;
         private Bitmap? _npStationLogoBitmap;
         private int _npStationLogoVersion;
+        private double _npStationLogoInset;
 
         private Control WithStationLogo(Control cover)
         {
@@ -29,12 +30,20 @@ sealed partial class WiimController
             var layer = new Grid { Children = { cover, _npStationLogo } };
             layer.SizeChanged += (_, e) =>
             {
-                double size = Math.Round(e.NewSize.Width * StationLogoShare), inset = Math.Round(e.NewSize.Width * StationLogoInset);
+                double size = Math.Round(e.NewSize.Width * StationLogoShare);
+                _npStationLogoInset = Math.Round(e.NewSize.Width * StationLogoInset);
                 _npStationLogo.Width = _npStationLogo.Height = size;
-                _npStationLogo.Margin = new Thickness(inset);
                 _npStationLogo.CornerRadius = new CornerRadius(Math.Max(2, size * 0.08));
+                PlaceStationLogo();
             };
             return layer;
+        }
+
+        private void PlaceStationLogo()
+        {
+            double inset = _npStationLogoInset;
+            double top = _npSnapshot?.IsVisible == true ? StationLogoUnderSnapshot : inset;
+            _npStationLogo.Margin = new Thickness(inset, top, inset, inset);
         }
 
         private Task SetNowPlayingStationLogo(bool show)

@@ -23,7 +23,20 @@ sealed partial class WiimController
                 Classes = { "muted" }, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12), IsVisible = false
             };
 
+            private const double PresetLogoHeight = 20;
             private Version? _routineVersion;
+            private PresetList? _shownPresets;
+            private string? _shownIp;
+            private readonly List<PresetMark> _marks = [];
+
+            public bool ShowsDevice(string ip) => _shownIp == ip && _presetTiles.IsEffectivelyVisible;
+
+            public void ApplyPlayingPreset(string ip)
+            {
+                if (ip != _shownIp || _shownPresets == null) return;
+                var (number, playing) = window.PlayingPresetOf(ip, _shownPresets.Presets);
+                ShowPresetMarks(_marks, number, playing);
+            }
 
             private string? SelectedPresetAmpIp => (_cboPresetAmp.SelectedItem as ComboBoxItem)?.Tag as string;
 
@@ -81,6 +94,9 @@ sealed partial class WiimController
 
                 _presetTiles.Children.Clear();
                 _presetImages.Clear();
+                _marks.Clear();
+                _shownPresets = presets;
+                _shownIp = ip;
                 if (presets == null)
                 {
                     _lblPresetStatus.Text = "Not reachable";
@@ -93,6 +109,7 @@ sealed partial class WiimController
                 _presetHint.IsVisible = presets.Presets.Count == 0;
                 for (int number = 1; number <= presets.Slots; number++)
                     _presetTiles.Children.Add(BuildPresetTile(ip, number, presets.Presets.FirstOrDefault(p => p.Number == number)));
+                window.RefreshPlayingPreset(ip);
             }
 
             private Control BuildPresetTile(string ip, int number, PresetInfo? preset)
@@ -105,25 +122,29 @@ sealed partial class WiimController
                     Foreground = preset?.IsRoutine == true ? Palette.AccentText : Palette.TextDim,
                     HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
                 };
+                var pictureParts = new Panel { Children = { placeholder, art } };
                 var picture = new Border
                 {
                     Width = 146, Height = 146, CornerRadius = new CornerRadius(8), ClipToBounds = true, Background = Palette.Input,
-                    Child = new Panel { Children = { placeholder, art } }
+                    Child = pictureParts
+                };
+                var nameText = new TextBlock
+                {
+                    Text = preset?.Name ?? "Empty", Classes = { preset == null ? "muted" : "heading" },
+                    TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0)
                 };
                 var text = new StackPanel
                 {
                     Margin = new Thickness(0, 8, 0, 0),
-                    Children =
-                    {
-                        new TextBlock { Text = $"Preset {number}", Classes = { "dim", "small" } },
-                        new TextBlock
-                        {
-                            Text = preset?.Name ?? "Empty", Classes = { preset == null ? "muted" : "heading" },
-                            TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0)
-                        }
-                    }
+                    Children = { new TextBlock { Text = $"Preset {number}", Classes = { "dim", "small" } }, nameText }
                 };
-                if (preset is { Source.Length: > 0 })
+                if (preset is { IsRoutine: false } && ServiceLogos.For(preset.Source, PresetLogoHeight, Palette.TextMuted) is { } logo)
+                {
+                    logo.Margin = new Thickness(0, 4, 0, 0);
+                    ToolTip.SetTip(logo, SourceLabel(preset.Source));
+                    text.Children.Add(logo);
+                }
+                else if (preset is { Source.Length: > 0 })
                     text.Children.Add(new TextBlock { Text = SourceLabel(preset.Source), Classes = { "muted", "small" }, TextTrimming = TextTrimming.CharacterEllipsis });
                 if (preset is { Detail.Length: > 0 })
                     text.Children.Add(new TextBlock
@@ -156,11 +177,17 @@ sealed partial class WiimController
 
                 var tile = new Border
                 {
-                    Width = 170, Padding = new Thickness(12), Margin = new Thickness(0, 0, 12, 12), CornerRadius = new CornerRadius(12),
-                    Background = Palette.Card, Opacity = preset == null ? 0.7 : 1,
+                    Width = 170, Padding = new Thickness(10), Margin = new Thickness(0, 0, 12, 12), CornerRadius = new CornerRadius(12),
+                    Background = Palette.Card, Opacity = preset == null ? 0.7 : 1, BorderThickness = new Thickness(2), BorderBrush = Brushes.Transparent,
                     Child = new StackPanel { Children = { picture, text } }
                 };
                 if (preset == null) return tile;
+                if (!preset.IsRoutine)
+                {
+                    var mark = PresetMarkFor(number, tile, nameText, null, HorizontalAlignment.Right);
+                    pictureParts.Children.Add(mark.Badge);
+                    _marks.Add(mark);
+                }
 
                 tile.Cursor = new Cursor(StandardCursorType.Hand);
                 ToolTip.SetTip(tile, preset.IsRoutine ? $"Run the routine {preset.Name}" : $"Play {preset.Name}");

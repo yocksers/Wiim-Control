@@ -43,7 +43,7 @@ sealed partial class WiimController
         private readonly Image _npBackdropOld = new() { Stretch = Stretch.UniformToFill, Opacity = 0 };
         private readonly Image _npCover = new() { Stretch = Stretch.UniformToFill };
         private readonly Image _npCoverOld = new() { Stretch = Stretch.UniformToFill, Opacity = 0, IsHitTestVisible = false };
-        private readonly FrameTimer _npFadeTimer = new() { Capped = true };
+        private readonly FrameTimer _npFadeTimer = new();
         private DateTime _npFadeStart;
         private bool _npFadeFromEmpty;
         private bool _npFlip;
@@ -89,13 +89,6 @@ sealed partial class WiimController
         private readonly List<TextBlock> _npElapsedCopies = [];
         private VolumeControls? _npVolume;
         private (Button Button, PathIcon Icon) _npFullScreen;
-        private readonly Slider _npBrightnessSlider = new()
-        {
-            Orientation = Orientation.Vertical, Minimum = 0, Maximum = 100, Height = 160, TickFrequency = 1, IsSnapToTickEnabled = true,
-            HorizontalAlignment = HorizontalAlignment.Center
-        };
-        private readonly TextBlock _npBrightnessValue = new() { HorizontalAlignment = HorizontalAlignment.Center, MinWidth = 40, TextAlignment = TextAlignment.Center };
-        private readonly Flyout _npBrightnessFlyout = new() { Placement = PlacementMode.BottomEdgeAlignedRight };
         private WindowState? _npRestoreState;
         private double _npBackdropLevel = 1;
 
@@ -163,12 +156,12 @@ sealed partial class WiimController
             _npStyleButton.Click += (_, _) =>
             {
                 var choices = Enum.GetValues<NowPlayingStyle>()
-                    .Where(StyleAvailable).Select(style => DropdownAction(StyleName(style), () =>
+                    .Where(style => StyleFamily(style) == style && StyleAvailable(style)).Select(style => DropdownAction(StyleName(style), () =>
                     {
-                        _owner.NowPlayingStyle = style;
+                        _owner.NowPlayingStyle = WithChannels(style, _owner.StereoChosen(style));
                         ApplyNowPlayingStyle();
                         return Task.CompletedTask;
-                    }, style == NpStyle)).ToList();
+                    }, StyleFamily(NpStyle) == style)).ToList();
                 if (ParecMissing) choices.Add(new DropdownChoice("More styles need parec (install pulseaudio-utils)", false, false, () => Task.CompletedTask));
                 ShowDropdown(_npStyleButton, choices);
             };
@@ -187,7 +180,7 @@ sealed partial class WiimController
             };
             var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(10, 3), Children = { close, _npArtworkNotice } };
             _npTopBar.Children.Add(left);
-            var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(10, 3), Children = { _npQueueButton, BuildNowPlayingDeviceButton(), _npLyricsDelayButton, _npLyricsButton, BuildControlsButton(), _npStyleButton, BuildBrightnessButton(), BuildBorderlessButton(), BuildPopOutButton(), _npFullScreen.Button } };
+            var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(10, 3), Children = { _npQueueButton, BuildNowPlayingDeviceButton(), _npLyricsDelayButton, _npLyricsButton, _npStyleButton, BuildBorderlessButton(), BuildPopOutButton(), _npFullScreen.Button, BuildSettingsButton() } };
             Grid.SetColumn(right, 2);
             _npTopBar.Children.Add(right);
             foreach (var button in left.Children.Concat(right.Children).OfType<Button>())
@@ -198,7 +191,8 @@ sealed partial class WiimController
 
             _npUnder.Child = _npUnderPanel;
             _npStageBox.Child = new StackPanel { Children = { _npStage, _npUnder } };
-            _npBackdropLayer.Children.Add(_npBackdrop);
+            BuildBackdropMotion();
+            _npBackdropLayer.Children.Add(_npBackdropGroup);
             _npBackdropLayer.Children.Add(_npBackdropOld);
             _npOverlay.RowDefinitions = new RowDefinitions("*,Auto");
             Grid.SetRowSpan(_npBackdropLayer, 2);
@@ -213,6 +207,7 @@ sealed partial class WiimController
             _npOverlay.Children.Add(BuildLyricsPanel());
             _npOverlay.Children.Add(BuildQueuePanel());
             _npOverlay.Children.Add(BuildCornerClock());
+            _npOverlay.Children.Add(BuildSettingsPanel());
             _npOverlay.Children.Add(_npTopBar);
             Grid.SetRow(_npPlayerBar, 1);
             _npOverlay.Children.Add(_npPlayerBar);
@@ -444,7 +439,9 @@ sealed partial class WiimController
             volume.Slider.ValueChanged += (_, _) => UpdatePixelVolume();
             volume.MuteIcon.PropertyChanged += (_, e) =>
             {
-                if (e.Property == PathIcon.DataProperty) UpdatePixelVolume(force: true);
+                if (e.Property != PathIcon.DataProperty) return;
+                ApplyInlineMuteIcon();
+                UpdatePixelVolume(force: true);
             };
 
             if (art.Bitmap != null && art.ImageUrl.Length > 0) _ = ShowSharpArtworkAsync(art, art.ImageUrl, art.Bitmap, fade: false);
@@ -479,38 +476,6 @@ sealed partial class WiimController
             if (!on) ShowNowPlayingCursor();
         }
 
-        private Button BuildBrightnessButton()
-        {
-            var (button, _) = IconPill(Icons.Brightness, "Background brightness for this style");
-            var reset = new Button
-            {
-                Content = "Reset", FontSize = 11, Padding = new Thickness(8, 2), MinHeight = 0, HorizontalAlignment = HorizontalAlignment.Center
-            };
-            ToolTip.SetTip(reset, "Back to the default brightness for this style");
-            reset.Click += (_, _) => _npBrightnessSlider.Value = DefaultNowPlayingBrightness(NpStyle);
-            _npBrightnessFlyout.Content = ScaledPopup(new StackPanel
-            {
-                Spacing = 8, Margin = new Thickness(4, 6), Children = { _npBrightnessSlider, _npBrightnessValue, reset }
-            });
-            _npBrightnessSlider.PropertyChanged += (_, e) =>
-            {
-                if (e.Property != RangeBase.ValueProperty) return;
-                int brightness = (int)Math.Round(_npBrightnessSlider.Value);
-                _npBrightnessValue.Text = $"{brightness}%";
-                _owner.SetNowPlayingBrightness(NpStyle, brightness, save: false);
-                _npBackdropLevel = brightness / 100.0;
-                BlendBackdrops(0);
-            };
-            _npBrightnessFlyout.Opening += (_, _) => _npBrightnessSlider.Value = _owner.NowPlayingBrightness(NpStyle);
-            _npBrightnessFlyout.Closed += (_, _) =>
-            {
-                _owner.SetNowPlayingBrightness(NpStyle, (int)Math.Round(_npBrightnessSlider.Value), save: true);
-                WakeNowPlaying();
-            };
-            button.Flyout = _npBrightnessFlyout;
-            return button;
-        }
-
         private void ApplyFullScreenButton()
         {
             bool on = _npRestoreState != null;
@@ -522,6 +487,7 @@ sealed partial class WiimController
         {
             if (_npWindow == null) KeepFullScreenAfterBigPlayer();
             else SetNowPlayingFullScreen(false);
+            ShowNowPlayingSettings(false);
             _npOverlay.IsVisible = false;
             ApplySplitClock();
             _npFromIdle = false;

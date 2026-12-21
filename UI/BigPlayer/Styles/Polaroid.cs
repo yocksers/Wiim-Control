@@ -57,7 +57,7 @@ sealed partial class WiimController
             FontFamily = PolaroidHand, FontSize = 28, Foreground = PolaroidInkSoft, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 4, 0, 0)
         };
         private readonly List<PolaroidShot> _npPolaroidShots = [];
-        private readonly FrameTimer _npPolaroidTimer = new() { Capped = true };
+        private readonly FrameTimer _npPolaroidTimer = new();
         private PolaroidShot? _npPolaroidDropping;
         private DateTime _npPolaroidDropStart;
         private string _npPolaroidIp = string.Empty;

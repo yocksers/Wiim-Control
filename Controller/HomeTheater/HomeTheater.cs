@@ -62,7 +62,7 @@ sealed partial class WiimController
         {
             string? status = await SendToDeviceAsync(d.Ip, "getStatusEx").ConfigureAwait(false);
             if (status == null) return null;
-            string project = JsonField(status, "project") ?? string.Empty;
+            string project = ProjectOf(status) ?? string.Empty;
             int? capability = int.TryParse(JsonField(status, "wmrm_capability"), out int bits) ? bits : null;
             return new HomeTheaterDevice(d.Ip, JsonField(status, "uuid") ?? d.Uuid, d.Name, project,
                 CanBeHomeTheaterFront(project) && HasHomeTheaterCapability(capability), capability);

@@ -69,6 +69,14 @@ sealed class VolumeOsdWindow : Window
         Present(corner, durationMs, scale);
     }
 
+    public void ShowVolumeNotice(int volume, bool muted, string notice, OsdCorner corner, int durationMs, double scale)
+    {
+        SetVolume(volume, muted, string.Empty);
+        _caption.Text = "⚠  " + notice;
+        _caption.IsVisible = true;
+        Present(corner, durationMs, scale);
+    }
+
     public void WarmUp(double scale)
     {
         if (IsVisible) return;

@@ -13,6 +13,8 @@ static class WiimDiscovery
         ["ssdp:all", "urn:schemas-upnp-org:device:MediaRenderer:1"];
 
     private static readonly TimeSpan ProbeTimeout = TimeSpan.FromMilliseconds(700);
+    private static readonly TimeSpan ApiProbeTimeout = TimeSpan.FromSeconds(3);
+    private const int ApiPort = 443;
     private const int ScanParallelism = 48;
     private static readonly TimeSpan ScanMargin = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan MaxScanTime = TimeSpan.FromSeconds(30);
@@ -22,6 +24,25 @@ static class WiimDiscovery
         ServerCertificateCustomValidationCallback = (_, _, _, _) => true
     })
     { Timeout = ProbeTimeout };
+
+    private static readonly HttpClient ApiProbeHttp = new(new HttpClientHandler
+    {
+        ServerCertificateCustomValidationCallback = (_, _, _, _) => true
+    })
+    { Timeout = ApiProbeTimeout };
+
+    private static async Task<bool> AcceptsConnectionAsync(IPAddress ip, CancellationToken token)
+    {
+        using var client = new TcpClient();
+        using var wait = CancellationTokenSource.CreateLinkedTokenSource(token);
+        wait.CancelAfter(ProbeTimeout);
+        try
+        {
+            await client.ConnectAsync(ip, ApiPort, wait.Token);
+            return true;
+        }
+        catch (Exception) { return false; }
+    }
 
     public static async Task<List<KnownDevice>> DiscoverAsync(TimeSpan timeout) => (await DiscoverAllAsync(timeout)).Wiims;
 
@@ -37,7 +58,11 @@ static class WiimDiscovery
         foreach (var d in scanTask.Result)
         {
             if (!merged.TryGetValue(d.Ip, out var existing)) merged[d.Ip] = d;
-            else if (existing.Uuid.Length == 0) merged[d.Ip] = existing with { Uuid = d.Uuid };
+            else merged[d.Ip] = existing with
+            {
+                Name = d.Name.Length > 0 && d.Name != UnnamedDevice ? d.Name : existing.Name,
+                Uuid = existing.Uuid.Length > 0 ? existing.Uuid : d.Uuid
+            };
         }
 
         var withIds = await Task.WhenAll(merged.Values.Select(async d =>
@@ -56,7 +81,7 @@ static class WiimDiscovery
     {
         try
         {
-            var json = await ProbeHttp.GetStringAsync($"https://{ip}/httpapi.asp?command=getStatusEx");
+            var json = await ApiProbeHttp.GetStringAsync($"https://{ip}/httpapi.asp?command=getStatusEx");
             using var doc = System.Text.Json.JsonDocument.Parse(json);
             return doc.RootElement.TryGetProperty("uuid", out var uuid) && uuid.GetString() is { Length: > 0 } value ? value : null;
         }
@@ -131,7 +156,10 @@ static class WiimDiscovery
                 var location = locationLine?[(locationLine.IndexOf(':') + 1)..].Trim();
 
                 if (text.Contains("wiim", StringComparison.OrdinalIgnoreCase))
-                    confirmed[result.RemoteEndPoint.Address.ToString()] = location;
+                {
+                    bool server = text.Contains(":MediaServer:", StringComparison.OrdinalIgnoreCase);
+                    confirmed.AddOrUpdate(result.RemoteEndPoint.Address.ToString(), location, (_, old) => server && old != null ? old : location);
+                }
                 else if (location != null)
                     candidateLocations.TryAdd(location, 0);
             }
@@ -147,7 +175,11 @@ static class WiimDiscovery
             var xml = await ProbeHttp.GetStringAsync(uri);
             var doc = XDocument.Parse(xml);
             var ns = doc.Root?.GetDefaultNamespace() ?? XNamespace.Get("urn:schemas-upnp-org:device-1-0");
-            return doc.Descendants(ns + "device").FirstOrDefault()?.Element(ns + "friendlyName")?.Value;
+            var devices = doc.Descendants(ns + "device").ToList();
+            var player = devices.FirstOrDefault(d => (d.Element(ns + "deviceType")?.Value ?? string.Empty).Contains(":MediaRenderer:", StringComparison.Ordinal));
+            if (player == null && devices.Any(d => (d.Element(ns + "deviceType")?.Value ?? string.Empty).Contains(":MediaServer:", StringComparison.Ordinal)))
+                return null;
+            return (player ?? devices.FirstOrDefault())?.Element(ns + "friendlyName")?.Value;
         }
         catch { return null; }
     }
@@ -220,7 +252,7 @@ static class WiimDiscovery
     internal static TimeSpan ScanBudget(int hostCount, TimeSpan minimum)
     {
         int rounds = (hostCount + ScanParallelism - 1) / ScanParallelism;
-        var budget = ProbeTimeout * 2 * rounds + ScanMargin;
+        var budget = ProbeTimeout * 2 * rounds + ApiProbeTimeout + ScanMargin;
         return budget < minimum ? minimum : budget > MaxScanTime ? MaxScanTime : budget;
     }
 
@@ -255,12 +287,13 @@ static class WiimDiscovery
 
     private static async Task<KnownDevice?> ProbeWiimApiAsync(IPAddress ip, CancellationToken token)
     {
+        if (!await AcceptsConnectionAsync(ip, token)) return null;
         foreach (var command in new[] { "getStatusEx", "getStatus" })
         {
             try
             {
                 string json;
-                try { json = await ProbeHttp.GetStringAsync($"https://{ip}/httpapi.asp?command={command}", token); }
+                try { json = await ApiProbeHttp.GetStringAsync($"https://{ip}/httpapi.asp?command={command}", token); }
                 catch (HttpRequestException ex) when (ex.StatusCode == null) { return null; }
                 catch (TaskCanceledException) { return null; }
                 using var doc = System.Text.Json.JsonDocument.Parse(json);

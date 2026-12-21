@@ -19,11 +19,9 @@ sealed partial class WiimController
             NowPlayingStyle.Split => "Split screen",
             NowPlayingStyle.Lyrics => "Lyrics only",
             NowPlayingStyle.Gatefold => "Gatefold with track list",
-            NowPlayingStyle.Mascot => "Mascot",
-            NowPlayingStyle.VuMeters => "Stereo VU meters",
-            NowPlayingStyle.VuMeter => "VU meter",
-            NowPlayingStyle.Analyzer => "Spectrum",
-            NowPlayingStyle.StereoAnalyzer => "Stereo Spectrum",
+            NowPlayingStyle.Mascot => "Mr. Speaksy",
+            NowPlayingStyle.VuMeters or NowPlayingStyle.VuMeter => "VU meters",
+            NowPlayingStyle.Analyzer or NowPlayingStyle.StereoAnalyzer => "Spectrum",
             NowPlayingStyle.LedMatrix => "Dot Matrix",
             NowPlayingStyle.Fire => "Fire",
             NowPlayingStyle.Polaroid => "Polaroid board",
@@ -91,6 +89,7 @@ sealed partial class WiimController
             ApplyPolaroidStyle(style);
             ApplyPixelStyle(style);
             ApplyCornerClock();
+            QueueSettingsRefresh();
             ApplyNowPlayingControls();
             ApplySplitClock();
             if (_npOverlay.IsVisible) WakeNowPlaying();
@@ -135,7 +134,7 @@ sealed partial class WiimController
 
         private void HideNowPlayingTopBar()
         {
-            if (_npTopBar.IsPointerOver || _npBrightnessFlyout.IsOpen || _npLyricsDelayFlyout.IsOpen || _npVuSensitivityFlyout.IsOpen) return;
+            if (_npTopBar.IsPointerOver || NowPlayingSettingsOpen || _npLyricsDelayFlyout.IsOpen || _npVuSensitivityFlyout.IsOpen) return;
             _npTopTimer.Stop();
             _npTopBar.Opacity = 0;
         }
@@ -167,6 +166,15 @@ sealed partial class WiimController
             _npUnder.Margin = new Thickness(left, UnderControlsGap - ShadowRoom.Bottom, ShadowRoom.Right, ShadowRoom.Bottom);
         }
 
+        private void RestartStageMotion()
+        {
+            foreach (var spinner in new[] { _npLabelSpin, _npBigLabelSpin, _npCdSpin }) spinner.Forget();
+            _npCassetteReels?.Forget();
+            _npDrifting = false;
+            UpdateStageMotion();
+            if (_npMotion != BackgroundMotion.Off) StartBackdropMotion();
+        }
+
         private void UpdateStageMotion()
         {
             bool playing = _npOverlay.IsVisible && _npControls?.Playing.IsVisible == true;
@@ -176,6 +184,7 @@ sealed partial class WiimController
             _npCassetteReels?.Run(playing && style == NowPlayingStyle.Cassette && !_npSwap);
             _npCdSpin.Run(playing && style == NowPlayingStyle.Cd && !_npSwap);
             UpdateAmbientDrift(_npOverlay.IsVisible && IsAmbient(style));
+            UpdateBackdropMotion(_npOverlay.IsVisible && !IsAmbient(style) ? _owner.NowPlayingBackgroundMotion : BackgroundMotion.Off);
             UpdateMascotTimer();
             UpdateVuMeters();
             UpdateAnalyzer();

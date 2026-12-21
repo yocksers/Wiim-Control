@@ -35,13 +35,36 @@ sealed partial class WiimController
             private bool _radioLoaded;
             private bool _radioPlaying;
 
+            private static readonly object ThisComputer = new();
+            private bool _fillingDevices;
+
             private string RadioCountryName => RadioDirectory.CountryName(window._owner.RadioCountryCode);
 
-            public void FillDevices() => window.FillAmpCombo(_cboRadioAmp, AnyOtherDevice);
+            private bool OnComputer => (_cboRadioAmp.SelectedItem as ComboBoxItem)?.Tag == ThisComputer;
+
+            public void FillDevices()
+            {
+                _fillingDevices = true;
+                try
+                {
+                    window.FillAmpCombo(_cboRadioAmp, AnyOtherDevice);
+                    if (LocalPlayerSupported)
+                    {
+                        var item = ComboItem(ThisComputer, "This computer");
+                        _cboRadioAmp.Items.Add(item);
+                        if (window._owner.RadioOnComputer || _cboRadioAmp.SelectedIndex < 0) _cboRadioAmp.SelectedItem = item;
+                    }
+                }
+                finally { _fillingDevices = false; }
+            }
 
             public Control Build()
             {
                 ToolTip.SetTip(_cboRadioAmp, "The device to play on");
+                _cboRadioAmp.SelectionChanged += (_, _) =>
+                {
+                    if (!_fillingDevices) window._owner.RadioOnComputer = OnComputer;
+                };
                 var btnSearch = Pill("Search", accent: true);
                 btnSearch.Click += async (_, _) => await SearchRadioAsync();
                 _txtRadioSearch.KeyDown += async (_, e) =>
@@ -82,7 +105,7 @@ sealed partial class WiimController
 
                 var host = PlayerBarHost(body);
                 var page = window.Page("Radio", _lblRadioStatus, [_cboRadioAmp], host, scroll: false);
-                window.HookPlayerBar(page, host, _cboRadioAmp);
+                window.HookPlayerBar(page, host, _cboRadioAmp, () => OnComputer);
                 page.PropertyChanged += async (_, e) =>
                 {
                     if (e.Property != IsVisibleProperty || !page.IsVisible || _radioLoaded) return;
@@ -329,6 +352,11 @@ sealed partial class WiimController
 
             private async Task PlayStationAsync(RadioStation station)
             {
+                if (OnComputer)
+                {
+                    PlayStationOnComputer(station);
+                    return;
+                }
                 if (AmpOf(_cboRadioAmp) is not { } ip)
                 {
                     await Dialogs.MessageAsync(window, "Add a WiiM device on the Devices page first.", window._scale);
@@ -354,6 +382,18 @@ sealed partial class WiimController
                 await Task.Delay(2000);
                 _ = window._owner.RefreshNowPlayingAsync();
                 if (window.IsVisible) await window.RefreshDeviceStatusesAsync();
+            }
+
+            private void PlayStationOnComputer(RadioStation station)
+            {
+                if (!window._owner.PlayStationLocally(station))
+                {
+                    _lblRadioStatus.Text = string.Empty;
+                    _ = Dialogs.MessageAsync(window, "This computer couldn't start the station.", window._scale);
+                    return;
+                }
+                window._owner.AddRecent(new RecentItem(station.Name, station.Detail, station.ArtUrl, DateTime.Now, station, null));
+                _lblRadioStatus.Text = $"Playing {station.Name} on this computer";
             }
         }
     }

@@ -144,8 +144,22 @@ sealed partial class WiimController
                     label.Text = text();
                     button.IsEnabled = true;
                 }
+                if (!on) ShowDeviceCard(group.LeaderIp);
             })).ToList();
         }
+
+        private static readonly TimeSpan CardFlashTime = TimeSpan.FromSeconds(1.6);
+
+        private void ShowDeviceCard(string ip) => Dispatcher.UIThread.Post(() =>
+        {
+            if (!_deviceCards.TryGetValue(ip, out var entry) || !entry.Slot.IsEffectivelyVisible) return;
+            entry.Slot.BringIntoView();
+            if (entry.Card is not Border card) return;
+            var before = (card.BorderBrush, card.BorderThickness);
+            card.BorderBrush = Palette.Accent;
+            card.BorderThickness = new Thickness(2);
+            DispatcherTimer.RunOnce(() => (card.BorderBrush, card.BorderThickness) = before, CardFlashTime);
+        }, DispatcherPriority.Loaded);
 
         internal void OnFirmwareChecked() => Dispatcher.UIThread.Post(() =>
         {
@@ -293,16 +307,8 @@ sealed partial class WiimController
 
             var title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
             title.Children.Add(new TextBlock { Text = d.Name, Classes = { "device" } });
-            if (abilities.Power)
-            {
-                var power = PowerButton(d.Ip, 16, 26);
-                power.Margin = new Thickness(-6, 0, -8, 0);
-                title.Children.Add(power);
-            }
-            title.Children.Add(new TextBlock
-            {
-                Text = _owner.ModelOf(d.Ip) is { Length: > 0 } model ? $"{model}  ·  {d.Ip}" : d.Ip, Classes = { "muted" }, VerticalAlignment = VerticalAlignment.Center
-            });
+            if (_owner.ModelOf(d.Ip) is { Length: > 0 } model)
+                title.Children.Add(new TextBlock { Text = model, Classes = { "muted" }, VerticalAlignment = VerticalAlignment.Center });
             if (active)
                 title.Children.Add(new TextBlock { Text = "●  Active", Classes = { "accent" }, VerticalAlignment = VerticalAlignment.Center });
             if (_owner.FirmwareUpdateFor(d.Ip) is { } update)
@@ -336,13 +342,22 @@ sealed partial class WiimController
             HookLinkButton(link, linkIcon, d.Ip);
             link.IsEnabled = !locked;
             link.IsVisible = abilities.Grouping;
-            link.HorizontalAlignment = HorizontalAlignment.Right;
-            link.VerticalAlignment = VerticalAlignment.Top;
-            link.Margin = new Thickness(0, -2, 0, 0);
+            var corner = new StackPanel
+            {
+                Orientation = Orientation.Horizontal, Spacing = 4, HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -2, 0, 0)
+            };
+            if (abilities.Power) corner.Children.Add(PowerButton(d.Ip, 18, 34));
+            corner.Children.Add(link);
             actions.Children.Add(LockButton(d.Ip, 18));
             var (more, _) = IconPill(Icons.More, "More for this device");
             more.Classes.Add("flat");
-            more.Click += (_, _) => ShowDropdown(more, DeviceMenu(d, active, locked));
+            more.Click += async (_, _) =>
+            {
+                var choices = DeviceMenu(d, active, locked);
+                choices.InsertRange(0, await SoundModeChoicesAsync(d.Ip, locked));
+                ShowDropdown(more, choices);
+            };
             actions.Children.Add(more);
 
             var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), RowDefinitions = new RowDefinitions("Auto,Auto") };
@@ -358,9 +373,9 @@ sealed partial class WiimController
             Grid.SetRow(nowPlayingRow, 1);
             Grid.SetColumnSpan(nowPlayingRow, 2);
             grid.Children.Add(nowPlayingRow);
-            Grid.SetRow(link, 1);
-            Grid.SetColumn(link, 1);
-            grid.Children.Add(link);
+            Grid.SetRow(corner, 1);
+            Grid.SetColumn(corner, 1);
+            grid.Children.Add(corner);
             var volumeRow = members.Count > 1 ? BuildGroupVolumeRow(d.Ip, members) : BuildVolumeRow(d.Ip);
             if (members.Count == 1) volumeRow.IsEnabled = !locked;
             nowPlayingRow.RowDefinitions = new RowDefinitions("Auto,Auto");
@@ -565,10 +580,26 @@ sealed partial class WiimController
             await Task.Delay(1500);
             await RefreshDeviceStatusesAsync();
             if (ip == _eq.EqIp && _eq.EqInputChoice == null) await _eq.RefreshEqAsync();
+            if (input.Equals("HDMI", StringComparison.OrdinalIgnoreCase)) await CheckHdmiConnectionAsync(ip);
         }
+
+        private async Task CheckHdmiConnectionAsync(string ip)
+        {
+            await Task.Delay(HdmiCheckDelay);
+            if (await _owner.GetInputConnectionsAsync(ip) is not { } connections) return;
+            if (connections.FirstOrDefault(c => c.Mode.Equals("HDMI", StringComparison.OrdinalIgnoreCase)) is not { } hdmi) return;
+            string arc = _owner.ArcName(ip), device = _owner.DeviceNameOf(ip);
+            if (hdmi.Cable == false)
+                await Dialogs.MessageAsync(this, Loc.F("{0} has no HDMI cable connected. Connect it to the TV's {1} port.", device, arc), _scale);
+            else if (ArcMissing(hdmi))
+                await Dialogs.MessageAsync(this, Loc.F("{0} isn't connected to the TV over HDMI {1}.", device, arc) + " " + ArcHelp(arc), _scale);
+        }
+
+        private static readonly TimeSpan HdmiCheckDelay = TimeSpan.FromSeconds(2);
 
         private const double CardArtSize = 92;
         private const double CardWideArtSize = 124;
+        private const double CardSmallArtSize = 64;
         private const int TransportButtonCount = 5;
         private const double CardPlaceholderSize = 38;
 
@@ -673,8 +704,34 @@ sealed partial class WiimController
             row.Children.Add(text);
             Grid.SetColumn(buttons, 2);
             row.Children.Add(buttons);
+            bool? under = null;
+            void Fit()
+            {
+                if (row.Bounds.Width <= 0 || art.Parent != row || buttons.Parent != row) return;
+                double room = row.Bounds.Width - buttons.DesiredSize.Width - NowPlayingMinTextWidth - art.Margin.Left - art.Margin.Right;
+                bool narrow = room < CardSmallArtSize;
+                double size = narrow ? CardArtSize : Math.Min(CardArtSize, Math.Floor(room));
+                if (Math.Abs(art.Width - size) > 0.5)
+                {
+                    art.Width = art.Height = size;
+                    art.PlaceholderSize = Math.Round(CardPlaceholderSize * size / CardArtSize);
+                }
+                if (narrow == under) return;
+                under = narrow;
+                row.RowDefinitions = new RowDefinitions(narrow ? "Auto,Auto" : "Auto");
+                Grid.SetRow(buttons, narrow ? 1 : 0);
+                Grid.SetColumn(buttons, narrow ? 1 : 2);
+                buttons.HorizontalAlignment = narrow ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
+                buttons.Margin = narrow ? new Thickness(NowPlayingButtonsIndent, 6, 0, 0) : new Thickness(0);
+                Grid.SetRowSpan(art, narrow ? 2 : 1);
+            }
+            row.SizeChanged += (_, _) => Fit();
+            buttons.SizeChanged += (_, _) => Fit();
             return row;
         }
+
+        private const double NowPlayingMinTextWidth = 200;
+        private const double NowPlayingButtonsIndent = -8;
 
         private void ApplyFollowers()
         {
@@ -703,6 +760,7 @@ sealed partial class WiimController
             ApplyPlayerBarNowPlaying(ip, inputText);
             ApplyLibraryPlayer(ip);
             ApplyDashboardSource(ip);
+            RefreshPlayingPreset(ip);
             if (ip == _owner._deviceIp) UpdateTaskbar();
         }
 

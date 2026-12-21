@@ -2,5 +2,5 @@ namespace WiimControl;
 
 sealed partial class WiimController
 {
-    private Task<KnownDevice?> PickOrEnterDeviceAsync(List<KnownDevice> devices) => Dialogs.PickDeviceAsync(devices, UiScale);
+    private Task<List<KnownDevice>?> PickOrEnterDevicesAsync(List<KnownDevice> devices) => Dialogs.PickDevicesAsync(devices, UiScale);
 }

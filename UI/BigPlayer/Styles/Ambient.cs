@@ -22,13 +22,6 @@ sealed partial class WiimController
             Transitions = FadeTransitions()
         };
         private bool _npDrifting;
-        private const double AmbientDriftLow = 1.12;
-        private const double AmbientDriftHigh = 1.32;
-        private const double AmbientDriftTurn = 0.05;
-        private const double AmbientDriftScaleSeconds = 28;
-        private const double AmbientDriftTurnSeconds = 43;
-        private readonly FrameTimer _npDriftTimer = new() { Capped = true };
-        private DateTime _npDriftStart;
         private readonly Rotate3DTransform _npAmbientFlip = new() { Depth = 1500 };
 
         private void BuildAmbient()
@@ -82,38 +75,26 @@ sealed partial class WiimController
         {
             if (drift == _npDrifting || ElementComposition.GetElementVisual(_npBackdropLayer) is not { } visual) return;
             _npDrifting = drift;
+            visual.StopAnimation("Scale");
+            visual.StopAnimation("RotationAngle");
             visual.Scale = new Vector3D(1, 1, 1);
             visual.RotationAngle = 0;
-            if (!drift)
-            {
-                _npDriftTimer.Stop();
-                return;
-            }
+            if (!drift) return;
             visual.CenterPoint = BackdropCenter();
-            if (_npDriftTimer.Host == null)
-            {
-                _npDriftTimer.Host = _npBackdropLayer;
-                _npDriftTimer.Tick += (_, _) => StepAmbientDrift();
-            }
-            _npDriftStart = DateTime.UtcNow;
-            StepAmbientDrift();
-            _npDriftTimer.Start();
-        }
-
-        private static double DriftWave(double seconds, double period)
-        {
-            double phase = seconds / period % 1;
-            double rise = phase < 0.5 ? phase * 2 : (1 - phase) * 2;
-            return (1 - Math.Cos(Math.PI * rise)) / 2;
-        }
-
-        private void StepAmbientDrift()
-        {
-            if (ElementComposition.GetElementVisual(_npBackdropLayer) is not { } visual) return;
-            double seconds = (DateTime.UtcNow - _npDriftStart).TotalSeconds;
-            double scale = AmbientDriftLow + (AmbientDriftHigh - AmbientDriftLow) * DriftWave(seconds, AmbientDriftScaleSeconds);
-            visual.Scale = new Vector3D(scale, scale, 1);
-            visual.RotationAngle = (float)(-AmbientDriftTurn + 2 * AmbientDriftTurn * DriftWave(seconds, AmbientDriftTurnSeconds));
+            var scale = visual.Compositor.CreateVector3DKeyFrameAnimation();
+            scale.InsertKeyFrame(0, new Vector3D(1.12, 1.12, 1), new SineEaseInOut());
+            scale.InsertKeyFrame(0.5f, new Vector3D(1.32, 1.32, 1), new SineEaseInOut());
+            scale.InsertKeyFrame(1, new Vector3D(1.12, 1.12, 1), new SineEaseInOut());
+            scale.Duration = TimeSpan.FromSeconds(28);
+            scale.IterationBehavior = AnimationIterationBehavior.Forever;
+            visual.StartAnimation("Scale", scale);
+            var turn = visual.Compositor.CreateScalarKeyFrameAnimation();
+            turn.InsertKeyFrame(0, -0.05f, new SineEaseInOut());
+            turn.InsertKeyFrame(0.5f, 0.05f, new SineEaseInOut());
+            turn.InsertKeyFrame(1, -0.05f, new SineEaseInOut());
+            turn.Duration = TimeSpan.FromSeconds(43);
+            turn.IterationBehavior = AnimationIterationBehavior.Forever;
+            visual.StartAnimation("RotationAngle", turn);
         }
     }
 }

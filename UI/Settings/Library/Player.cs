@@ -47,32 +47,29 @@ sealed partial class WiimController
             volume.Value.MinWidth = 26;
             volume.Value.TextAlignment = TextAlignment.Left;
             var row = VolumeRow(volume);
-            row.Margin = new Thickness(12, 0, 0, 0);
+            row.Margin = default;
             row.VerticalAlignment = VerticalAlignment.Center;
             ToolTip.SetTip(row, tip);
             return row;
         }
 
-        private const double QualityMaxWidth = 340;
 
-        private static Grid LineWithQuality(Control artist, TextBlock detail, Control? playing)
+        private static StackPanel LineWithQuality(Control artist, TextBlock detail, Control? playing)
         {
             detail.Classes.Set("dim", true);
             detail.Classes.Set("small", true);
             detail.TextTrimming = TextTrimming.CharacterEllipsis;
-            detail.MaxWidth = QualityMaxWidth;
             detail.VerticalAlignment = VerticalAlignment.Center;
-            var quality = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
+            var quality = new DockPanel { Margin = new Thickness(0, 2, 0, 0) };
             if (playing != null)
             {
                 playing.VerticalAlignment = VerticalAlignment.Center;
                 playing.Margin = new Thickness(0, 0, 6, 0);
+                DockPanel.SetDock(playing, Dock.Left);
                 quality.Children.Add(playing);
             }
             quality.Children.Add(detail);
-            var line = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { artist, quality } };
-            Grid.SetColumn(quality, 1);
-            return line;
+            return new StackPanel { Children = { artist, quality } };
         }
 
         private static Control PlayerBarLayout(ArtworkView art, TextBlock title, Control artist, StackPanel controls, Grid progress, Control volume)
@@ -125,18 +122,18 @@ sealed partial class WiimController
             return host;
         }
 
-        private void HookPlayerBar(Control page, Grid host, ComboBox picker)
+        private void HookPlayerBar(Control page, Grid host, ComboBox picker, Func<bool>? onComputer = null)
         {
             _playerPages.Add(page);
             picker.SelectionChanged += (_, _) =>
             {
-                if (page.IsVisible) ShowLibraryPlayer(AmpOf(picker));
+                if (page.IsVisible) ShowLibraryPlayer(AmpOf(picker), onComputer?.Invoke() == true);
             };
             page.PropertyChanged += (_, e) =>
             {
                 if (e.Property != IsVisibleProperty || !page.IsVisible) return;
                 HostLibraryPlayer(host, 1);
-                ShowLibraryPlayer(AmpOf(picker));
+                ShowLibraryPlayer(AmpOf(picker), onComputer?.Invoke() == true);
                 _ = RefreshDeviceStatusesAsync();
             };
         }
@@ -157,7 +154,7 @@ sealed partial class WiimController
             _libraryPlayerIp = local ? null : ip;
             _libraryPlayerControls = null;
             _libraryVolume = null;
-            if (_localControls?.Art is { } oldArt)
+            if (_localControls?.Bar.Art is { } oldArt)
             {
                 var oldBitmap = oldArt.Bitmap;
                 oldArt.Bitmap = null;
@@ -190,39 +187,23 @@ sealed partial class WiimController
 
         private Control BuildLibraryBar(string ip, Action openQueue, bool coverOpensBigPlayer, out NowPlayingControls controls, out VolumeControls volume)
         {
-            var (shuffle, shuffleIcon) = BarButton(Icons.Shuffle, "Shuffle");
-            var (previous, _) = BarButton(Icons.Previous, "Previous");
-            var (playPause, playPauseIcon) = BarPlayButton();
-            var (next, _) = BarButton(Icons.Next, "Next");
-            var (repeat, repeatIcon) = BarButton(Icons.Repeat, "Repeat");
-            var (queue, _) = BarButton(Icons.Queue, "Up next");
-            shuffle.IsVisible = repeat.IsVisible = false;
-            shuffle.Click += async (_, _) => await ToggleShuffleAsync(ip);
-            repeat.Click += async (_, _) => await CycleRepeatAsync(ip);
-            previous.Click += async (_, _) => await TransportAsync(ip, "prev");
-            playPause.Click += async (_, _) => await TransportAsync(ip, "onepause");
-            next.Click += async (_, _) => await TransportAsync(ip, "next");
-            queue.Click += (_, _) => openQueue();
-            queue.IsVisible = _queuePage != null;
-
-            var positionRow = BuildPositionRow(ip, out var position, out var elapsed, out var total);
+            var bar = new PlayerBar(seconds => SeekAsync(ip, seconds));
+            bar.Shuffle.IsVisible = bar.Repeat.IsVisible = false;
+            bar.Shuffle.Click += async (_, _) => await ToggleShuffleAsync(ip);
+            bar.Repeat.Click += async (_, _) => await CycleRepeatAsync(ip);
+            bar.Previous.Click += async (_, _) => await TransportAsync(ip, "prev");
+            bar.PlayPause.Click += async (_, _) => await TransportAsync(ip, "onepause");
+            bar.Next.Click += async (_, _) => await TransportAsync(ip, "next");
+            bar.Queue.Click += (_, _) => openQueue();
+            bar.Queue.IsVisible = _queuePage != null;
             volume = CreateVolumeControls(ip);
             var volumeRow = BarVolume(volume, $"Volume of {DeviceName(ip)}");
-            var buttons = new StackPanel { Children = { shuffle, previous, playPause, next, repeat, queue } };
-            var panel = new StackPanel { Children = { buttons } };
-            buttons.Orientation = Orientation.Horizontal;
-            buttons.Spacing = 6;
-
-            var art = new ArtworkView();
-            if (coverOpensBigPlayer) HookCoverOpen(art, ip);
-            var title = new ScrollingText { FontWeight = FontWeight.SemiBold };
-            var artist = new ScrollingText { Classes = { "muted", "small" } }.HideWhenEmpty();
-            var detail = new TextBlock();
-            var playing = new PlayingIndicator { Foreground = Palette.AccentText };
-            controls = new NowPlayingControls(art, title, artist, detail, playing, playPause, playPauseIcon, previous, next,
-                shuffle, shuffleIcon, repeat, repeatIcon, positionRow, position, elapsed, total);
-            buttons.IsEnabled = volumeRow.IsEnabled = !_owner.IsDeviceLocked(ip);
-            return PlayerBarLayout(art, title, LineWithQuality(artist, detail, playing), panel, positionRow, volumeRow);
+            bar.Volumes.Children.Add(volumeRow);
+            if (coverOpensBigPlayer) HookCoverOpen(bar.Art, ip);
+            controls = bar.AsNowPlaying();
+            bar.Device = DeviceName(TargetOf(ip));
+            bar.Buttons.IsEnabled = volumeRow.IsEnabled = !_owner.IsDeviceLocked(ip);
+            return bar.Root;
         }
 
         private void ApplyLibraryPlayer(string ip)

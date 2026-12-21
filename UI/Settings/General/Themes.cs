@@ -192,14 +192,7 @@ sealed partial class WiimController
                     window._owner.BorderlessWindow = borderless.IsChecked == true;
                     window.ApplyBorderless();
                 };
-                var fps = SegmentSwitch([(LowBigPlayerFps, "30 fps"), (HighBigPlayerFps, "60 fps"), (ScreenBigPlayerFps, "Unlimited")], window._owner.BigPlayerFps, WideFieldWidth, value =>
-                {
-                    window._owner.BigPlayerFps = value;
-                    return Task.CompletedTask;
-                });
-                var fpsRow = LabeledRow("Big player animations", fps);
-                ToolTip.SetTip(fpsRow, "30 fps uses much less of the graphics card. 60 fps moves more smoothly. Unlimited follows the screen's refresh rate, like earlier versions, and uses the most.");
-                cards.Add(Card("Window", ToggleRow("Borderless window", borderless), fpsRow));
+                cards.Add(Card("Window", ToggleRow("Borderless window", borderless)));
                 SetRows(_themeRows, cards);
             }
         }

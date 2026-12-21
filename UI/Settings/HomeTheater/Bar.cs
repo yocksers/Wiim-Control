@@ -75,7 +75,7 @@ sealed partial class WiimController
                 var delays = surrounds.Count > 0 ? await window._owner.GetBarDelaysAsync(aligned) : [];
                 if (version != _version) return;
                 _status.Text = !state.Supported ? "Not reachable" : state.Members.Count == 0 ? "Not set up" : state.Active ? "On" : "Off";
-                SetRows(_body, BuildCards(barIp, barName, state, levelsTask.Result, delays));
+                SetRows(_body, BuildCards(barIp, barName, state, levelsTask.Result, delays, aligned));
             }
 
             private static bool SameUuid(string a, string b) => SameDeviceId(a, b);
@@ -83,7 +83,8 @@ sealed partial class WiimController
             private static List<HomeTheaterMember> Members(HomeTheaterState state, params int[] channels) =>
                 state.Members.Where(m => channels.Contains(m.Channel)).ToList();
 
-            private List<Control> BuildCards(string barIp, string barName, HomeTheaterState state, BarLevels levels, List<BarDelay> delays)
+            private List<Control> BuildCards(string barIp, string barName, HomeTheaterState state, BarLevels levels, List<BarDelay> delays,
+                List<(string Ip, string Name)> speakers)
             {
                 if (!state.Supported) return [Card(null, Muted("The WiiM Bar didn't report its home theater settings. Check that it's switched on and reachable."))];
                 var cards = new List<Control> { SpeakersCard(barIp, state) };
@@ -93,6 +94,7 @@ sealed partial class WiimController
                 if (heights && levels.Height is double height) cards.Add(HeightAudioCard(barIp, height));
                 if (surrounds && !state.Active) cards.Add(Card("Align your home theater", Muted("Enable Home Theater to use Surround Time Alignment.")));
                 else if (surrounds && delays.Count > 0) cards.Add(AlignCard(barIp, barName, state, delays));
+                if (state.Members.Count > 0 && state.Active) cards.Add(Card("Connection check", window.ConnectionCheckSection(barIp, speakers, bar: true)));
                 return cards;
             }
 

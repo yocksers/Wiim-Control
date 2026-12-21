@@ -122,6 +122,7 @@ sealed partial class WiimController
                 if (e.Key == Key.F11 && _npIp != null && _npWindow == null) SetNowPlayingFullScreen(_npRestoreState == null);
                 else if (e.Key == Key.F11 && _npIp == null) SetAppFullScreen(_appRestoreState == null);
                 if (e.Key != Key.Escape) return;
+                if (_npIp != null && CloseNowPlayingSettings()) return;
                 if (_npWindow != null)
                 {
                     Hide();
@@ -197,7 +198,7 @@ sealed partial class WiimController
             _scale = scale;
             _scaler.Scale = scale;
             if (_npWindowScaler != null) _npWindowScaler.Scale = scale;
-            foreach (var popup in new Flyout?[] { _npBrightnessFlyout, _npLyricsDelayFlyout, _barVolumeFlyout })
+            foreach (var popup in new Flyout?[] { _npLyricsDelayFlyout, _barVolumeFlyout })
                 if (popup?.Content is ScaledContent scaled) scaled.Scale = scale;
             UpdateMinimumWidth();
             MinHeight = 640 * scale;
@@ -308,6 +309,8 @@ sealed partial class WiimController
             foreach (var r in rows) list.Children.Add(r);
         }
 
+        private const double HeaderButtonGap = 16;
+
         private Control Page(string title, TextBlock? subtitle, Control[] actions, Control body, bool scroll = true, bool subtitleBelow = false,
             Control[]? secondRow = null)
         {
@@ -344,6 +347,21 @@ sealed partial class WiimController
                 foreach (var a in actions) buttons.Children.Add(a);
                 Grid.SetColumn(buttons, 1);
                 header.Children.Add(buttons);
+                if (header.RowDefinitions.Count == 2) header.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+                bool? wrapped = null;
+                void FitButtons()
+                {
+                    bool wrap = titleRow.DesiredSize.Width + buttons.DesiredSize.Width + HeaderButtonGap > header.Bounds.Width;
+                    if (wrap == wrapped) return;
+                    wrapped = wrap;
+                    Grid.SetRow(buttons, wrap ? 2 : 0);
+                    Grid.SetColumn(buttons, wrap ? 0 : 1);
+                    Grid.SetColumnSpan(buttons, wrap ? 2 : 1);
+                    buttons.Margin = wrap ? new Thickness(0, 12, 0, 0) : new Thickness(0);
+                }
+                header.SizeChanged += (_, _) => FitButtons();
+                buttons.SizeChanged += (_, _) => FitButtons();
+                titleRow.SizeChanged += (_, _) => FitButtons();
             }
 
             var page = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Margin = new Thickness(30, 20, 30, 16) };

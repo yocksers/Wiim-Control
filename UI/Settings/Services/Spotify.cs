@@ -182,9 +182,9 @@ sealed partial class WiimController
                 _browser.Children.Add(_chips);
                 Grid.SetRow(_scroll, 2);
                 _browser.Children.Add(_scroll);
-                var bar = BuildPlayerBar();
-                Grid.SetRow(bar, 3);
-                _browser.Children.Add(bar);
+                _barHost.Children.Add(BuildPlayerBar());
+                Grid.SetRow(_barHost, 3);
+                _browser.Children.Add(_barHost);
 
                 var body = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
                 body.Children.Add(setup);

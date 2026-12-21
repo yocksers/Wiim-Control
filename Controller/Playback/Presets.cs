@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 
 namespace WiimControl;
 
@@ -29,7 +30,7 @@ sealed partial class WiimController
                     string Field(string name) => p.TryGetProperty(name, out var v) ? v.ToString() : string.Empty;
                     if (!int.TryParse(Field("number"), out int number) || number < 1) continue;
                     presets.Add(new PresetInfo(number, Clean(Field("name")) ?? $"Preset {number}", Clean(Field("source")) ?? string.Empty,
-                        Clean(Field("picurl")) ?? string.Empty));
+                        Clean(Field("picurl")) ?? string.Empty, Url: Clean(Field("url")) ?? KeyUrl(keysTask.Result, number)));
                 }
         }
         catch (JsonException) { }
@@ -49,10 +50,50 @@ sealed partial class WiimController
             string? content = KeyContent(keyList, number);
             if (number < 1 || !IsMusicKey(content) || presets.Any(p => p.Number == number)) continue;
             presets.Add(new PresetInfo(number, Clean(KeyValue(content, "Name")) ?? $"Preset {number}", Clean(KeyValue(content, "Source")) ?? string.Empty,
-                Clean(KeyValue(content, "PicUrl")) ?? string.Empty));
+                Clean(KeyValue(content, "PicUrl")) ?? string.Empty, Url: Clean(KeyValue(content, "Url")) ?? string.Empty));
         }
         presets.Sort((a, b) => a.Number.CompareTo(b.Number));
         return new PresetList(Math.Max(slots, presets.Count == 0 ? 0 : presets.Max(p => p.Number)), presets);
+    }
+
+    private static string KeyUrl(string keyList, int number) => Clean(KeyValue(KeyContent(keyList, number), "Url")) ?? string.Empty;
+
+    internal async Task<QueueNow?> GetQueueNowAsync(string ip)
+    {
+        var indexTask = QueueCallAsync(ip, "GetQueueIndex", ("QueueName", CurrentQueue));
+        var listTask = QueueCallAsync(ip, "BrowseQueue", ("QueueName", CurrentQueue));
+        await Task.WhenAll(indexTask, listTask).ConfigureAwait(false);
+        try
+        {
+            var list = XDocument.Parse(Child(listTask.Result, "QueueContext")).Root;
+            if (list == null) return null;
+            string url = int.TryParse(Child(indexTask.Result, "CurrentIndex"), out int current) && current > 0
+                ? list.Element("Tracks")?.Elements().ElementAtOrDefault(current - 1)?.Element("URL")?.Value ?? string.Empty
+                : string.Empty;
+            return new QueueNow(list.Element("ListName")?.Value.Trim() ?? string.Empty, url.Trim());
+        }
+        catch (Exception) { return null; }
+    }
+
+    internal static bool QueuePlaysFromDevice(int mode) => HasQueue(mode);
+
+    internal static string PresetQueueBase(string name)
+    {
+        int mark = name.IndexOf(PresetQueueMark, StringComparison.Ordinal);
+        return (mark >= 0 ? name[..mark] : name).Trim();
+    }
+
+    internal static int? PlayingPreset(IEnumerable<PresetInfo> presets, QueueNow? now)
+    {
+        if (now == null) return null;
+        string list = PresetQueueBase(now.ListName);
+        foreach (var preset in presets)
+        {
+            if (preset.IsRoutine) continue;
+            if (list.Length > 0 && PresetQueueBase(preset.Name).Equals(list, StringComparison.OrdinalIgnoreCase)) return preset.Number;
+            if (preset.Url.Length > 0 && now.TrackUrl.Length > 0 && preset.Url.Equals(now.TrackUrl, StringComparison.OrdinalIgnoreCase)) return preset.Number;
+        }
+        return null;
     }
 
     private static readonly Regex KeyNumber = new(@"<Key(\d+)>", RegexOptions.Compiled);

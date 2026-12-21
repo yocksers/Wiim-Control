@@ -40,7 +40,7 @@ sealed partial class WiimController
         {
             if (!right.IsEffectivelyVisible || _npSplitRight.Child is not Control top) return;
             double topHeight = top.DesiredSize.Height, bottomHeight = _npSplitRows.DesiredSize.Height;
-            double width = right.Bounds.Width - SplitTextMargin.Left - SplitTextMargin.Right;
+            double width = right.Bounds.Width - _npSplitRight.Margin.Left - _npSplitRight.Margin.Right;
             double height = right.Bounds.Height - SplitTextMargin.Top - SplitTextMargin.Bottom - SplitControlsMargin.Bottom - SplitGap;
             if (topHeight + bottomHeight <= 0 || width <= 0 || height <= 0) return;
             double fit = Math.Min(width / SplitColumnWidth, height / (topHeight + bottomHeight));

@@ -71,7 +71,7 @@ sealed partial class WiimController
             .OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
         return new RoutineContext(version, [], uuid, name, FixedVolumeOf(statusEx.Result) == true, maxVolume, volume, subOn, mine,
-            JsonField(statusEx.Result, "project") ?? string.Empty);
+            ProjectOf(statusEx.Result) ?? string.Empty);
     }
 
     internal async Task<RoutineContext?> GetInputScenesAsync(string ip)

@@ -111,7 +111,7 @@ sealed partial class WiimController
             if (!_stationGivesArtwork.TryGetValue(link, out bool stationArt))
             {
                 if (_radioArtProbing.TryAdd(link, 0)) _ = ProbeRadioArtLinkAsync(link);
-                return status;
+                return status with { ArtUrl = string.Empty };
             }
             if (stationArt) return status;
         }
@@ -128,6 +128,7 @@ sealed partial class WiimController
         }
         if (found != null && stationPicture && _stationLastCover.TryGetValue(link, out var last) && DateTime.UtcNow - last.At < StationCoverHold)
             return status with { ArtUrl = last.Cover, StationLogo = link };
+        if (found is { Length: 0 } && stationPicture) return status with { ArtUrl = string.Empty };
         return status;
     }
 
@@ -153,6 +154,7 @@ sealed partial class WiimController
     private void RefreshRadioArtwork() => Dispatcher.UIThread.Post(() =>
     {
         _settingsWindow?.OnComputerPlaybackChanged();
+        if (LocalRadio) NotifyLocalPlayer();
         foreach (var window in _miniPlayers.Values.ToList()) window.RefreshNow();
         _ = RefreshNowPlayingAsync();
     });

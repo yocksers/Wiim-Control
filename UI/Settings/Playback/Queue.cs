@@ -157,7 +157,7 @@ sealed partial class WiimController
 
             private static TextBlock Section(string text) => new()
             {
-                Text = text.ToUpperInvariant(), Classes = { "small", "muted" }, Margin = new Thickness(8, 14, 0, 4)
+                Text = Loc.T(text).ToUpperInvariant(), Classes = { "small", "muted" }, Margin = new Thickness(8, 14, 0, 4)
             };
 
             private Control Row(QueueView view, int index)

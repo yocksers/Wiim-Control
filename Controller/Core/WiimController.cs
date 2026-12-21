@@ -77,15 +77,16 @@ sealed partial class WiimController : IDisposable
 
         if (string.IsNullOrWhiteSpace(_deviceIp))
         {
-            var picked = await PickOrEnterDeviceAsync(await TryDiscoverDevicesAsync());
-            if (picked is not { } device)
+            var picked = await PickOrEnterDevicesAsync(await TryDiscoverDevicesAsync());
+            if (picked is not [var device, ..])
             {
                 _lifetime.Shutdown();
                 return;
             }
             _deviceIp   = device.Ip;
             _deviceUuid = device.Uuid;
-            _knownDevices.Add(device);
+            foreach (var chosen in picked)
+                if (!_knownDevices.Any(k => k.Ip == chosen.Ip)) _knownDevices.Add(chosen);
             SaveConfig();
         }
 

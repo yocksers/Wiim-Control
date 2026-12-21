@@ -146,12 +146,14 @@ sealed partial class WiimController
 
         private bool LyricsOnly => NpStyle == NowPlayingStyle.Lyrics;
 
-        private bool LyricsShown => _owner.NowPlayingLyrics || LyricsOnly;
+        private bool LyricsAllowed => !IsSplit(NpStyle);
+
+        private bool LyricsShown => (_owner.NowPlayingLyrics && LyricsAllowed) || LyricsOnly;
 
         private void ApplyLyricsVisibility()
         {
             bool only = LyricsOnly, on = LyricsShown;
-            _npLyricsButton.IsVisible = !only;
+            _npLyricsButton.IsVisible = !only && LyricsAllowed;
             _npLyricsDelayButton.IsVisible = on;
             if (_npLyricsDelayFlyout.IsOpen && !on) _npLyricsDelayFlyout.Hide();
             _npLyricsButton.Content = _owner.NowPlayingLyrics ? "Hide lyrics" : "Lyrics";
@@ -178,14 +180,16 @@ sealed partial class WiimController
         {
             bool only = LyricsOnly, beside = (_npLyricsPanel.IsVisible && !only) || _npQueuePanel.IsVisible;
             double width = only ? Math.Clamp(_npOverlay.Bounds.Width * 0.7, 360, 1100) : Math.Clamp(_npOverlay.Bounds.Width * 0.36, 300, 640);
-            double side = beside && !IsSplit(NpStyle) ? LyricsGroupSide(width) : 0;
+            double room = beside ? width + 32 : 0;
+            if (NowPlayingSettingsOpen) room = Math.Max(room, SettingsPanelWidth + 16);
+            double side = room > 0 && !IsSplit(NpStyle) ? LyricsGroupSide(room - 32) : 0;
             _npLyricsPanel.Width = width;
             _npLyricsPanel.Margin = only ? new Thickness(0, 76, 0, 40) : new Thickness(0, 76, 32 + side, 40);
             _npQueuePanel.Width = width;
             _npQueuePanel.Margin = new Thickness(0, 76, 32 + side, 40);
-            _npStageBox.Margin = new Thickness(side, 30, beside ? width + 32 + side : 0, 0);
-            _npAmbient.Margin = new Thickness(side, 0, beside ? width + 40 + side : 0, 0);
-            LayoutSplitText(beside ? width + 32 : 0);
+            _npStageBox.Margin = new Thickness(side, 30, room > 0 ? room + side : 0, 0);
+            _npAmbient.Margin = new Thickness(side, 0, room > 0 ? room + 8 + side : 0, 0);
+            LayoutSplitText(room);
         }
 
         private double LyricsGroupSide(double panelWidth)

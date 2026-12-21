@@ -41,6 +41,22 @@ Amp Pro, Amp Ultra and other WiiM/LinkPlay devices) from your PC.
 
 **Windows:** run `WiimControlSetup.exe`.
 
+Wiim Control isn't code-signed so Windows may warn about it or block it the first time. Only do the steps below for
+`WiimControlSetup.exe` downloaded from this project's [Releases](../../releases) page.
+
+- **"Windows protected your PC"** (SmartScreen): click **More info**, then **Run anyway**.
+- **The installer won't open, or opens and closes straight away** right-click `WiimControlSetup.exe`, choose
+  **Properties**, tick **Unblock** at the bottom of the General tab click **OK** and run it again.
+- **Microsoft Defender removes or quarantines the file:** open **Windows Security → Virus & threat protection →
+  Protection history**, select the entry for Wiim Control, then choose **Actions → Allow** (or **Restore**). Download it
+  again if it was deleted.
+- **"Smart App Control blocked an app that may be unsafe"** or **"Part of this app has been blocked"**: Smart App
+  Control only lets signed apps run and has no exception list. The only way is to turn it off in **Windows Security →
+  App & browser control → Smart App Control settings → Off**. Windows tells you there whether it can be turned on again
+  later.
+- **Another antivirus program blocks it:** add the Wiim Control folder to that program's exceptions. It's normally
+  `%LOCALAPPDATA%\Programs\Wiim Control`.
+
 **Linux:** download `WiimControl-<version>-x86_64.AppImage`, then:
 
 ```

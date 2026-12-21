@@ -14,8 +14,6 @@ sealed class ScrollingText : TextBlock
     private TimeSpan? _started;
     private double _offset;
     private bool _framePending;
-    private const double FrameSlack = 0.004;
-    private TimeSpan _lastFrame = TimeSpan.MinValue / 2;
     private static readonly HashSet<ScrollingText> Attached = [];
     private static readonly DispatcherTimer Watch = new(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) =>
     {
@@ -104,10 +102,9 @@ sealed class ScrollingText : TextBlock
         double cycle = Pause.TotalSeconds + scroll;
         double phase = (now - _started.Value).TotalSeconds % cycle;
         double offset = phase <= Pause.TotalSeconds ? 0 : (phase - Pause.TotalSeconds) * speed;
-        if (Math.Abs(offset - _offset) > 0.01 && (offset == 0 || (now - _lastFrame).TotalSeconds >= FrameTimer.CappedFrame - FrameSlack))
+        if (Math.Abs(offset - _offset) > 0.01)
         {
             _offset = offset;
-            _lastFrame = now;
             InvalidateVisual();
         }
         Animate();

@@ -6,6 +6,8 @@ namespace WiimControl;
 
 sealed record GroupDelay(string Input, int Milliseconds);
 
+sealed record DelayLevel(int Milliseconds, string Name);
+
 sealed record HighPassFilter(bool Enabled, int Frequency);
 
 sealed partial class WiimController
@@ -15,8 +17,30 @@ sealed partial class WiimController
     internal const int HighPassMin = 20;
     internal const int HighPassMax = 120;
 
-    internal static string GroupDelayName(int milliseconds) =>
-        GroupDelayLevels.FirstOrDefault(l => l.Milliseconds == milliseconds).Name is { } name ? $"{name} ({milliseconds} ms)" : $"{milliseconds} ms";
+    private const int SlowNetworkMs = 200;
+
+    internal static List<DelayLevel> StandardDelayLevels => GroupDelayLevels.Select(l => new DelayLevel(l.Milliseconds, l.Name)).ToList();
+
+    internal static string GroupDelayName(int milliseconds, IReadOnlyList<DelayLevel>? levels = null) =>
+        (levels ?? StandardDelayLevels).FirstOrDefault(l => l.Milliseconds == milliseconds)?.Name is { } name
+            ? $"{Loc.T(name)} ({milliseconds} ms)" : $"{milliseconds} ms";
+
+    internal static List<DelayLevel>? MeasuredDelayLevels(string? suggestionJson)
+    {
+        try
+        {
+            if (JsonNode.Parse(suggestionJson ?? string.Empty) is not JsonObject root || root["history"] is not JsonArray history ||
+                history.FirstOrDefault() is not JsonObject latest || latest["leadtime_suggestion"] is not JsonObject lead) return null;
+            int Value(string key) => lead[key] is JsonValue v && v.TryGetValue(out int ms) ? ms : -1;
+            int ultraLow = Value("ultra_low_ms");
+            if (ultraLow < 0) return null;
+            if (ultraLow >= SlowNetworkMs) return null;
+            var values = new[] { 70, ultraLow, Value("low_ms"), Value("balanced_ms") }.Where(ms => ms > 0).Distinct().Order().Take(3).ToList();
+            string[] names = ["Low", "Medium", "High"];
+            return values.Count == 3 ? values.Select((ms, i) => new DelayLevel(ms, names[i])).OrderByDescending(l => l.Milliseconds).ToList() : null;
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException) { return null; }
+    }
 
     internal static List<GroupDelay>? ParseGroupDelays(string? json)
     {
@@ -32,12 +56,13 @@ sealed partial class WiimController
         catch (Exception ex) when (ex is JsonException or InvalidOperationException) { return null; }
     }
 
-    internal async Task<(List<GroupDelay>? Delays, List<InputVisibility>? Inputs)> GetGroupDelaysAsync(string ip)
+    internal async Task<(List<GroupDelay>? Delays, List<InputVisibility>? Inputs, List<DelayLevel>? Measured)> GetGroupDelaysAsync(string ip)
     {
         var delays = SendToDeviceAsync(ip, "multiroom:get_source_cache_time");
-        var inputs = GetInputVisibilityAsync(ip);
-        await Task.WhenAll(delays, inputs).ConfigureAwait(false);
-        return (ParseGroupDelays(delays.Result), inputs.Result);
+        var inputs = GetAllInputsAsync(ip);
+        var suggestion = SendToDeviceAsync(ip, "multiroom:GetNameGroupPingSuggestion");
+        await Task.WhenAll(delays, inputs, suggestion).ConfigureAwait(false);
+        return (ParseGroupDelays(delays.Result), inputs.Result, MeasuredDelayLevels(suggestion.Result));
     }
 
     internal async Task<bool> SetGroupDelayAsync(string ip, string input, int milliseconds)

@@ -22,6 +22,8 @@ sealed partial class WiimController
         private Grid? _dashboardPresetGrid;
         private Border? _dashboardPresetCard;
         private string? _dashboardPresetKey;
+        private PresetList? _dashboardPresetList;
+        private readonly List<PresetMark> _dashboardPresetMarks = [];
 
         private CachedCard? _dashboard;
         private string? _dashboardIp;
@@ -61,6 +63,8 @@ sealed partial class WiimController
             _dashboardPresetGrid = null;
             _dashboardPresetCard = null;
             _dashboardPresetKey = null;
+            _dashboardPresetList = null;
+            _dashboardPresetMarks.Clear();
             _dashboardOutputGrid = null;
             _dashboardOutputCard = null;
             _dashboardVersion++;
@@ -135,19 +139,40 @@ sealed partial class WiimController
 
             var deviceCard = DashboardCard(Icons.Speaker, "Device", BuildDashboardDevice(device, locked));
 
-            var upper = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), Margin = new Thickness(0, 0, 0, DashboardGap) };
-            Place(upper, controls, 0, 0, new Thickness(0, 0, DashboardGap / 2, 0));
-            Place(upper, deviceCard, 0, 1, new Thickness(DashboardGap / 2, 0, 0, 0));
-            var lower = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), Margin = new Thickness(0, DashboardGap, 0, 0) };
-            Place(lower, sources, 0, 0, new Thickness(0, 0, DashboardGap / 2, 0));
-            Place(lower, outputs, 0, 1, new Thickness(DashboardGap / 2, 0, 0, 0));
+            var upper = new Grid { Margin = new Thickness(0, 0, 0, DashboardGap), Children = { controls, deviceCard } };
+            var lower = new Grid { Margin = new Thickness(0, DashboardGap, 0, 0), Children = { sources, outputs } };
+            PairCards(upper, controls, deviceCard, stacked: false);
+            PairCards(lower, sources, outputs, stacked: false);
 
             presets.Margin = new Thickness(0);
             var panel = new StackPanel { Children = { upper, presets, lower } };
+            bool? stackedNow = null;
+            panel.SizeChanged += (_, e) =>
+            {
+                bool stacked = e.NewSize.Width < DashboardStackWidth;
+                if (stacked == stackedNow) return;
+                stackedNow = stacked;
+                PairCards(upper, controls, deviceCard, stacked);
+                PairCards(lower, sources, outputs, stacked);
+            };
             _dashboardParts = [controls, deviceCard, presets, sources, outputs];
             var slot = CardSlot(ip, panel);
             _ = LoadDashboardAsync(ip, version, presetGrid, presets, sourceGrid, sources, outputGrid, outputs);
             return slot;
+        }
+
+        private const double DashboardStackWidth = 820;
+
+        private static void PairCards(Grid grid, Control first, Control second, bool stacked)
+        {
+            grid.ColumnDefinitions = new ColumnDefinitions(stacked ? "*" : "*,*");
+            grid.RowDefinitions = new RowDefinitions(stacked ? "Auto,Auto" : "Auto");
+            first.Margin = stacked ? new Thickness(0, 0, 0, DashboardGap) : new Thickness(0, 0, DashboardGap / 2, 0);
+            second.Margin = stacked ? new Thickness(0) : new Thickness(DashboardGap / 2, 0, 0, 0);
+            Grid.SetRow(first, 0);
+            Grid.SetColumn(first, 0);
+            Grid.SetRow(second, stacked ? 1 : 0);
+            Grid.SetColumn(second, stacked ? 0 : 1);
         }
 
         private static void Place(Grid grid, Control child, int row, int column, Thickness margin)
@@ -166,7 +191,7 @@ sealed partial class WiimController
                 Children =
                 {
                     new PathIcon { Data = icon, Width = 14, Height = 14, Foreground = Palette.TextMuted, VerticalAlignment = VerticalAlignment.Center },
-                    new TextBlock { Text = title.ToUpperInvariant(), Classes = { "muted", "small" }, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center }
+                    new TextBlock { Text = Loc.T(title).ToUpperInvariant(), Classes = { "muted", "small" }, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center }
                 }
             };
             var stack = new StackPanel { Children = { heading } };
@@ -262,15 +287,22 @@ sealed partial class WiimController
                 return;
             }
             string key = $"{presets.Slots}|" + string.Join("|", presets.Presets.OrderBy(p => p.Number)
-                .Select(p => $"{p.Number}\u0001{p.Name}\u0001{p.PictureUrl}\u0001{p.IsRoutine}"));
-            if (key == _dashboardPresetKey) return;
+                .Select(p => $"{p.Number}\u0001{p.Name}\u0001{p.PictureUrl}\u0001{p.IsRoutine}\u0001{p.Url}"));
+            _dashboardPresetList = presets;
+            if (key == _dashboardPresetKey)
+            {
+                RefreshPlayingPreset(ip);
+                return;
+            }
             _dashboardPresetKey = key;
             SetWaiting(card, null);
+            _dashboardPresetMarks.Clear();
             var tiles = new List<Control>();
             for (int number = 1; number <= presets.Slots; number++)
                 tiles.Add(DashboardPresetTile(ip, number, presets.Presets.FirstOrDefault(p => p.Number == number)));
             FillTileGrid(grid, tiles, DashboardPresetColumns);
             SizePresetTiles(grid, grid.Bounds.Width);
+            RefreshPlayingPreset(ip);
             if (animate) AnimateEntrance(tiles);
         }
 
@@ -361,7 +393,11 @@ sealed partial class WiimController
 
         private Control DashboardPresetTile(string ip, int number, PresetInfo? preset)
         {
-            var tile = new Border { Margin = new Thickness(DashboardGap / 2), CornerRadius = new CornerRadius(10), ClipToBounds = true, Background = Palette.Input };
+            var tile = new Border
+            {
+                Margin = new Thickness(DashboardGap / 2), CornerRadius = new CornerRadius(10), ClipToBounds = true, Background = Palette.Input,
+                BorderThickness = new Thickness(2), BorderBrush = Brushes.Transparent
+            };
             if (preset == null)
             {
                 tile.Opacity = 0.6;
@@ -390,6 +426,8 @@ sealed partial class WiimController
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
             };
             var art = new Image { Stretch = Stretch.UniformToFill, IsVisible = false };
+            var nameText = new TextBlock { Text = preset.Name, Classes = { "small" }, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White,
+                TextTrimming = TextTrimming.CharacterEllipsis };
             var name = new Border
             {
                 VerticalAlignment = VerticalAlignment.Bottom, Padding = new Thickness(8, 14, 8, 6),
@@ -398,8 +436,7 @@ sealed partial class WiimController
                     StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
                     GradientStops = { new GradientStop(Color.FromArgb(0, 0, 0, 0), 0), new GradientStop(Color.FromArgb(190, 0, 0, 0), 1) }
                 },
-                Child = new TextBlock { Text = preset.Name, Classes = { "small" }, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White,
-                    TextTrimming = TextTrimming.CharacterEllipsis }
+                Child = NameWithLogo(nameText, preset)
             };
             var badge = new Border
             {
@@ -408,7 +445,9 @@ sealed partial class WiimController
                 Child = new TextBlock { Text = number.ToString(), FontSize = 11, Foreground = Brushes.White,
                     HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
             };
-            tile.Child = new Panel { Children = { placeholder, art, name, badge } };
+            var mark = PresetMarkFor(number, tile, nameText, Brushes.White, HorizontalAlignment.Right);
+            _dashboardPresetMarks.Add(mark);
+            tile.Child = new Panel { Children = { placeholder, art, name, badge, mark.Badge } };
             tile.Cursor = new Cursor(StandardCursorType.Hand);
             ToolTip.SetTip(tile, preset.IsRoutine ? $"Run the routine {preset.Name}" : $"Play {preset.Name}");
             tile.PointerEntered += (_, _) => tile.Opacity = 0.85;
@@ -422,6 +461,18 @@ sealed partial class WiimController
             };
             if (preset.PictureUrl.Length > 0) _ = LoadDashboardArtAsync(art, placeholder, preset.PictureUrl);
             return tile;
+        }
+
+        private const double DashboardLogoHeight = 23;
+
+        private static Control NameWithLogo(TextBlock name, PresetInfo preset)
+        {
+            if (preset.IsRoutine || ServiceLogos.For(preset.Source, DashboardLogoHeight, Brushes.White, shadow: true) is not { } logo) return name;
+            logo.VerticalAlignment = VerticalAlignment.Center;
+            logo.Margin = new Thickness(6, 0, 0, 0);
+            ToolTip.SetTip(logo, SourceLabel(preset.Source));
+            DockPanel.SetDock(logo, Dock.Right);
+            return new DockPanel { Children = { logo, name } };
         }
 
         private async Task LoadDashboardArtAsync(Image art, PathIcon placeholder, string url)

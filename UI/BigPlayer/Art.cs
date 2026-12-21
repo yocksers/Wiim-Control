@@ -254,7 +254,13 @@ sealed partial class WiimController
         {
             double level = _npBackdropLevel;
             _npBackdropOld.Opacity = level * old;
-            _npBackdrop.Opacity = old >= 1 ? 0 : level * (1 - old) / (1 - level * old);
+            double shown = old >= 1 ? 0 : level * (1 - old) / (1 - level * old);
+            if (_npBackdropFlow.IsVisible)
+            {
+                _npBackdropFlow.Opacity = FlowShare * shown;
+                _npBackdrop.Opacity = shown * (1 - FlowShare) / (1 - FlowShare * shown);
+            }
+            else _npBackdrop.Opacity = shown;
         }
 
         private void ReleaseNowPlayingBackdrop()

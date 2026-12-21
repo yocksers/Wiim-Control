@@ -18,7 +18,6 @@ sealed partial class WiimController
         {
             private static readonly TimeSpan PlayerPoll = TimeSpan.FromSeconds(3);
             private static readonly TimeSpan AfterCommand = TimeSpan.FromMilliseconds(700);
-            private const double BarArt = 72;
 
             private readonly DispatcherTimer _playerTimer = new() { Interval = PlayerPoll };
             private SpotifyPlayerState? _player;
@@ -32,14 +31,9 @@ sealed partial class WiimController
             {
                 Background = Palette.Card, CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 8), Margin = new Thickness(0, 12, 12, 0), IsVisible = false
             };
-            private readonly Image _barArt = new() { Stretch = Stretch.UniformToFill };
+            private PlayerBar? _bar;
             private string _barArtUrl = string.Empty;
             private Bitmap? _barBitmap;
-            private readonly TextBlock _barTitle = new ScrollingText { FontWeight = FontWeight.SemiBold };
-            private readonly TextBlock _barArtist = new ScrollingText { Classes = { "muted", "small" } }.HideWhenEmpty();
-            private PathIcon _barPlay = new();
-            private PathIcon _barShuffle = new();
-            private PathIcon _barRepeat = new();
             private readonly Button _barDjPicks = Pill("Different picks");
             private Button? _barQueue;
             private const int QueueShown = 20;
@@ -57,39 +51,28 @@ sealed partial class WiimController
             private bool _barVolumeShowing;
             private int _barVolumeBeforeMute;
             private bool _barDeviceLocked;
-            private Grid? _barPositionRow;
-            private LevelSlider? _barSlider;
-            private TextBlock? _barElapsed;
-            private TextBlock? _barTotal;
             private DateTime _barProgressAt = DateTime.UtcNow;
-            private readonly TextBlock _barQuality = new();
+            private const int SpotifyConnectMode = 31;
+            private readonly Panel _barHost = new();
+            private string? _deviceBarIp;
             private string? _barQualityUri;
             private readonly DispatcherTimer _barTick = new() { Interval = TimeSpan.FromSeconds(1) };
 
             private Control BuildPlayerBar()
             {
                 _playerTimer.Tick += async (_, _) => await RefreshPlayerAsync();
-                var art = new Border
-                {
-                    Width = BarArt, Height = BarArt, CornerRadius = new CornerRadius(4), ClipToBounds = true, Background = Palette.Input, Child = _barArt
-                };
-                var words = new StackPanel
-                {
-                    VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0), Children = { _barTitle, LineWithQuality(_barArtist, _barQuality, null) }
-                };
-                var (shuffle, shuffleIcon) = BarButton(Icons.Shuffle, "Shuffle", ToggleShuffleAsync);
-                var (previous, _) = BarButton(Icons.Previous, "Previous", () => PlaybackCommandAsync(window._owner.SpotifyPreviousAsync));
-                var play = PlayCircle(38, TogglePlayingAsync, light: true);
-                var (next, _) = BarButton(Icons.Next, "Next", () => PlaybackCommandAsync(window._owner.SpotifyNextAsync));
-                var (repeat, repeatIcon) = BarButton(Icons.Repeat, "Repeat", CycleRepeatAsync);
-                var (queue, _) = BarButton(Icons.Queue, "Up next", ShowQueueAsync);
-                _barQueue = queue;
-                _barShuffle = shuffleIcon;
-                _barRepeat = repeatIcon;
-                _barPlay = (PathIcon)play.Child!;
+                var bar = new PlayerBar(SeekBarAsync);
+                _bar = bar;
+                bar.Art.PlaceholderIcon = Icons.Spotify;
+                bar.Shuffle.Click += async (_, _) => await ToggleShuffleAsync();
+                bar.Previous.Click += async (_, _) => await PlaybackCommandAsync(window._owner.SpotifyPreviousAsync);
+                bar.PlayPause.Click += async (_, _) => await TogglePlayingAsync();
+                bar.Next.Click += async (_, _) => await PlaybackCommandAsync(window._owner.SpotifyNextAsync);
+                bar.Repeat.Click += async (_, _) => await CycleRepeatAsync();
+                bar.Queue.Click += async (_, _) => await ShowQueueAsync();
+                _barQueue = bar.Queue;
                 _barDjPicks.IsVisible = false;
                 _barDjPicks.VerticalAlignment = VerticalAlignment.Center;
-                _barDjPicks.Margin = new Thickness(0, 0, 10, 0);
                 ToolTip.SetTip(_barDjPicks, "Asks the DJ for a different style of music, like \"Get different DJ picks\" in the Spotify app");
                 _barDjPicks.Click += async (_, _) =>
                 {
@@ -98,6 +81,7 @@ sealed partial class WiimController
                     await PlaybackCommandAsync(() => window._owner.SpotifyPlayAsync(player.DeviceName, PlaybackFor(SpotifyDj)));
                     _status.Text = string.Empty;
                 };
+                bar.Extras.Children.Add(_barDjPicks);
                 var (mute, muteIcon) = BarButton(Icons.Volume, "Mute", ToggleBarMuteAsync);
                 _barVolumeIcon = muteIcon;
                 _barVolume.ValueChanged += (_, _) =>
@@ -109,25 +93,19 @@ sealed partial class WiimController
                 _barVolume.ValueCommitted += async (_, _) => await SetBarVolumeAsync(_barVolume.Value);
                 _barVolumeRow = new StackPanel
                 {
-                    Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0), IsVisible = false,
+                    Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, IsVisible = false,
                     Children = { mute, _barVolume, _barVolumeValue }
                 };
                 ToolTip.SetTip(_barVolumeRow, "Spotify's volume for the device it's playing on");
-                var controls = new StackPanel
+                _barTick.Tick += (_, _) =>
                 {
-                    Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center,
-                    Children = { _barDjPicks, shuffle, previous, play, next, repeat, queue }
+                    ShowBarProgress();
+                    UpdateBarSource();
                 };
-                _barPositionRow = BuildPositionRow(SeekBarAsync, out var slider, out var elapsed, out var total);
-                _barSlider = slider;
-                _barElapsed = elapsed;
-                _barTotal = total;
-
-                _barTick.Tick += (_, _) => ShowBarProgress();
                 _barDeviceVolume.Margin = default;
-                _barVolumeRow.Margin = default;
-                var volumes = new StackPanel { Orientation = Orientation.Horizontal, Children = { _barDeviceVolume, _barVolumeRow } };
-                _playerBar.Child = BarLayout(art, words, controls, _barPositionRow, volumes);
+                bar.Volumes.Children.Add(_barDeviceVolume);
+                bar.Volumes.Children.Add(_barVolumeRow);
+                _playerBar.Child = bar.Root;
                 return _playerBar;
             }
 
@@ -135,9 +113,10 @@ sealed partial class WiimController
             {
                 string? ip = SpotifyDeviceIp(_player?.DeviceName);
                 string target = ip == null ? string.Empty : window.TargetOf(ip);
-                _barQuality.Text = ip != null && _player?.Item != null && window._statuses.TryGetValue(target, out var status)
+                if (_bar == null) return;
+                _bar.Quality.Text = ip != null && _player?.Item != null && window._statuses.TryGetValue(target, out var status)
                     ? window._owner.NowPlayingTexts(status, target, target != ip).Detail
-                    : string.Empty;
+                    : _player?.Item != null ? "Spotify" : string.Empty;
             }
 
             private async Task RefreshBarQualityAsync()
@@ -150,21 +129,14 @@ sealed partial class WiimController
 
             private void ShowBarProgress()
             {
-                if (_barPositionRow == null || _barSlider == null) return;
+                if (_bar == null) return;
                 if (_player is not { Item.DurationMs: > 0 } player)
                 {
-                    _barPositionRow.IsVisible = false;
+                    _bar.ShowProgress(0, 0);
                     return;
                 }
-                _barPositionRow.IsVisible = true;
-                int max = player.Item.DurationMs / 1000;
-                if (_barSlider.Maximum != max) _barSlider.Maximum = max;
-                if (_barTotal != null) _barTotal.Text = FormatTime(max);
-                if (_barSlider.IsDragging) return;
                 int ms = player.ProgressMs + (player.Playing ? (int)(DateTime.UtcNow - _barProgressAt).TotalMilliseconds : 0);
-                int seconds = Math.Clamp(ms / 1000, 0, max);
-                _barSlider.Value = seconds;
-                if (_barElapsed != null) _barElapsed.Text = FormatTime(seconds);
+                _bar.ShowProgress(ms, player.Item.DurationMs);
             }
 
             private async Task SeekBarAsync(int seconds)
@@ -225,6 +197,8 @@ sealed partial class WiimController
                     _barTick.Stop();
                     _playerBar.IsVisible = false;
                 }
+                if (!shown) ShowDeviceBar(null);
+                else UpdateBarSource();
             }
 
             private async Task RefreshPlayerAsync()
@@ -259,29 +233,66 @@ sealed partial class WiimController
                 }
                 _barDjPicks.IsVisible = dj;
                 _playerBar.IsVisible = _pageShown && (item != null || dj);
-                if (item == null && dj && player != null)
+                if (_bar is { } bar)
                 {
-                    _barTitle.Text = "DJ";
-                    _barArtist.Text = player.DeviceName.Length > 0 ? $"Talking  ·  on {player.DeviceName}" : "Talking";
-                    _barPlay.Data = player.Playing ? Icons.Pause : Icons.Play;
-                }
-                if (item != null && player != null)
-                {
-                    _barTitle.Text = item.Name;
-                    _barArtist.Text = string.Join("  ·  ", new[] { item.Subtitle, player.DeviceName.Length > 0 ? $"on {player.DeviceName}" : string.Empty }.Where(s => s.Length > 0));
-                    _barPlay.Data = player.Playing ? Icons.Pause : Icons.Play;
-                    _barRepeat.Data = player.Repeat == "track" ? Icons.RepeatOnce : Icons.Repeat;
-                    _barRepeat.Foreground = player.Repeat == "off" ? Palette.Text : Green;
-                    if (item.ImageUrl != _barArtUrl) _ = LoadBarArtAsync(item.ImageUrl);
+                    bar.ShowPlaying(player?.Playing == true, item != null || dj);
+                    if (item == null && dj && player != null)
+                    {
+                        bar.Title.Text = "DJ";
+                        bar.ArtistSource.Text = Loc.T("Talking");
+                    }
+                    if (item != null && player != null)
+                    {
+                        bar.Title.Text = item.Name;
+                        bar.ArtistSource.Text = string.Join("  ·  ", new[] { item.Subtitle, item.Album }.Where(s => s.Length > 0));
+                        bar.ShowRepeat(player.Repeat switch { "track" => 1, "context" => 2, _ => 0 });
+                        if (item.ImageUrl != _barArtUrl) _ = LoadBarArtAsync(item.ImageUrl);
+                    }
+                    bar.ShowShuffle(ShuffleOn);
+                    bar.Device = player?.DeviceName ?? string.Empty;
                 }
                 ApplyBarVolume(player?.Volume);
-                _barShuffle.Foreground = ShuffleOn ? Green : Palette.Text;
+                UpdateBarSource();
                 foreach (var (uri, title) in _rowTitles) title.Foreground = item?.Uri == uri ? Green : Palette.Text;
                 if (_detailActions is var (context, play, shuffle))
                 {
                     play.Data = IsCurrent(context) && player?.Playing == true ? Icons.Pause : Icons.Play;
                     shuffle.Foreground = ShuffleOn ? Green : Palette.TextMuted;
                 }
+            }
+
+            private string? DeviceBarFor()
+            {
+                if (!_pageShown) return null;
+                if (SpotifyDeviceIp(_player?.DeviceName) is { } wiim && window._statuses.TryGetValue(wiim, out var spotifyDevice) &&
+                    spotifyDevice.Mode != SpotifyConnectMode && spotifyDevice.PlayState.Length > 0)
+                    return wiim;
+                bool spotifyShown = _player?.Item != null || _player?.ContextUri == SpotifyDj.Uri;
+                if (!spotifyShown && AmpOf(_cboAmp) is { } amp && amp != ThisComputer && window._statuses.TryGetValue(amp, out var picked) && picked.IsPlaying)
+                    return amp;
+                return null;
+            }
+
+            private void UpdateBarSource() => ShowDeviceBar(DeviceBarFor());
+
+            private void ShowDeviceBar(string? ip)
+            {
+                if (ip != null)
+                {
+                    _playerBar.IsVisible = false;
+                    window.HostLibraryPlayer(_barHost, 0);
+                    window.ShowLibraryPlayer(ip);
+                    _deviceBarIp = ip;
+                    return;
+                }
+                if (_deviceBarIp == null) return;
+                _deviceBarIp = null;
+                if (window._libraryPlayer.Parent == _barHost)
+                {
+                    _barHost.Children.Remove(window._libraryPlayer);
+                    window.ShowLibraryPlayer(null);
+                }
+                if (_pageShown) _playerBar.IsVisible = _player?.Item != null || _player?.ContextUri == SpotifyDj.Uri;
             }
 
             private string? SpotifyDeviceIp(string? deviceName) =>
@@ -355,7 +366,7 @@ sealed partial class WiimController
             private async Task LoadBarArtAsync(string url)
             {
                 _barArtUrl = url;
-                var bitmap = url.Length > 0 ? await window._owner.LoadThumbnailAsync(url, (int)(BarArt * 2), () => _barArtUrl == url) : null;
+                var bitmap = url.Length > 0 ? await window._owner.LoadThumbnailAsync(url, (int)(LibraryArtSize * 2), () => _barArtUrl == url) : null;
                 if (_barArtUrl != url)
                 {
                     bitmap?.Dispose();
@@ -363,15 +374,19 @@ sealed partial class WiimController
                 }
                 var old = _barBitmap;
                 _barBitmap = bitmap;
-                _barArt.Source = bitmap;
-                old?.Dispose();
+                if (_bar != null)
+                {
+                    _bar.Art.ImageUrl = url;
+                    _bar.Art.Bitmap = bitmap;
+                }
+                if (old != null) window._owner.DisposeWhenUnused([old]);
             }
 
             private void ClearPlayer()
             {
                 _playerTimer.Stop();
                 _barTick.Stop();
-                _barArt.Source = null;
+                if (_bar != null) _bar.Art.Bitmap = null;
                 _barBitmap?.Dispose();
                 _barBitmap = null;
                 _barArtUrl = string.Empty;

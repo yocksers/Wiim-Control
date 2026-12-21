@@ -75,7 +75,8 @@ sealed partial class WiimController
         }
 
         private bool IsBigPlayerBackground(Visual source) =>
-            source == _npOverlay || source == _npBackdropLayer || source == _npBackdrop || source == _npBackdropOld;
+            source == _npOverlay || source == _npBackdropLayer || source == _npBackdropGroup || source == _npBackdrop || source == _npBackdropFlow ||
+            source == _npBackdropOld;
 
         private bool InControlsBox(Point point)
         {

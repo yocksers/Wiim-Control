@@ -91,7 +91,7 @@ sealed partial class WiimController
         private bool _mascotAngry;
         private readonly Ellipse _mascotShadow = new() { Width = 130, Height = 16, Fill = new SolidColorBrush(Color.FromArgb(90, 0, 0, 0)) };
         private readonly Canvas _mascotSpeed = new() { Opacity = 0 };
-        private readonly FrameTimer _mascotTimer = new() { Capped = true };
+        private readonly FrameTimer _mascotTimer = new();
         private MascotState _mascotState = MascotState.Gone;
         private DateTime _mascotStart = DateTime.UtcNow;
         private double _mascotRunFrom;

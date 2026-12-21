@@ -18,6 +18,13 @@ sealed partial class WiimController
         "phono" => "Phono",
         "udisk" => "USB drive",
         "pcusb" or "usb" => "USB",
+        "usb-in" => "USB in",
+        "arc" => "HDMI ARC",
+        "dab" => "DAB radio",
+        "xlr" => "XLR",
+        "rca" => "RCA",
+        "optical2" => "Optical 2",
+        "co-axial2" => "Coaxial 2",
         _ => input
     };
 

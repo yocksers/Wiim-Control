@@ -102,7 +102,7 @@ sealed partial class WiimController
         var highPass = SendToDeviceAsync(ip, "getMainProtect");
         await Task.WhenAll(status, capability, pairing, highPass).ConfigureAwait(false);
         if (status.Result == null) return null;
-        string? project = JsonField(status.Result, "project");
+        string? project = ProjectOf(status.Result);
         _highPassSupport[ip] = !IsWiimSub(project) && HasHighPass(capability.Result, highPass.Result);
         if (IsWiimSub(project)) return _subwooferSupport[ip] = false;
         bool supported = HasSubwooferOutput(project) || PairsWirelessSub(project) || HasSubwooferCapability(capability.Result) ||
@@ -124,7 +124,7 @@ sealed partial class WiimController
             return new
             {
                 Device = new DeviceIdentity(ip, JsonField(status, "uuid") ?? string.Empty, JsonField(status, "DeviceName") ?? ip,
-                    JsonField(status, "project") ?? string.Empty),
+                    ProjectOf(status) ?? string.Empty),
                 PairedTo = JsonField(status, "sub_master_uuid") ?? string.Empty
             };
         })).ConfigureAwait(false);

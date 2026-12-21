@@ -58,6 +58,8 @@ sealed partial class WiimController
     private string LibrarySourceName(MediaServer server) =>
         server.IsShare ? ShareSourceName : server.IsEmbyJellyfin ? EmbyProductOf(server.Udn) : server.IsPlex ? "Plex" : "UPnPServer";
 
+    private const string RadioSourceName = "CustomRadio";
+
     internal async Task<bool> PlayStationAsync(string ip, RadioStation station)
     {
         var track = new QueueTrack(station.Url, station.Name, station.Name, "Internet radio", station.ArtUrl, TimeSpan.Zero, "http-get:*:audio/mpeg:*");
@@ -67,7 +69,7 @@ sealed partial class WiimController
             if (played) _ = RadioDirectory.CountClickAsync(station.Uuid);
             return played;
         }
-        string context = Didl.QueueContext("WiimControlRadio", [track], 0, radio: true);
+        string context = Didl.QueueContext("WiimControlRadio", [track], 0, radio: true, RadioSourceName);
         bool ok = await Upnp.CallAsync(await GetPlayQueueUrlAsync(ip).ConfigureAwait(false), PlayQueueService, "CreateQueue",
             ("QueueContext", context)).ConfigureAwait(false) != null;
         if (ok) _ = RadioDirectory.CountClickAsync(station.Uuid);

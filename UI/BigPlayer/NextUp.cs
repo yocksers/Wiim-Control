@@ -134,7 +134,7 @@ sealed partial class WiimController
             _npNextFlipBitmap = bitmap;
             _npNextFlipSwapped = false;
             _npNextFlipStart = DateTime.UtcNow;
-            _npNextFlipTimer.Interval = TimeSpan.FromSeconds(Math.Max(FrameTimer.CappedFrame, NextUpFastestFrame));
+            _npNextFlipTimer.Interval = TimeSpan.FromSeconds(NextUpFastestFrame);
             _npNextFlipTimer.Start();
         }
 

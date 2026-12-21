@@ -26,7 +26,7 @@ sealed partial class WiimController
         string? statusEx = await SendToDeviceAsync(address, "getStatusEx").ConfigureAwait(false);
         if (JsonField(statusEx, "uuid") is not { } uuid) return null;
         string name = JsonField(statusEx, "DeviceName") is { Length: > 0 } deviceName ? deviceName : string.Empty;
-        string model = JsonField(statusEx, "project") is { Length: > 0 } project ? ModelName(project) : string.Empty;
+        string model = ProjectOf(statusEx) is { Length: > 0 } project ? ModelName(project) : string.Empty;
         return new DeviceProbe(name, uuid, model);
     }
 

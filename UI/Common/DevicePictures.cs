@@ -35,6 +35,7 @@ static class DevicePictures
 
     internal static string? FileFor(string? project, string? model, int? color = null)
     {
+        project = WiimController.CanonicalProject(project);
         if (project is { Length: > 0 } && ByProject.FirstOrDefault(p => project.StartsWith(p.Prefix, StringComparison.OrdinalIgnoreCase)) is { File: { } file } match)
             return color == match.Color && match.ColorFile.Length > 0 ? match.ColorFile : file;
         if (project is { Length: > 0 } && AudioProFile(project, color) is { } audioPro) return audioPro;

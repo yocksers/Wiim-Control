@@ -14,7 +14,7 @@ static class Loc
     internal static readonly (string Code, string Name)[] Languages =
     [
         (English, "English"), ("da", "Dansk"), ("de", "Deutsch"), ("es", "Español"), ("fr", "Français"), ("it", "Italiano"),
-        ("nl", "Nederlands"), ("pl", "Polski"), ("sv", "Svenska")
+        ("nl", "Nederlands"), ("pl", "Polski"), ("sv", "Svenska"), ("ja", "日本語")
     ];
 
     internal static readonly AttachedProperty<bool> KeepProperty =

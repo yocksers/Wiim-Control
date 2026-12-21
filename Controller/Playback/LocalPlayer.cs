@@ -45,6 +45,8 @@ sealed partial class WiimController
 
     internal bool LibraryOnComputer { get; set; }
 
+    internal bool RecentOnComputer { get; set; }
+
     internal QueueTrack? LocalNowPlaying => _localIndex >= 0 && _localIndex < _localQueue.Count ? _localQueue[_localIndex] : null;
 
     internal bool LocalPlayerActive => LocalNowPlaying != null && !_localStopped;
@@ -54,6 +56,7 @@ sealed partial class WiimController
     internal int LocalPositionMs => LocalPlayerActive ? (int)(_localPlayer?.Position.TotalMilliseconds ?? 0) : 0;
 
     internal int LocalDurationMs =>
+        LocalRadio ? 0 :
         _localPlayer?.Duration is { TotalMilliseconds: > 0 } duration ? (int)duration.TotalMilliseconds : (int)(LocalNowPlaying?.Duration.TotalMilliseconds ?? 0);
 
     internal bool LocalShuffle => _localShuffle;
@@ -132,6 +135,7 @@ sealed partial class WiimController
         var info = InfoOf(track);
         string state = LocalPlaying ? "play" : LocalPlayerActive ? "pause" : "stop";
         NotePlayback(LocalPlayReport, track?.Url ?? string.Empty, LocalPlaying, LocalPositionMs, LocalPlayerActive ? LocalDurationMs : 0);
+        if (_localStation is { } station && track != null) return LocalRadioStatus(station, state);
         string title = Pick(info?.Title, track?.Title), artist = Pick(info?.Artist, track?.Artist), album = Pick(info?.Album, track?.Album);
         return new DeviceStatus(new DeviceVolume(_localVolume, _localMuted), state, LocalMode, title, artist, album,
             LocalArtUrlOf(track, info, title, artist, album), 0, 0, LoopMode(_localShuffle, _localRepeat),
@@ -251,9 +255,15 @@ sealed partial class WiimController
         return true;
     }
 
-    internal bool PlayLocally(IReadOnlyList<QueueTrack> tracks, int start)
+    internal bool PlayLocally(IReadOnlyList<QueueTrack> tracks, int start) => StartLocalQueue(tracks, start, null);
+
+    private bool StartLocalQueue(IReadOnlyList<QueueTrack> tracks, int start, RadioStation? station)
     {
         if (LocalPlayer == null || tracks.Count == 0) return false;
+        StopLocalRelay();
+        _localStation = station;
+        _localRadioTitle = string.Empty;
+        _localRadioPaused = false;
         _localOriginal.Clear();
         _localOriginal.AddRange(tracks);
         _localQueue.Clear();
@@ -268,7 +278,7 @@ sealed partial class WiimController
     internal bool AddToLocalQueue(IReadOnlyList<QueueTrack> tracks, bool next)
     {
         if (tracks.Count == 0) return false;
-        if (!LocalPlayerActive) return PlayLocally(tracks, 0);
+        if (!LocalPlayerActive || _localStation != null) return PlayLocally(tracks, 0);
         var current = LocalNowPlaying!;
         _localQueue.InsertRange(next ? _localIndex + 1 : _localQueue.Count, tracks);
         int original = _localOriginal.FindIndex(t => ReferenceEquals(t, current));
@@ -296,7 +306,11 @@ sealed partial class WiimController
         NotifyLocalPlayer();
         try
         {
-            if (IsShareUrl(track.Url))
+            if (_localStation != null)
+            {
+                if (!await OpenLocalRadioAsync(player, track, load)) return;
+            }
+            else if (IsShareUrl(track.Url))
             {
                 var bytes = await ReadShareTrackAsync(track.Url);
                 if (load != _localLoad) return;
@@ -364,7 +378,7 @@ sealed partial class WiimController
 
     private void LocalTrackEnded()
     {
-        if (!LocalPlayerActive) return;
+        if (!LocalPlayerActive || _localRadioPaused) return;
         _localFailures = 0;
         if (_localRepeat == 1) _ = LoadLocalTrackAsync();
         else LocalNext(byUser: false);
@@ -372,7 +386,7 @@ sealed partial class WiimController
 
     private void LocalTrackFailed(string message)
     {
-        if (LocalNowPlaying is not { } track || _localStopped) return;
+        if (LocalNowPlaying is not { } track || _localStopped || _localRadioPaused) return;
         LocalPlayerProblem?.Invoke($"Couldn't play {track.Title} on this computer: {message}");
         if (++_localFailures >= _localQueue.Count)
         {
@@ -391,6 +405,7 @@ sealed partial class WiimController
             _ = LoadLocalTrackAsync();
             return;
         }
+        if (PauseLocalRadio(player)) return;
         if (player.Playing) player.Pause();
         else player.Play();
         NotifyLocalPlayer();
@@ -425,7 +440,7 @@ sealed partial class WiimController
 
     internal void LocalPrevious()
     {
-        if (LocalPlayer is not { } player || LocalNowPlaying == null) return;
+        if (LocalPlayer is not { } player || LocalNowPlaying == null || LocalRadio) return;
         if (!_localStopped && player.Position.TotalMilliseconds > LocalRestartMs)
         {
             player.Seek(TimeSpan.Zero);
@@ -442,13 +457,15 @@ sealed partial class WiimController
     {
         _localLoad++;
         _localStopped = true;
+        _localRadioPaused = false;
         _localPlayer?.Stop();
+        StopLocalRelay();
         NotifyLocalPlayer();
     }
 
     internal void LocalSeek(int seconds)
     {
-        if (!LocalPlayerActive) return;
+        if (!LocalPlayerActive || LocalRadio) return;
         _localPlayer?.Seek(TimeSpan.FromSeconds(seconds));
         NotifyLocalPlayer();
     }
@@ -515,6 +532,7 @@ sealed partial class WiimController
 
     private void DisposeLocalPlayer()
     {
+        StopLocalRelay();
         _localPlayer?.Dispose();
         _localPlayer = null;
     }

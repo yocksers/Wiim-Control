@@ -44,9 +44,11 @@ sealed partial class WiimController
                 if (!quiet) _lblInputsStatus.Text = "Loading…";
                 var scenesTask = window._owner.GetInputScenesAsync(ip);
                 var namesTask = window._owner.ReadInputNamesAsync(ip);
+                var connectionsTask = window._owner.GetInputConnectionsAsync(ip);
                 var page = await window._owner.GetInputsPageAsync(ip);
                 var scenes = await scenesTask;
                 var names = await namesTask;
+                var connections = await connectionsTask;
                 if (version != _inputsVersion) return;
                 _lblInputsStatus.Text = page.Reachable ? string.Empty : "Not reachable";
                 var cards = new List<Control>();
@@ -54,6 +56,7 @@ sealed partial class WiimController
                 else
                 {
                     if (page.Inputs is { Count: > 0 } inputs) cards.Add(BuildInputsCard(ip, inputs));
+                    if (connections != null && BuildConnectionsCard(ip, connections) is { } connectionsCard) cards.Add(connectionsCard);
                     if (names != null && page.Inputs is { Count: > 0 } namedInputs) cards.Add(BuildInputNamesCard(ip, namedInputs));
                     if (scenes != null && page.Inputs is { Count: > 0 } sceneInputs) cards.Add(BuildInputScenesCard(ip, scenes, sceneInputs));
                     if (page.Options is { } options && BuildInputSettingsCard(ip, options, page.Inputs) is { } settingsCard) cards.Add(settingsCard);

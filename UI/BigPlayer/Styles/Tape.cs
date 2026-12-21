@@ -25,30 +25,14 @@ sealed partial class WiimController
         private readonly Canvas _npCassette = new() { Width = CassetteWidth, Height = CassetteHeight };
         private TapeReels? _npCassetteReels;
 
-        private sealed class Spinner
+        private sealed class Spinner(double size, double degreesPerSecond)
         {
-            private readonly double _size;
-            private readonly FrameTimer _timer = new() { Capped = true };
             private float _angle;
             private DateTime _start;
             private bool _running;
-            private double _speed;
+            private double _speed = degreesPerSecond;
 
-            public Spinner(double size, double degreesPerSecond)
-            {
-                _size = size;
-                _speed = degreesPerSecond;
-                Target = new Panel { Width = size, Height = size };
-                _timer.Host = Target;
-                _timer.Tick += (_, _) =>
-                {
-                    if (ElementComposition.GetElementVisual(Target) is { } visual) visual.RotationAngle = Turned();
-                };
-            }
-
-            public Panel Target { get; }
-
-            private float Turned() => (float)((_angle + (DateTime.UtcNow - _start).TotalSeconds * _speed * Math.PI / 180) % (2 * Math.PI));
+            public Panel Target { get; } = new() { Width = size, Height = size };
 
             public double Speed
             {
@@ -62,16 +46,28 @@ sealed partial class WiimController
                 }
             }
 
+            public void Forget()
+            {
+                if (_running) _angle = (float)((_angle + (DateTime.UtcNow - _start).TotalSeconds * _speed * Math.PI / 180) % (2 * Math.PI));
+                _running = false;
+            }
+
             public void Run(bool spin)
             {
                 if (spin == _running || ElementComposition.GetElementVisual(Target) is not { } visual) return;
-                if (_running) _angle = Turned();
+                if (_running) _angle = (float)((_angle + (DateTime.UtcNow - _start).TotalSeconds * _speed * Math.PI / 180) % (2 * Math.PI));
                 _running = spin;
-                visual.CenterPoint = new Vector3D(_size / 2, _size / 2, 0);
+                visual.CenterPoint = new Vector3D(size / 2, size / 2, 0);
+                visual.StopAnimation("RotationAngle");
                 visual.RotationAngle = _angle;
+                if (!spin) return;
                 _start = DateTime.UtcNow;
-                if (spin) _timer.Start();
-                else _timer.Stop();
+                var animation = visual.Compositor.CreateScalarKeyFrameAnimation();
+                animation.InsertKeyFrame(0, _angle, new LinearEasing());
+                animation.InsertKeyFrame(1, _angle + (_speed < 0 ? -MathF.Tau : MathF.Tau), new LinearEasing());
+                animation.Duration = TimeSpan.FromSeconds(360 / Math.Abs(_speed));
+                animation.IterationBehavior = AnimationIterationBehavior.Forever;
+                visual.StartAnimation("RotationAngle", animation);
             }
         }
 
@@ -130,6 +126,11 @@ sealed partial class WiimController
             public void Run(bool spin)
             {
                 foreach (var spinner in _spinners) spinner.Run(spin);
+            }
+
+            public void Forget()
+            {
+                foreach (var spinner in _spinners) spinner.Forget();
             }
         }
 

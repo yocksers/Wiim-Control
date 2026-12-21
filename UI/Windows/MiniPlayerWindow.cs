@@ -369,7 +369,7 @@ sealed partial class WiimController
 
             _compactText.Children.AddRange([_compactInfo, _compactControls]);
             _compactProgress.ColumnDefinitions.AddRange([_progressDone, _progressLeft]);
-            _compactProgress.Children.Add(new Border { Background = Brushes.White });
+            _compactProgress.Children.Add(new Border { Background = Palette.Accent });
             var compactGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto") };
             compactGrid.Children.Add(new Panel
             {

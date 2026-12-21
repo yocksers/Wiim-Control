@@ -70,7 +70,7 @@ sealed partial class WiimController
 
     internal static bool HasOpticalOutResolution(string? statusEx)
     {
-        string project = JsonField(statusEx, "project") ?? string.Empty;
+        string project = ProjectOf(statusEx) ?? string.Empty;
         if (project.Length == 0 || HasNoDigitalOut(project)) return false;
         if (IsWiimUltraProject(project)) return true;
         bool hiFiSrc = Version.TryParse(JsonField(statusEx, "HiFiSRC_version"), out var src) && src >= new Version(1, 0);
@@ -80,7 +80,7 @@ sealed partial class WiimController
 
     internal static bool HasCoaxOutResolution(string? statusEx, string? soundCards)
     {
-        string project = JsonField(statusEx, "project") ?? string.Empty;
+        string project = ProjectOf(statusEx) ?? string.Empty;
         if (project.Length == 0 || HasNoDigitalOut(project) || IsWiimMini(project)) return false;
         if (IsWiimUltraProject(project)) return true;
         var modes = ParseOutputModes(soundCards).Modes;

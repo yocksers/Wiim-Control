@@ -22,7 +22,7 @@ sealed partial class WiimController
         {
             Width = AnalyzerWidth, Height = VuSingleHeight, CornerRadius = new CornerRadius(16), IsVisible = false
         };
-        private readonly FrameTimer _npVuTimer = new() { Capped = true };
+        private readonly FrameTimer _npVuTimer = new();
         private const int VuWindow = 1024;
         private IAudioSamples? _npVuLevels;
         private readonly float[] _npVuSamples = new float[VuWindow];

@@ -46,7 +46,28 @@ sealed partial class WiimController
             case "screen_config":
                 Settle($"{ip}|screen", () => _settingsWindow?.OnScreenChanged(ip));
                 break;
+            case "volume_change_rejected" when Prop(body, "reason").ToString() == "volume_jump":
+                VolumeJumpBlocked(ip, int.TryParse(Prop(body, "currentVolume").ToString(), out int kept) ? kept : null);
+                break;
         }
+    }
+
+    private const int VolumeNoticeMs = 4000;
+
+    private void VolumeJumpBlocked(string ip, int? kept)
+    {
+        if (kept is int stays && ip == _cachedIp && _cachedVolume != null) _cachedVolume = stays;
+        if ((kept ?? (ip == _cachedIp ? _cachedVolume : null)) is int volume)
+        {
+            string notice = ip == _deviceIp ? Loc.T("Sudden volume increase blocked") : Loc.F("{0}: sudden volume increase blocked", DeviceNameOf(ip));
+            bool muted = ip == _cachedIp && _cachedMuted == true;
+            Dispatcher.UIThread.Post(() =>
+            {
+                _osd ??= new VolumeOsdWindow();
+                _osd.ShowVolumeNotice(volume, muted, notice, _osdCorner, Math.Max(_osdDurationMs, VolumeNoticeMs), _osdScalePercent / 100.0);
+            });
+        }
+        Dispatcher.UIThread.Post(() => _settingsWindow?.OnVolumeRejected(ip, kept));
     }
 
     private void EqualizerChangedBehindPage(string ip) =>

@@ -40,6 +40,10 @@ sealed partial class WiimController
             };
             double right = PolaroidFrameLeft + PolaroidBorder + StageCover, top = PolaroidFrameTop + PolaroidBorder;
             _npStage.Children.Add(Place(_npSnapshot, right - 4 - SnapshotWidth / 2, top + 8 - SnapshotHeight / 2));
+            _npSnapshot.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == IsVisibleProperty) PlaceStationLogo();
+            };
         }
 
         private Task SetPolaroidArtistPhoto(bool show)

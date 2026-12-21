@@ -117,7 +117,7 @@ sealed partial class WiimController
 
             private void ShowLocalProblem(string message) => _lblLibraryStatus.Text = message;
 
-            private async Task<bool> ComputerCanPlayAsync(MediaServer server)
+            public async Task<bool> ComputerCanPlayAsync(MediaServer server)
             {
                 if (!server.IsLyrion && !server.IsRoon) return true;
                 await Dialogs.MessageAsync(window, $"Music from {server.Name} plays through {(server.IsRoon ? "Roon" : "Lyrion")}, so it can't play on this " +

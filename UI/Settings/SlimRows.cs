@@ -155,9 +155,10 @@ sealed partial class WiimController
             actions.Children.Add(bigPlayer);
             var (more, _) = IconPill(Icons.More, "More for this device");
             more.Classes.Add("flat");
-            more.Click += (_, _) =>
+            more.Click += async (_, _) =>
             {
                 var choices = DeviceMenu(d, active, locked);
+                choices.InsertRange(0, await SoundModeChoicesAsync(d.Ip, locked));
                 if (abilities.Grouping)
                     choices.Insert(0, new DropdownChoice("Link devices…", false, !locked, () => ShowLinkDevicesAsync(d.Ip)));
                 ShowDropdown(more, choices);

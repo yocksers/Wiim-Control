@@ -144,6 +144,15 @@ sealed partial class WiimController
             }
             rows.Add(buttons);
             rows.Add(Muted("Applying takes a few seconds. The center and surround devices stop what they're playing and follow the front device."));
+            if (state.Members.Count > 0 && state.Active)
+            {
+                var speakers = new List<(string Ip, string Name)>();
+                if (state.Devices.FirstOrDefault(d => d.Ip == frontIp) is { } front) speakers.Add((front.Ip, front.Name));
+                speakers.AddRange(state.Members.Select(m => state.Devices.FirstOrDefault(d => SameDeviceId(d.Uuid, m.Uuid)))
+                    .OfType<HomeTheaterDevice>().DistinctBy(d => d.Ip).Select(d => (d.Ip, d.Name)));
+                rows.Add(new TextBlock { Text = "Connection check", Classes = { "heading" }, Margin = new Avalonia.Thickness(0, 12, 0, 0) });
+                rows.Add(ConnectionCheckSection(frontIp, speakers, bar: false));
+            }
             return rows;
         }
 

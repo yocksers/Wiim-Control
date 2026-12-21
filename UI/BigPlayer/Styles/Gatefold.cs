@@ -20,7 +20,7 @@ sealed partial class WiimController
             BoxShadow = BoxShadows.Parse("0 12 48 0 #E0000000"), RenderTransformOrigin = new RelativePoint(0, 0.5, RelativeUnit.Relative)
         };
         private readonly Rotate3DTransform _npGatefoldOpen = new() { Depth = 1800 };
-        private readonly FrameTimer _npGatefoldTimer = new() { Capped = true };
+        private readonly FrameTimer _npGatefoldTimer = new();
         private readonly StackPanel _npTrackRows = new();
         private readonly ScrollViewer _npTrackScroll = new();
         private readonly TextBlock _npTrackCount = new() { FontSize = 14, Foreground = new SolidColorBrush(Color.Parse("#8CFFFFFF")), VerticalAlignment = VerticalAlignment.Bottom };

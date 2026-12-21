@@ -23,7 +23,12 @@ sealed partial class WiimController
         "get_cec_volume_step", "get_remote_volume_step", "get_ui_config", "get_ui_wallpaper_list", "getbtstatus", "multiroom:getSlaveList",
         "multiroom:get_source_cache_time", "multiroom:getnamegrouplist", "multiroom:subwooferGetPairInfo",
         "getAudioOutputVrmsSupportList:{\"ver\":\"1.1\"}", "getAudioOutputVrms:AUDIO_OUTPUT_AUX_MODE",
-        "getAudioOutputVrms:" + HeadphoneOutputMode, "getAuxVoltageSupportList", "getOutputVoltage"
+        "getAudioOutputVrms:" + HeadphoneOutputMode, "getAuxVoltageSupportList", "getOutputVoltage",
+        "getFeatureCapbility", "EQGetSoundMode:{}", "EQGetVoiceLevel:{}", "get_soundeffect:dap", "EQGetLoudness:{}", "getChannelMode",
+        "getHdmiArcState", "getTotalAudioInsertState", "getAudioInputStreamState", "getAutoSenseStatus", "getPlayModeVolumeEnable",
+        "get_bt_latency", "getTriggeroutStatus", "triggerOnByRebootGet", "multiroom:ConfigGet:leadtime", "multiroom:GetNameGroupPingSuggestion",
+        "multiroom:GetNameGroupPingTestResult", "GetSyncPlayExtraDelay", "getRoutineCapability", "getTidalMQAOnOff", "GetAmazonHD",
+        "getAvsMusicHDEnable", "getEndTrackEnable", "getVolumeAdjustUvmeterFlag", "Cast:GetRegisterStatus", "getSmartDNSEnable"
     ];
 
     private static readonly HashSet<string> PersonalKeys = new(StringComparer.OrdinalIgnoreCase)
@@ -31,7 +36,7 @@ sealed partial class WiimController
         "title", "subtitle", "artist", "album", "trackid", "uri", "url", "albumarturi", "picurl", "pic_url", "art", "ip", "ipv4", "ipv6", "eth0", "eth1", "apcli0",
         "wlan0", "gateway", "dns", "server", "host", "hostname", "connected_server", "default_server", "target_server", "discover_list",
         "password", "psk", "pass", "key", "token", "email", "account", "user", "username", "devicename", "groupname", "group_name",
-        "friendlyname", "bt_name", "hostname", "language", "date", "time"
+        "friendlyname", "bt_name", "hostname", "language", "date", "time", "devname"
     };
 
     private static readonly string[] PersonalKeyParts = ["mac", "uuid", "ssid", "timezone"];
@@ -39,7 +44,7 @@ sealed partial class WiimController
     private static readonly HashSet<string> CommandsWithPersonalNames = new(StringComparer.OrdinalIgnoreCase)
     {
         "getbtstatus", "multiroom:getSlaveList", "multiroom:getnamegrouplist", "multiroom:subwooferGetPairInfo", "audio_cast:get_speaker_list",
-        "getPresetInfo", "getAllRoutines", "getModeRename"
+        "getPresetInfo", "getAllRoutines", "getModeRename", "multiroom:GetNameGroupPingTestResult"
     };
 
     private static readonly HashSet<string> CommandsWithPersonalValues = new(StringComparer.OrdinalIgnoreCase) { "getModeRename" };

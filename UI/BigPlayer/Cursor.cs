@@ -42,7 +42,7 @@ sealed partial class WiimController
         private void HideNowPlayingCursor()
         {
             _npCursorTimer.Stop();
-            if (!NowPlayingFullScreen || _npBrightnessFlyout.IsOpen || _npLyricsDelayFlyout.IsOpen || _npVuSensitivityFlyout.IsOpen) return;
+            if (!NowPlayingFullScreen || NowPlayingSettingsOpen || _npLyricsDelayFlyout.IsOpen || _npVuSensitivityFlyout.IsOpen) return;
             _npCursorShield.IsVisible = true;
         }
     }

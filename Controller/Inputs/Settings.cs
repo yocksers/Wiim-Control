@@ -5,10 +5,12 @@ namespace WiimControl;
 
 sealed record PreGain(int Mode, string Name, double Gain);
 
+sealed record AutoSenseInput(string Mode, bool On);
+
 sealed record InputSettings(bool? PreGainEnabled, List<PreGain> PreGains, double MinGain, double MaxGain,
     bool? OpticalAutoSense, bool? HdmiAutoSense, bool? LineInAutoSense, int? TvRemoteStep, bool? HdmiAudioOnly, bool? TvSpeakers,
     bool? StandbySourceEnabled, string? StandbySource, bool? PerSourceVolume, int? LineInRate = null, int? LineInBits = null,
-    bool? ReduceNoise = null, int? BluetoothLatency = null);
+    bool? ReduceNoise = null, int? BluetoothLatency = null, List<AutoSenseInput>? AutoSense = null);
 
 sealed partial class WiimController
 {
@@ -18,6 +20,7 @@ sealed partial class WiimController
         var optical = SendToDeviceAsync(ip, "getSpdifAutoSenseEnable");
         var hdmi = SendToDeviceAsync(ip, "getHDMIAutoSenseEnable");
         var lineIn = SendToDeviceAsync(ip, "getAuxAutoSenseEnable");
+        var features = GetDeviceFeaturesAsync(ip, statusEx);
         var tvStep = SendToDeviceAsync(ip, "get_cec_volume_step");
         var tvPower = SendToDeviceAsync(ip, "getCecPowerCtrl");
         var tvSpeakers = SendToDeviceAsync(ip, "getNonHDMIModeSwitchSpkCtrl");
@@ -28,8 +31,9 @@ sealed partial class WiimController
         var inputCards = SendToDeviceAsync(ip, "getInputModeSupportList");
         var perSourceVolume = SendToDeviceAsync(ip, "getPlayModeVolumeEnable");
         var btLatency = SendToDeviceAsync(ip, "get_bt_latency");
-        await Task.WhenAll(gain, optical, hdmi, lineIn, tvStep, tvPower, tvSpeakers, standbyOn, standbySource, lineInCap, reduceNoise, inputCards,
-                perSourceVolume, btLatency)
+        var autoSense = SendToDeviceAsync(ip, "getAutoSenseStatus");
+        await Task.WhenAll(features, gain, optical, hdmi, lineIn, tvStep, tvPower, tvSpeakers, standbyOn, standbySource, lineInCap, reduceNoise, inputCards,
+                perSourceVolume, btLatency, autoSense)
             .ConfigureAwait(false);
 
         bool? gainEnabled = null;
@@ -58,16 +62,32 @@ sealed partial class WiimController
         if (source is null || source.Length == 0 || source.Contains("unknown", StringComparison.OrdinalIgnoreCase) || source.Contains('{')) source = null;
         return new InputSettings(gainEnabled, gains, min, max,
             ParseFlag(optical.Result), ParseFlag(hdmi.Result), ParseFlag(lineIn.Result),
-            int.TryParse(JsonField(tvStep.Result, "cec_volume_step"), out int step) ? step : null,
+            Allows(features.Result, FeatureCecVolumeStep) && int.TryParse(JsonField(tvStep.Result, "cec_volume_step"), out int step) ? step : null,
             ParseFlag(tvPower.Result) is { } power ? !power : null,
             ParseFlag(tvSpeakers.Result),
             ParseFlag(standbyOn.Result), source,
             ParseFlag(perSourceVolume.Result),
             lineInResolution && lineInCap.Result?.Trim().Split(':') is [var rate, ..] && int.TryParse(rate, out int r) ? r : null,
             lineInResolution && lineInCap.Result?.Trim().Split(':') is [_, var depth, ..] && int.TryParse(depth, out int d) ? d : null,
-            HasReduceNoise(inputCards.Result, JsonField(statusEx, "project")) ? ParseFlag(reduceNoise.Result) : null,
+            HasReduceNoise(inputCards.Result, ProjectOf(statusEx)) ? ParseFlag(reduceNoise.Result) : null,
             int.TryParse(btLatency.Result?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int latency) && latency is > 0 and <= 10000
-                ? latency : null);
+                ? latency : null,
+            ParseAutoSense(autoSense.Result));
+    }
+
+    internal static List<AutoSenseInput>? ParseAutoSense(string? json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json ?? string.Empty);
+            if (doc.RootElement.ValueKind != JsonValueKind.Array) return null;
+            var list = doc.RootElement.EnumerateArray()
+                .Where(e => e.ValueKind == JsonValueKind.Object && Prop(e, "inputModeName").ToString().Length > 0)
+                .Select(e => new AutoSenseInput(Prop(e, "inputModeName").ToString(), Prop(e, "autosenseEnable").ToString() == "1"))
+                .ToList();
+            return list.Count > 0 ? list : null;
+        }
+        catch (JsonException) { return null; }
     }
 
     internal static bool HasReduceNoise(string? inputModeList, string? project)
@@ -101,7 +121,7 @@ sealed partial class WiimController
             }
             catch (JsonException) { return false; }
         }
-        string project = JsonField(statusEx, "project") ?? string.Empty;
+        string project = ProjectOf(statusEx) ?? string.Empty;
         return LineInResolutionProjects.Any(name => project.Contains(name, StringComparison.Ordinal)) || LineInResolutionProjectIds.Contains(project);
     }
 
@@ -129,8 +149,15 @@ sealed partial class WiimController
         return CommandSucceeded(await SendToDeviceAsync(ip, "setPlayModeGainConfig:" + JsonSerializer.Serialize(body)).ConfigureAwait(false));
     }
 
-    internal async Task<bool> SetAutoSenseAsync(string ip, string input, bool on)
+    internal async Task<bool> SetAutoSenseAsync(string ip, string input, bool on, bool combined)
     {
+        if (combined)
+        {
+            var body = new System.Text.Json.Nodes.JsonArray(new System.Text.Json.Nodes.JsonObject { ["setAutosenseMode"] = input, ["autosenseEnable"] = on ? 1 : 0 });
+            if (!CommandSucceeded(await SendToDeviceAsync(ip, "setInputmodeAutoSense:" + body.ToJsonString()).ConfigureAwait(false))) return false;
+            return ParseAutoSense(await SendToDeviceAsync(ip, "getAutoSenseStatus").ConfigureAwait(false))?
+                .Any(a => a.Mode.Equals(input, StringComparison.OrdinalIgnoreCase) && a.On == on) == true;
+        }
         string command = input switch { "optical" => "setSpdifAutoSenseEnable", "HDMI" => "setHDMIAutoSenseEnable", _ => "setAuxAutoSenseEnable" };
         return CommandSucceeded(await SendToDeviceAsync(ip, $"{command}:{(on ? 1 : 0)}").ConfigureAwait(false));
     }

@@ -1,5 +1,7 @@
 #if WINDOWS
+using System.Runtime.InteropServices.WindowsRuntime;
 using Windows.Media.Core;
+using Windows.Media.MediaProperties;
 using Windows.Media.Playback;
 
 namespace WiimControl;
@@ -53,6 +55,42 @@ sealed class WindowsLocalPlayer : ILocalPlayer
     public void Open(Uri url) => SetSource(MediaSource.CreateFromUri(url));
 
     public void Open(Stream stream, string contentType) => SetSource(MediaSource.CreateFromStream(stream.AsRandomAccessStream(), contentType));
+
+    public bool PlaysLiveFrames => true;
+
+    public async Task<bool> OpenLiveAsync(LiveAudioStream audio, string contentType)
+    {
+        if (!AudioFrameReader.Handles(contentType, out bool aac)) return false;
+        var reader = new AudioFrameReader(audio, aac);
+        if (await reader.NextAsync() is not { } first) return false;
+        var properties = aac
+            ? AudioEncodingProperties.CreateAacAdts((uint)first.SampleRate, (uint)first.Channels, (uint)first.Bitrate)
+            : AudioEncodingProperties.CreateMp3((uint)first.SampleRate, (uint)first.Channels, (uint)first.Bitrate);
+        var stream = new MediaStreamSource(new AudioStreamDescriptor(properties)) { CanSeek = false, BufferTime = TimeSpan.Zero };
+        AudioFrame? waiting = first;
+        long played = 0;
+        stream.SampleRequested += async (_, e) =>
+        {
+            var deferral = e.Request.GetDeferral();
+            try
+            {
+                var frame = waiting ?? await reader.NextAsync();
+                waiting = null;
+                if (frame == null) return;
+                var sample = MediaStreamSample.CreateFromBuffer(frame.Data.AsBuffer(), TimeSpan.FromSeconds((double)played / frame.SampleRate));
+                sample.Duration = TimeSpan.FromSeconds((double)frame.Samples / frame.SampleRate);
+                played += frame.Samples;
+                e.Request.Sample = sample;
+            }
+            catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException or InvalidOperationException) { }
+            finally
+            {
+                deferral.Complete();
+            }
+        };
+        SetSource(MediaSource.CreateFromMediaStreamSource(stream));
+        return true;
+    }
 
     private void SetSource(MediaSource? source)
     {

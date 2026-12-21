@@ -16,6 +16,7 @@ sealed partial class WiimController
             statusEx = await SendToDeviceAsync(ip, "getStatusEx").ConfigureAwait(false);
         }
         if (statusEx == null) return null;
+        var features = GetDeviceFeaturesAsync(ip, statusEx);
         var led = SendToDeviceAsync(ip, "LED_SWITCH_GET");
         var volumeLight = SendToDeviceAsync(ip, "VOL_LED_SWITCH_GET");
         var buttons = SendToDeviceAsync(ip, "Button_Enable_GET");
@@ -28,7 +29,8 @@ sealed partial class WiimController
         var autoUpdate = SendToDeviceAsync(ip, "getMVRemoteAutoOTAEnable");
         var trigger = SendToDeviceAsync(ip, "getTriggeroutStatus");
         var triggerReboot = SendToDeviceAsync(ip, "triggerOnByRebootGet");
-        await Task.WhenAll(led, volumeLight, buttons, screen, screenUi, wallpapers, alarms, network, prompts, autoUpdate, trigger, triggerReboot).ConfigureAwait(false);
+        await Task.WhenAll(features, led, volumeLight, buttons, screen, screenUi, wallpapers, alarms, network, prompts, autoUpdate, trigger, triggerReboot).ConfigureAwait(false);
+        var has = features.Result;
         var remoteTask = remote ? SendToDeviceAsync(ip, "getblehidstatus") : Task.FromResult<string?>(null);
         var remoteStepTask = remote ? SendToDeviceAsync(ip, "get_remote_volume_step") : Task.FromResult<string?>(null);
         var tvStepTask = remote ? SendToDeviceAsync(ip, "get_cec_volume_step") : Task.FromResult<string?>(null);
@@ -42,8 +44,8 @@ sealed partial class WiimController
             int.TryParse(JsonField(statusEx, "max_volume"), out int max) ? max : null,
             null,
             null,
-            ParseInt(led.Result) is { } l ? l == 1 : null,
-            ParseInt(buttons.Result) is { } b ? b == 0 : null,
+            Allows(has, FeatureStatusLight) && ParseInt(led.Result) is { } l ? l == 1 : null,
+            Allows(has, FeatureTouchControls) && ParseInt(buttons.Result) is { } b ? b == 0 : null,
             null,
             null,
             [],
@@ -51,7 +53,7 @@ sealed partial class WiimController
             null,
             ParseScreen(screen.Result),
             null,
-            ParseScreen(screen.Result) == null ? ParseInt(volumeLight.Result) : null,
+            ParseScreen(screen.Result) == null && Allows(has, FeatureVolumeIndicator) ? ParseInt(volumeLight.Result) : null,
             screenUi.Result,
             wallpapers.Result,
             ParseDeviceInfo(statusEx),
@@ -73,7 +75,7 @@ sealed partial class WiimController
             PromptLanguage: promptLanguage.Current,
             PromptLanguages: promptLanguage.Languages,
             Remote: ParseRemoteStatus(remoteTask.Result),
-            TvRemoteVolumeStep: int.TryParse(JsonField(tvStepTask.Result, "cec_volume_step"), out int tvStep) ? tvStep : null,
+            TvRemoteVolumeStep: Allows(has, FeatureCecVolumeStep) && int.TryParse(JsonField(tvStepTask.Result, "cec_volume_step"), out int tvStep) ? tvStep : null,
             TriggerOn: ParseFlag(trigger.Result),
             TriggerOnReboot: ParseFlag(triggerReboot.Result));
     }
@@ -129,26 +131,29 @@ sealed partial class WiimController
         var channel = GetChannelModeAsync(ip);
         var loudness = GetLoudnessAsync(ip);
         var soundCards = SendToDeviceAsync(ip, "getSoundCardModeSupportList");
-        await Task.WhenAll(statusEx, balance, fade, buttonStep, headroom, channel, loudness, soundCards).ConfigureAwait(false);
+        var features = GetDeviceFeaturesAsync(ip);
+        await Task.WhenAll(statusEx, balance, fade, buttonStep, headroom, channel, loudness, soundCards, features).ConfigureAwait(false);
         if (statusEx.Result == null) return null;
-        bool? virtualX = HasVirtualX(JsonField(statusEx.Result, "project"))
+        var has = features.Result;
+        bool channelShown = Allows(has, FeatureAudioChannel) && !(has != null && IsWiimBar(ProjectOf(statusEx.Result)));
+        bool? virtualX = HasVirtualX(ProjectOf(statusEx.Result))
             ? ParseVirtualX(await SendToDeviceAsync(ip, "get_virtualx_enable").ConfigureAwait(false))
             : null;
 
         return new AmpSettings(
-            int.TryParse(JsonField(statusEx.Result, "max_volume"), out int max) ? max : null,
-            ParseDouble(balance.Result),
-            JsonField(fade.Result, "FadeFeature") is { } f ? f == "1" : null,
+            Allows(has, FeatureVolumeLimit) && int.TryParse(JsonField(statusEx.Result, "max_volume"), out int max) ? max : null,
+            Allows(has, FeatureVolumeBalance) ? ParseDouble(balance.Result) : null,
+            Allows(has, FeatureFadeEffects) && JsonField(fade.Result, "FadeFeature") is { } f ? f == "1" : null,
             null, null, null, null, [], null, null, null, null, null, null, null, null, null,
-            ButtonVolumeStep: int.TryParse(JsonField(buttonStep.Result, "button_volume_step"), out int bs) ? bs : null,
+            ButtonVolumeStep: Allows(has, FeatureButtonVolumeStep) && int.TryParse(JsonField(buttonStep.Result, "button_volume_step"), out int bs) ? bs : null,
             AutoHeadroom: JsonField(headroom.Result, "Mode") is { } headroomMode ? headroomMode.Equals("Auto", StringComparison.OrdinalIgnoreCase) : null,
             HeadroomGain: double.TryParse(JsonField(headroom.Result, "Gain"), NumberStyles.Float, CultureInfo.InvariantCulture, out double headroomGain)
                 ? headroomGain : null,
-            Channel: channel.Result.Channel,
+            Channel: channelShown ? channel.Result.Channel : null,
             MonoChannel: channel.Result.Mono,
             Loudness: loudness.Result,
             VirtualX: virtualX,
-            FixedVolume: FixedVolumeSetting(statusEx.Result, soundCards.Result));
+            FixedVolume: Allows(has, FeatureFixedVolume) ? FixedVolumeSetting(statusEx.Result, soundCards.Result) : null);
     }
 
     internal static bool HasVirtualX(string? project) => IsWiimBar(project);
@@ -256,7 +261,7 @@ sealed partial class WiimController
         var wiimSubs = GetPairedSubsAsync(ip);
         await Task.WhenAll(statusEx, sub, highPass, wiimSubs).ConfigureAwait(false);
         if (statusEx.Result == null) return (false, null, null, null, false);
-        string? project = JsonField(statusEx.Result, "project");
+        string? project = ProjectOf(statusEx.Result);
         bool wired = HasSubwooferOutput(project);
         var info = ParseSubwoofer(sub.Result, wired);
         var paired = IsWiimSub(project) ? null : wiimSubs.Result;

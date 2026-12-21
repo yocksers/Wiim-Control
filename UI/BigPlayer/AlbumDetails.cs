@@ -22,17 +22,34 @@ sealed partial class WiimController
         private static readonly IBrush AlbumDetailsNames = new SolidColorBrush(Color.Parse("#E0FFFFFF"));
 
         private readonly StackPanel _npAlbumRows = new();
+        private static readonly Thickness AlbumDetailsBoxPadding = new(22, 14);
+        private readonly Border _npAlbumBackdrop = new() { VerticalAlignment = VerticalAlignment.Top, CornerRadius = new CornerRadius(18) };
         private Border? _npAlbumBox;
         private string _npAlbumKey = string.Empty;
         private DeviceStatus? _npAlbumStatus;
         private int _npAlbumVersion;
 
-        private Border AlbumDetailsBox() => _npAlbumBox ??= new Border
+        private Border AlbumDetailsBox()
         {
-            Height = AlbumDetailsHeight, Margin = new Thickness(0, 28, 0, 0), ClipToBounds = true, IsVisible = false, Opacity = 0,
-            Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = AlbumDetailsFade }],
-            Child = _npAlbumRows
-        };
+            if (_npAlbumBox != null) return _npAlbumBox;
+            _npAlbumBackdrop.Child = _npAlbumRows;
+            _npAlbumBox = new Border
+            {
+                Height = AlbumDetailsHeight, Margin = new Thickness(0, 28, 0, 0), ClipToBounds = true, IsVisible = false, Opacity = 0,
+                Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = AlbumDetailsFade }],
+                Child = _npAlbumBackdrop
+            };
+            ApplyAlbumDetailsBackdrop();
+            return _npAlbumBox;
+        }
+
+        private void ApplyAlbumDetailsBackdrop()
+        {
+            bool on = _owner.NowPlayingTextBackdrop;
+            _npAlbumBackdrop.Background = on ? LyricsPanelBackground : null;
+            _npAlbumBackdrop.Padding = on ? AlbumDetailsBoxPadding : default;
+            if (_npAlbumBox != null) _npAlbumBox.Height = AlbumDetailsHeight + (on ? AlbumDetailsBoxPadding.Top + AlbumDetailsBoxPadding.Bottom : 0);
+        }
 
         private bool AlbumDetailsWanted =>
             _owner.NowPlayingAlbumDetails && _owner.NowPlayingTextShown && IsSplit(NpStyle) && _npOverlay.IsVisible;
@@ -114,7 +131,8 @@ sealed partial class WiimController
         private void ShowAlbumDetails(AlbumDetails details)
         {
             _npAlbumRows.Children.Clear();
-            _npAlbumRows.Children.Add(new Rectangle { Height = 1, Fill = new SolidColorBrush(Color.Parse("#40FFFFFF")), Margin = new Thickness(0, 0, 0, 16) });
+            if (!_owner.NowPlayingTextBackdrop)
+                _npAlbumRows.Children.Add(new Rectangle { Height = 1, Fill = new SolidColorBrush(Color.Parse("#40FFFFFF")), Margin = new Thickness(0, 0, 0, 16) });
             foreach (string line in AlbumDetailLines(details))
                 _npAlbumRows.Children.Add(new TextBlock
                 {

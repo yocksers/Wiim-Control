@@ -16,7 +16,7 @@ sealed class FlipDigit : Control
     private static readonly IPen Seam = new Pen(new SolidColorBrush(Color.Parse("#0A0A0A")), 3);
     private static readonly Typeface Face = new(FontFamily.Default, FontStyle.Normal, FontWeight.Bold);
 
-    private readonly FrameTimer _timer = new() { Capped = true };
+    private readonly FrameTimer _timer = new();
     private string _shown = string.Empty;
     private string _previous = string.Empty;
     private DateTime _flipStart = DateTime.MinValue;

@@ -21,12 +21,34 @@ sealed partial class WiimController
             private Control? _recentPage;
             private bool _recentPlaying;
             private int _recentVersion;
+            private static readonly object ThisComputer = new();
+            private bool _fillingDevices;
 
-            public void FillDevices() => window.FillAmpCombo(_cboRecentAmp, AnyOtherDevice);
+            private bool OnComputer => (_cboRecentAmp.SelectedItem as ComboBoxItem)?.Tag == ThisComputer;
+
+            public void FillDevices()
+            {
+                _fillingDevices = true;
+                try
+                {
+                    window.FillAmpCombo(_cboRecentAmp, AnyOtherDevice);
+                    if (LocalPlayerSupported)
+                    {
+                        var item = ComboItem(ThisComputer, "This computer");
+                        _cboRecentAmp.Items.Add(item);
+                        if (window._owner.RecentOnComputer || _cboRecentAmp.SelectedIndex < 0) _cboRecentAmp.SelectedItem = item;
+                    }
+                }
+                finally { _fillingDevices = false; }
+            }
 
             public Control Build()
             {
                 ToolTip.SetTip(_cboRecentAmp, "The device to play on");
+                _cboRecentAmp.SelectionChanged += (_, _) =>
+                {
+                    if (!_fillingDevices) window._owner.RecentOnComputer = OnComputer;
+                };
                 var clear = Pill("Clear");
                 clear.Click += async (_, _) =>
                 {
@@ -36,7 +58,7 @@ sealed partial class WiimController
                 var body = new StackPanel { Children = { _recentRows } };
                 var host = PlayerBarHost(body);
                 var page = window.Page("Recent", _lblRecentStatus, [_cboRecentAmp, clear], host, scroll: false);
-                window.HookPlayerBar(page, host, _cboRecentAmp);
+                window.HookPlayerBar(page, host, _cboRecentAmp, () => OnComputer);
                 _recentPage = page;
                 page.PropertyChanged += (_, e) =>
                 {
@@ -150,7 +172,8 @@ sealed partial class WiimController
             private async Task PlayRecentAsync(RecentItem item)
             {
                 if (_recentPlaying) return;
-                if (AmpOf(_cboRecentAmp) is not { } ip)
+                string? ip = OnComputer ? null : AmpOf(_cboRecentAmp);
+                if (!OnComputer && ip == null)
                 {
                     await Dialogs.MessageAsync(window, "Add a WiiM device on the Devices page first.", window._scale);
                     return;
@@ -158,7 +181,13 @@ sealed partial class WiimController
                 _recentPlaying = true;
                 try
                 {
-                    if (item.Station is { } station) await PlayRecentStationAsync(ip, station);
+                    if (ip == null)
+                    {
+                        if (item.Station is { } here) PlayRecentStationHere(here);
+                        else if (item.Library is { } library && await window._library.ComputerCanPlayAsync(RecentServer(library)))
+                            await PlayRecentLibraryAsync(null, item, library);
+                    }
+                    else if (item.Station is { } station) await PlayRecentStationAsync(ip, station);
                     else if (item.Library is { IsRoon: true } roon) await PlayRecentRoonAsync(ip, item, roon);
                     else if (item.Library is { } library) await PlayRecentLibraryAsync(ip, item, library);
                 }
@@ -187,11 +216,26 @@ sealed partial class WiimController
                 if (window.IsVisible) await window.RefreshDeviceStatusesAsync();
             }
 
-            private async Task PlayRecentLibraryAsync(string ip, RecentItem item, RecentLibrary library)
+            private void PlayRecentStationHere(RadioStation station)
+            {
+                if (!window._owner.PlayStationLocally(station))
+                {
+                    _lblRecentStatus.Text = string.Empty;
+                    _ = Dialogs.MessageAsync(window, "This computer couldn't start the station.", window._scale);
+                    return;
+                }
+                window._owner.AddRecent(new RecentItem(station.Name, station.Detail, station.ArtUrl, DateTime.Now, station, null));
+                _lblRecentStatus.Text = $"Playing {station.Name} on this computer";
+            }
+
+            private static MediaServer RecentServer(RecentLibrary library) =>
+                new(library.ServerName, library.ServerUdn, library.ServerUrl, string.Empty, IsLyrion: library.IsLyrion, IsRoon: library.IsRoon,
+                    IsShare: library.IsShare, IsEmbyJellyfin: library.IsEmbyJellyfin, IsPlex: library.IsPlex);
+
+            private async Task PlayRecentLibraryAsync(string? ip, RecentItem item, RecentLibrary library)
             {
                 _lblRecentStatus.Text = $"Loading {item.Title}…";
-                var server = new MediaServer(library.ServerName, library.ServerUdn, library.ServerUrl, string.Empty, IsLyrion: library.IsLyrion,
-                    IsShare: library.IsShare, IsEmbyJellyfin: library.IsEmbyJellyfin, IsPlex: library.IsPlex);
+                var server = RecentServer(library);
                 var collected = await window._library.CollectFolderTracksAsync(server, library.FolderId, library.FolderIndex);
                 if (collected == null && library.IsShare && await window._library.AskSharedFolderLoginAsync(server))
                     collected = await window._library.CollectFolderTracksAsync(server, library.FolderId, library.FolderIndex);
@@ -220,8 +264,9 @@ sealed partial class WiimController
                         : $"{item.Title} has no tracks any more.", window._scale);
                     return;
                 }
-                await window._library.PlayLibraryTracksAsync(ip, new LibraryPage.PlaySource(server, library.FolderId, item.Title, library.FolderIndex, item.ArtUrl),
-                    c.Tracks, c.Start, _lblRecentStatus);
+                var source = new LibraryPage.PlaySource(server, library.FolderId, item.Title, library.FolderIndex, item.ArtUrl);
+                if (ip == null) await window._library.PlayOnComputerAsync(source, c.Tracks, c.Start, _lblRecentStatus);
+                else await window._library.PlayLibraryTracksAsync(ip, source, c.Tracks, c.Start, _lblRecentStatus);
             }
 
             private async Task PlayRecentRoonAsync(string ip, RecentItem item, RecentLibrary library)

@@ -191,9 +191,9 @@ sealed partial class WiimController
                 var holidays = new ToggleSwitch { IsChecked = window._owner.MascotHolidays };
                 holidays.IsCheckedChanged += (_, _) => window._owner.MascotHolidays = holidays.IsChecked == true;
                 cards.Children.Add(Card("Holidays",
-                    ToggleRow("Celebrate holidays in the Mascot style", holidays),
-                    Muted("From 1 to 30 December the mascot in the big player wears a Santa hat and snow falls. On 31 December it wears a " +
-                          "party hat and sets off fireworks.")));
+                    ToggleRow("Celebrate holidays in the Mr. Speaksy style", holidays),
+                    Muted("From 1 to 30 December Mr. Speaksy wears a Santa hat in the big player and snow falls. On 31 December Mr. Speaksy " +
+                          "wears a party hat and sets off fireworks.")));
                 var miniAuto = new ToggleSwitch { IsChecked = window._owner.MiniPlayerAuto };
                 miniAuto.IsCheckedChanged += (_, _) => window._owner.MiniPlayerAuto = miniAuto.IsChecked == true;
                 var miniOnTop = new ToggleSwitch { IsChecked = window._owner.MiniPlayerOnTop };

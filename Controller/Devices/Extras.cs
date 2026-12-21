@@ -170,7 +170,7 @@ sealed partial class WiimController
 
     internal static string RadioServiceName(string vendor)
     {
-        string key = vendor.Replace(" ", string.Empty).Replace("_", string.Empty).Replace(".", string.Empty).Replace("-", string.Empty).Trim();
+        string key = ServiceKey(vendor);
         if (RadioServices.TryGetValue(key, out var known)) return known;
         if (key.Equals("linkplayradio", StringComparison.OrdinalIgnoreCase) || key.Equals("customradio", StringComparison.OrdinalIgnoreCase)) return InternetRadioName;
         return IsRadioVendor(vendor) && VendorName(vendor) is { Length: > 0 } name ? name : InternetRadioName;
@@ -182,7 +182,21 @@ sealed partial class WiimController
         [ShareSourceName] = "Network"
     };
 
-    internal static string SourceLabel(string source) => VendorName(source) is { Length: > 0 } name ? name : source;
+    private static readonly Dictionary<string, string> PresetSources = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["linkplayradio"] = "BBC Radio", ["customradio"] = InternetRadioName
+    };
+
+    private static string ServiceKey(string text) =>
+        text.Replace(" ", string.Empty).Replace("_", string.Empty).Replace(".", string.Empty).Replace("-", string.Empty).Trim();
+
+    internal static string SourceLabel(string source)
+    {
+        string key = ServiceKey(source);
+        if (PresetSources.TryGetValue(key, out var preset)) return preset;
+        if (RadioServices.TryGetValue(key, out var radio)) return radio;
+        return VendorName(source) is { Length: > 0 } name ? name : source;
+    }
 
     internal static string VendorName(string vendor)
     {
@@ -214,8 +228,46 @@ sealed partial class WiimController
         ["WiiM_Bar_CN"] = "WiiM Bar",
         ["WiiM_Bar_Demo"] = "WiiM Bar",
         ["WiiM_Sub_Pro"] = "WiiM Sub Pro",
-        ["WiiM_SUB"] = "WiiM Sub Pro"
+        ["AudioPro_A10MKII_WiiM"] = "Audio Pro A10 MkII",
+        ["AudioPro_A10MKII_W"] = "Audio Pro A10 MkII W",
+        ["AudioPro_A10MKII"] = "Audio Pro A10 MkII",
+        ["AudioPro_C10MKII_WiiM"] = "Audio Pro C10 MkII",
+        ["AudioPro_C10MKII_W"] = "Audio Pro C10 MkII W",
+        ["AudioPro_C10MKII"] = "Audio Pro C10 MkII",
+        ["WiiM_SUB"] = "WiiM Sub Pro",
+        ["WiiM_Sound_Lite"] = "WiiM Sound Lite",
+        ["WiiM_SoundLite_Demo"] = "WiiM Sound Lite",
+        ["WiiM_Sound_Lite_CN"] = "WiiM Sound Lite",
+        ["WiiM_Sound_Lite_V2"] = "WiiM Sound Lite",
+        ["WiiM_Ultra_X"] = "WiiM Ultra X",
+        ["WiiM_Ultimate"] = "WiiM Ultimate",
+        ["WiiM_Light"] = "WiiM Light",
+        ["AudioPro_A15_W"] = "Audio Pro A15 W",
+        ["AudioPro_A28_W"] = "Audio Pro A28 W",
+        ["AudioPro_A38_W"] = "Audio Pro A38 W",
+        ["AudioPro_A48_W"] = "Audio Pro A48 W",
+        ["AudioPro_C5_W"] = "Audio Pro C5 W",
+        ["AudioPro_C20_W"] = "Audio Pro C20 W",
+        ["AudioPro_D2_W"] = "Audio Pro D-2 W",
+        ["Stream_Box_E"] = "Stream Box E",
+        ["Wireless_Box_E"] = "Wireless Box E"
     };
+
+    private static readonly Dictionary<string, string> ProjectCodes = new()
+    {
+        ["106"] = "WiiM_Light", ["143"] = "WiiM_Pro_with_gc4a", ["200"] = "WiiM_Sound_Lite_V2", ["208"] = "WiiM_Pro_Plus", ["216"] = "WiiM_AMP",
+        ["220"] = "WiiM_Ultra", ["221"] = "WiiM_CI_MOD_S", ["222"] = "WiiM_CI_MOD_A80", ["223"] = "WiiM_Amp_Pro", ["225"] = "AudioPro_A10MKII_WiiM",
+        ["226"] = "AudioPro_C10MKII_WiiM", ["227"] = "WiiM_Amp_4layer", ["228"] = "Stream_Box_E", ["229"] = "Wireless_Box_E", ["232"] = "WiiM_Amp_Ultra",
+        ["233"] = "WiiM_Sub_Pro", ["234"] = "AudioPro_C5_W", ["235"] = "AudioPro_A28_W", ["236"] = "AudioPro_A38_W", ["237"] = "AudioPro_A48_W",
+        ["238"] = "AudioPro_C20_W", ["240"] = "WiiM_Sound", ["241"] = "AudioPro_A15_W", ["242"] = "AudioPro_D2_W", ["243"] = "AudioPro_A10MKII_W",
+        ["244"] = "AudioPro_C10MKII_W", ["245"] = "WiiM_Bar", ["247"] = "WiiM_Sound_Lite", ["248"] = "WiiM_Ultra_X", ["253"] = "WiiM_Bar",
+        ["254"] = "WiiM_Sound_Lite", ["257"] = "WiiM_Ultra"
+    };
+
+    internal static string? ProjectOf(string? statusEx) => JsonField(statusEx, "project") is { } project ? CanonicalProject(project) : null;
+
+    internal static string CanonicalProject(string? project) =>
+        project != null && ProjectCodes.TryGetValue(project.Trim(), out var named) ? named : project ?? string.Empty;
 
     private static readonly string[] SubwooferProjects = ["WiiM_Amp", "WiiM_AMP", "WiiM_Ultra", "WiiM_CI_AMP", "WiiM_CI_MOD_A80"];
 
@@ -224,7 +276,7 @@ sealed partial class WiimController
 
     private static readonly string[] ProjectSuffixes = ["_4layer", "_with_gc4a"];
 
-    internal static bool IsKnownProject(string project) => ModelNames.ContainsKey(project);
+    internal static bool IsKnownProject(string project) => ModelNames.ContainsKey(CanonicalProject(project));
 
     internal static string CleanMac(string mac)
     {
@@ -251,6 +303,7 @@ sealed partial class WiimController
 
     internal static string ModelName(string project)
     {
+        project = CanonicalProject(project);
         if (ModelNames.TryGetValue(project, out var name)) return name;
         string trimmed = project;
         foreach (var suffix in ProjectSuffixes)

@@ -11,9 +11,7 @@ sealed partial class WiimController
     {
         private const string LocalPlayerKey = "this computer";
 
-        private sealed record LocalPlayerControls(TextBlock Title, TextBlock Artist, PathIcon PlayPauseIcon, Button Shuffle, PathIcon ShuffleIcon,
-            Button Repeat, PathIcon RepeatIcon, Button Previous, Button PlayPause, Button Next, Grid PositionRow, LevelSlider Position,
-            TextBlock Elapsed, TextBlock Total, VolumeControls Volume, ArtworkView Art);
+        private sealed record LocalPlayerControls(PlayerBar Bar, VolumeControls Volume);
 
         private LocalPlayerControls? _localControls;
         private bool _localHooked;
@@ -46,25 +44,18 @@ sealed partial class WiimController
 
         private Control BuildLocalPlayer()
         {
-            var (shuffle, shuffleIcon) = BarButton(Icons.Shuffle, "Shuffle");
-            var (previous, _) = BarButton(Icons.Previous, "Previous");
-            var (playPause, playPauseIcon) = BarPlayButton();
-            var (next, _) = BarButton(Icons.Next, "Next");
-            var (repeat, repeatIcon) = BarButton(Icons.Repeat, "Repeat");
-            shuffle.Click += (_, _) => _owner.ToggleLocalShuffle();
-            repeat.Click += (_, _) => _owner.CycleLocalRepeat();
-            previous.Click += (_, _) => _owner.LocalPrevious();
-            playPause.Click += (_, _) => _owner.LocalPlayPause();
-            next.Click += (_, _) => _owner.LocalNext();
-
-            var title = new ScrollingText { FontWeight = FontWeight.SemiBold };
-            var artist = new ScrollingText { Classes = { "muted", "small" } }.HideWhenEmpty();
-
-            var positionRow = BuildPositionRow(seconds =>
+            var bar = new PlayerBar(seconds =>
             {
                 _owner.LocalSeek(seconds);
                 return Task.CompletedTask;
-            }, out var position, out var elapsed, out var total);
+            });
+            bar.Art.PlaceholderIcon = Icons.Music;
+            bar.Queue.IsVisible = false;
+            bar.Shuffle.Click += (_, _) => _owner.ToggleLocalShuffle();
+            bar.Repeat.Click += (_, _) => _owner.CycleLocalRepeat();
+            bar.Previous.Click += (_, _) => _owner.LocalPrevious();
+            bar.PlayPause.Click += (_, _) => _owner.LocalPlayPause();
+            bar.Next.Click += (_, _) => _owner.LocalNext();
 
             var (mute, muteIcon) = IconButton(Icons.Volume);
             var slider = new LevelSlider { VerticalAlignment = VerticalAlignment.Center, WheelChangesValue = false };
@@ -76,19 +67,16 @@ sealed partial class WiimController
             };
             mute.Click += (_, _) => _owner.ToggleLocalMute();
             var volume = new VolumeControls(slider, value, mute, muteIcon);
-            var volumeRow = BarVolume(volume, "Volume on this computer");
-
-            var art = new ArtworkView { PlaceholderIcon = Icons.Music };
-            _localControls = new LocalPlayerControls(title, artist, playPauseIcon, shuffle, shuffleIcon, repeat, repeatIcon, previous, playPause, next,
-                positionRow, position, elapsed, total, volume, art);
-            return PlayerBarLayout(art, title, artist, new StackPanel { Children = { shuffle, previous, playPause, next, repeat } }, positionRow, volumeRow);
+            bar.Volumes.Children.Add(BarVolume(volume, "Volume on this computer"));
+            _localControls = new LocalPlayerControls(bar, volume);
+            return bar.Root;
         }
 
         private async Task LoadLocalArtAsync(ArtworkView view, string url)
         {
             var bitmap = await _owner.LoadThumbnailAsync(url, (int)(LibraryArtSize * 2), () => view.ImageUrl == url);
             if (bitmap == null) return;
-            if (view.ImageUrl != url || _localControls?.Art != view)
+            if (view.ImageUrl != url || _localControls?.Bar.Art != view)
             {
                 bitmap.Dispose();
                 return;
@@ -99,40 +87,29 @@ sealed partial class WiimController
         private void ApplyLocalPlayer()
         {
             if (_localControls is not { } c) return;
+            var bar = c.Bar;
             var track = _owner.LocalNowPlaying;
-            var shown = _owner.LocalStatus();
-            c.Title.Text = track == null ? "Nothing playing" : shown.Title;
+            var shown = _owner.WithOnlineArtwork(_owner.LocalStatus());
+            bar.Title.Text = track == null ? "Nothing playing" : shown.Title;
             string artUrl = track == null ? string.Empty : shown.ArtUrl;
-            if (artUrl != c.Art.ImageUrl)
+            if (artUrl != bar.Art.ImageUrl)
             {
-                c.Art.ImageUrl = artUrl;
-                var old = c.Art.Bitmap;
-                c.Art.Bitmap = null;
+                bar.Art.ImageUrl = artUrl;
+                var old = bar.Art.Bitmap;
+                bar.Art.Bitmap = null;
                 old?.Dispose();
-                if (artUrl.Length > 0) _ = LoadLocalArtAsync(c.Art, artUrl);
+                if (artUrl.Length > 0) _ = LoadLocalArtAsync(bar.Art, artUrl);
             }
-            c.Artist.Text = track == null ? "Pick music above to play it on this computer"
+            bar.ArtistSource.Text = track == null ? Loc.T("Pick music above to play it on this computer")
                 : string.Join("  ·  ", new[] { shown.Artist, shown.Album }.Where(t => t.Length > 0));
-            ToolTip.SetTip(c.Title, track == null ? null : shown.Title);
-            Icons.SetPlayPause(c.PlayPauseIcon, _owner.LocalPlaying);
-            c.PlayPause.IsEnabled = c.Previous.IsEnabled = c.Next.IsEnabled = track != null;
-
-            bool shuffle = _owner.LocalShuffle;
-            int repeat = _owner.LocalRepeat;
-            SetActive(c.ShuffleIcon, shuffle);
-            SetActive(c.RepeatIcon, repeat > 0);
-            c.RepeatIcon.Data = repeat == 1 ? Icons.RepeatOnce : Icons.Repeat;
-            ToolTip.SetTip(c.Shuffle, shuffle ? "Shuffle is on" : "Shuffle is off");
-            ToolTip.SetTip(c.Repeat, repeat switch { 1 => "Repeat one", 2 => "Repeat all", _ => "Repeat is off" });
-
-            int durationMs = _owner.LocalDurationMs;
-            c.PositionRow.IsVisible = _owner.LocalPlayerActive && durationMs > 0;
-            if (c.PositionRow.IsVisible)
-            {
-                c.Position.Maximum = Math.Max(1, durationMs / 1000);
-                c.Total.Text = FormatTime(durationMs / 1000);
-                ShowLocalPosition(c);
-            }
+            bar.Device = track == null ? string.Empty : Loc.T(LocalName);
+            bar.Quality.Text = track == null ? string.Empty : _owner.NowPlayingTexts(shown, LocalIp, false).Detail;
+            ToolTip.SetTip(bar.Title, track == null ? null : shown.Title);
+            bar.ShowPlaying(_owner.LocalPlaying, track != null);
+            bar.PlayPause.IsEnabled = bar.Previous.IsEnabled = bar.Next.IsEnabled = track != null;
+            bar.ShowShuffle(_owner.LocalShuffle);
+            bar.ShowRepeat(_owner.LocalRepeat);
+            bar.ShowProgress(_owner.LocalPositionMs, _owner.LocalPlayerActive ? _owner.LocalDurationMs : 0);
 
             _localVolumeUpdating = true;
             if (!c.Volume.Slider.IsDragging) c.Volume.Slider.Value = _owner.LocalVolume;
@@ -142,19 +119,10 @@ sealed partial class WiimController
             ToolTip.SetTip(c.Volume.Mute, _owner.LocalMuted ? "Unmute" : "Mute");
         }
 
-        private void ShowLocalPosition(LocalPlayerControls c)
-        {
-            if (c.Position.IsDragging) return;
-            int seconds = Math.Clamp(_owner.LocalPositionMs / 1000, 0, c.Position.Maximum);
-            c.Position.Value = seconds;
-            c.Elapsed.Text = FormatTime(seconds);
-        }
-
         private void AdvanceLocalPlayer()
         {
             if (_localControls is not { } c || !_owner.LocalPlaying) return;
-            if (!c.PositionRow.IsVisible && _owner.LocalDurationMs > 0) ApplyLocalPlayer();
-            else ShowLocalPosition(c);
+            c.Bar.ShowProgress(_owner.LocalPositionMs, _owner.LocalPlayerActive ? _owner.LocalDurationMs : 0);
         }
     }
 }

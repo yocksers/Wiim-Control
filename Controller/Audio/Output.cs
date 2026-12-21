@@ -206,7 +206,7 @@ sealed partial class WiimController
 
     internal static bool? FixedVolumeSetting(string? statusEx, string? soundCards)
     {
-        if (IsAmpProject(JsonField(statusEx, "project"))) return null;
+        if (IsAmpProject(ProjectOf(statusEx))) return null;
         var modes = ParseOutputModes(soundCards).Modes;
         bool speakersOnly = modes is { Count: > 0 } && modes.All(m => m == SpeakerMode);
         return speakersOnly ? null : FixedVolumeOf(statusEx);

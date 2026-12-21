@@ -189,10 +189,23 @@ sealed partial class WiimController
         return ok;
     }
 
+    private ComputerTrack? ComputerTrackShownOn(DeviceStatus status)
+    {
+        if (!(status.StreamFromComputer || ShowsComputerPlayback(status.Mode)) || _computerTrack is not { } track) return null;
+        if (InputOfMode(status.Mode) == "bluetooth" && !ThisComputer.Names.Contains(status.BluetoothName, StringComparer.OrdinalIgnoreCase)) return null;
+        return track;
+    }
+
+    internal string? ComputerAppShownOn(DeviceStatus status)
+    {
+        if (ComputerTrackShownOn(status) is not { } track) return null;
+        string app = track.Key.Split('\n')[0];
+        return app == LocalIp ? null : app;
+    }
+
     internal DeviceStatus WithComputerPlayback(DeviceStatus status)
     {
-        if (!(status.StreamFromComputer || ShowsComputerPlayback(status.Mode)) || _computerTrack is not { } track) return status;
-        if (InputOfMode(status.Mode) == "bluetooth" && !ThisComputer.Names.Contains(status.BluetoothName, StringComparer.OrdinalIgnoreCase)) return status;
+        if (ComputerTrackShownOn(status) is not { } track) return status;
         return status with
         {
             PlayState = track.Playing ? "play" : "pause", Title = track.Title, Artist = track.Artist, Album = track.Album,

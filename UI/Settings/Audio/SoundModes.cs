@@ -10,7 +10,7 @@ sealed partial class WiimController
         {
             private readonly Panel _soundModesHost = new();
 
-            private static readonly Dictionary<string, (string Name, string Description)> DolbyModeTexts = new(StringComparer.OrdinalIgnoreCase)
+            internal static readonly Dictionary<string, (string Name, string Description)> DolbyModeTexts = new(StringComparer.OrdinalIgnoreCase)
             {
                 ["off"] = ("Off", "Keep the original sound without applying Dolby audio processing."),
                 ["movie"] = ("Movie", "Delivers immersive sound and enhanced clarity for movies."),
@@ -28,7 +28,7 @@ sealed partial class WiimController
 
             private static readonly Dictionary<string, (string Name, string Description)> NoModeTexts = [];
 
-            private static string ModeName(string value)
+            internal static string ModeName(string value)
             {
                 string text = value.Replace('_', ' ').Trim();
                 return text.Length == 0 ? value : char.ToUpperInvariant(text[0]) + text[1..].ToLowerInvariant();

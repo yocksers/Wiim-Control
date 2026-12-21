@@ -131,19 +131,24 @@ static class Dialogs
         return ShowAsync(window, owner, () => answer);
     }
 
-    public static async Task<KnownDevice?> PickDeviceAsync(List<KnownDevice> devices, double scale = 1)
+    public static async Task<List<KnownDevice>?> PickDevicesAsync(List<KnownDevice> devices, double scale = 1)
     {
         if (devices.Count == 0)
         {
             var ip = await PromptAsync(null, "No Wiim devices found automatically.\nEnter your WiiM device's IP address:", string.Empty, scale);
-            return string.IsNullOrWhiteSpace(ip) ? null : new KnownDevice("WiiM device", ip, string.Empty);
+            return string.IsNullOrWhiteSpace(ip) ? null : [new KnownDevice("WiiM device", ip, string.Empty)];
         }
 
-        KnownDevice? answer = null;
+        List<KnownDevice>? answer = null;
         bool manual = false;
-        var list = new ListBox { Width = 360, Height = 160, Margin = new Thickness(0, 10, 0, 0), Background = Palette.Input };
-        foreach (var d in devices) list.Items.Add($"{d.Name} ({d.Ip})");
-        list.SelectedIndex = 0;
+        var boxes = devices.Select(d => new CheckBox { Content = $"{d.Name} ({d.Ip})", IsChecked = true, Margin = new Thickness(8, 2) }).ToList();
+        var items = new StackPanel();
+        foreach (var box in boxes) items.Children.Add(box);
+        var list = new Border
+        {
+            Width = 360, MaxHeight = 240, Margin = new Thickness(0, 10, 0, 0), Background = Palette.Input, CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(4), Child = new ScrollViewer { Content = items }
+        };
         var ok = DialogButton("OK", accent: true);
         var enterManually = DialogButton("Enter manually");
         var cancel = DialogButton("Cancel");
@@ -155,14 +160,20 @@ static class Dialogs
         right.Margin = new Thickness(0);
         Grid.SetColumn(right, 1);
         buttons.Children.Add(right);
-        var window = NewDialog(scale, new StackPanel { Children = { Message("Select your Wiim device:"), list, buttons } });
-        ok.Click += (_, _) => { if (list.SelectedIndex >= 0) answer = devices[list.SelectedIndex]; window.Close(); };
+        var window = NewDialog(scale, new StackPanel { Children = { Message("Select your Wiim devices:"), list, buttons } });
+        ok.Click += (_, _) =>
+        {
+            var chosen = devices.Where((_, i) => boxes[i].IsChecked == true).ToList();
+            if (chosen.Count == 0) return;
+            answer = chosen;
+            window.Close();
+        };
         enterManually.Click += (_, _) => { manual = true; window.Close(); };
         cancel.Click += (_, _) => window.Close();
         await ShowAsync(window, null, () => true);
 
         if (!manual) return answer;
         var manualIp = await PromptAsync(null, "Enter your WiiM device's IP address:", string.Empty, scale);
-        return string.IsNullOrWhiteSpace(manualIp) ? null : new KnownDevice("WiiM device", manualIp, string.Empty);
+        return string.IsNullOrWhiteSpace(manualIp) ? null : [new KnownDevice("WiiM device", manualIp, string.Empty)];
     }
 }

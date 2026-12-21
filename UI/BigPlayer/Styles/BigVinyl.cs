@@ -33,6 +33,9 @@ sealed partial class WiimController
         private bool _npPartsText;
         private bool _npPartsBar;
         private bool _npPartsTextUnder;
+        private bool _npPartsTextBackdrop;
+        private readonly StackPanel _npTextBoxPanel = new();
+        private readonly Border _npTextBox = new() { Padding = new Thickness(22, 14), CornerRadius = new CornerRadius(18), Background = LyricsPanelBackground };
 
         private void BuildBigVinyl()
         {
@@ -111,8 +114,10 @@ sealed partial class WiimController
             bool text = _owner.NowPlayingTextShown && NpStyle is not (NowPlayingStyle.Polaroid or NowPlayingStyle.Pixel);
             bool textUnder = _owner.NowPlayingTextUnder && CanPlaceControlsUnder(NpStyle);
             bool bar = _owner.NowPlayingPlayerBar;
+            bool backdrop = _owner.NowPlayingTextBackdrop;
             if (layout == _npPartsLayout && controls == _npPartsControls && under == _npPartsUnder && text == _npPartsText && textUnder == _npPartsTextUnder &&
-                bar == _npPartsBar) return;
+                bar == _npPartsBar && backdrop == _npPartsTextBackdrop) return;
+            _npPartsTextBackdrop = backdrop;
             _npPartsBar = bar;
             _npPartsLayout = layout;
             _npPartsControls = controls;
@@ -120,9 +125,17 @@ sealed partial class WiimController
             _npPartsText = text;
             _npPartsTextUnder = textUnder;
             Control[] info = !text ? [] : bar ? [p.Title, p.Artist] : [p.Title, p.Artist, p.DetailRow];
-            foreach (var part in new Control[] { p.Title, p.Artist, p.DetailRow, p.PositionRow, p.ButtonBar, p.Shuffle, p.Previous, p.PlayPause, p.Next, p.Repeat, p.VolumeRow, _npVuButtons, _npVuSpacer })
+            foreach (var part in new Control[] { p.Title, p.Artist, p.DetailRow, p.PositionRow, p.ButtonBar, p.Shuffle, p.Previous, p.PlayPause, p.Next, p.Repeat, p.VolumeRow, _npVuButtons, _npVuSpacer, _npTextBox, _npInlineRow })
                 Detach(part);
+            _npInlineRow.Children.Clear();
             bool centred = layout == NowPlayingStyle.BigVinyl;
+            if (backdrop && info.Length > 0)
+            {
+                _npTextBoxPanel.Children.AddRange(info);
+                _npTextBox.Child = _npTextBoxPanel;
+                _npTextBox.HorizontalAlignment = centred ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
+                info = [_npTextBox];
+            }
             p.Title.TextAlignment = p.Artist.TextAlignment = centred ? TextAlignment.Center : TextAlignment.Left;
             p.DetailRow.HorizontalAlignment = centred ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
             if (layout == NowPlayingStyle.BigVinyl)
@@ -136,31 +149,27 @@ sealed partial class WiimController
             else
             {
                 p.Buttons.Children.AddRange([p.Shuffle, _npVuSpacer, p.Previous, p.PlayPause, p.Next, _npVuButtons, p.Repeat]);
+                Control[] rows = controls == NowPlayingControlsStyle.Inline ? [p.PositionRow, InlineRow(p)]
+                    : controls == NowPlayingControlsStyle.Classic ? [p.PositionRow, p.ButtonBar, p.VolumeRow]
+                    : [p.ButtonBar, p.PositionRow, p.VolumeRow];
                 if (layout == NowPlayingStyle.StereoAnalyzer)
                 {
                     _npStereoInfo.Children.AddRange(info);
-                    _npStereoInfo.Children.AddRange(controls == NowPlayingControlsStyle.Classic
-                        ? [p.PositionRow, p.ButtonBar, p.VolumeRow]
-                        : [p.ButtonBar, p.PositionRow, p.VolumeRow]);
+                    _npStereoInfo.Children.AddRange(rows);
                 }
                 else if (layout == NowPlayingStyle.VuMeters)
                 {
                     _npVuBottom.Children.AddRange(info);
-                    _npVuBottom.Children.AddRange(controls == NowPlayingControlsStyle.Classic
-                        ? [p.PositionRow, p.ButtonBar, p.VolumeRow]
-                        : [p.ButtonBar, p.PositionRow, p.VolumeRow]);
+                    _npVuBottom.Children.AddRange(rows);
                 }
                 else if (layout == NowPlayingStyle.Split)
                 {
                     _npSplitText.Children.AddRange(info);
-                    _npSplitRows.Children.AddRange(controls == NowPlayingControlsStyle.Classic
-                        ? [p.PositionRow, p.ButtonBar, p.VolumeRow]
-                        : [p.ButtonBar, p.PositionRow, p.VolumeRow]);
+                    _npSplitRows.Children.AddRange(rows);
                 }
                 else
                 {
                     (textUnder ? _npUnderPanel : p.Panel).Children.AddRange(info);
-                    Control[] rows = controls == NowPlayingControlsStyle.Classic ? [p.PositionRow, p.ButtonBar, p.VolumeRow] : [p.ButtonBar, p.PositionRow, p.VolumeRow];
                     (under ? _npUnderPanel : p.Panel).Children.AddRange(rows);
                 }
             }
@@ -176,6 +185,8 @@ sealed partial class WiimController
             _npBigButtons.Children.Clear();
             while (_npBigBottom.Children.Count > 1) _npBigBottom.Children.RemoveAt(1);
             _npUnderPanel.Children.Clear();
+            _npTextBoxPanel.Children.Clear();
+            Detach(_npTextBox);
             _npVuBottom.Children.Clear();
             _npStereoInfo.Children.Clear();
             _npSplitText.Children.Clear();
