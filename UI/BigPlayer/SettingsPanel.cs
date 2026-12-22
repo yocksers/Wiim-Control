@@ -141,7 +141,7 @@ sealed partial class WiimController
             bool bar = _owner.NowPlayingPlayerBar;
             bool controls = _owner.NowPlayingControlsShown || bar;
             bool under = _owner.NowPlayingControlsUnder && movable;
-            bool ownText = style is NowPlayingStyle.Polaroid or NowPlayingStyle.Pixel;
+            bool ownText = OwnText(style);
 
             body.Add(SettingsSection("Controls"));
             body.Add(SettingsSwitch("Show controls", controls, on => SetNowPlayingControls(on, null)));
@@ -152,7 +152,7 @@ sealed partial class WiimController
                         ("Under the artwork", !bar && under, async () => { await SetNowPlayingControls(true, null); await SetControlsUnder(true); }),
                         ("Player bar", bar, SetNowPlayingPlayerBar))
                     : Segments(("In the player", !bar, () => SetNowPlayingControls(true, null)), ("Player bar", bar, SetNowPlayingPlayerBar)));
-                if (!bar && style != NowPlayingStyle.Pixel)
+                if (!bar && !OwnControls(style))
                 {
                     body.Add(SettingsLabel("Look"));
                     var looks = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), RowDefinitions = new RowDefinitions("Auto,Auto") };
@@ -211,7 +211,7 @@ sealed partial class WiimController
             }
             if (_owner.NowPlayingCornerClock && !splitFlip) body.Add(HoursSegments());
 
-            if (style is NowPlayingStyle.Pixel or NowPlayingStyle.Polaroid || IsSplit(style) || HasChannelChoice(style))
+            if (style is NowPlayingStyle.Pixel or NowPlayingStyle.Polaroid or NowPlayingStyle.Nixie || IsSplit(style) || HasChannelChoice(style))
             {
                 body.Add(SettingsSection(StyleName(style)));
                 if (HasChannelChoice(style))
@@ -221,6 +221,11 @@ sealed partial class WiimController
                     body.Add(Segments(("Combined", !stereo, () => SetStyleChannels(false)), ("Left and right", stereo, () => SetStyleChannels(true))));
                 }
                 if (style == NowPlayingStyle.Pixel) body.Add(SettingsSwitch("Pixelated artwork", _owner.PixelArtwork, SetPixelArtwork));
+                if (style == NowPlayingStyle.Nixie)
+                {
+                    body.Add(SettingsLabel("Clock"));
+                    body.Add(HoursSegments());
+                }
                 if (style == NowPlayingStyle.Polaroid) body.Add(SettingsSwitch("Artist photo", _owner.PolaroidArtistPhoto, SetPolaroidArtistPhoto));
                 if (IsSplit(style))
                 {

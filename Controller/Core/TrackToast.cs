@@ -40,17 +40,20 @@ sealed partial class WiimController
     private void NoteTrack(string ip, DeviceStatus? status)
     {
         if (status == null) return;
-        string key = TrackKey(status);
+        var shown = WithComputerPlayback(status);
+        bool playing = shown.IsPlaying && shown.Title.Trim().Length > 0;
+        string key = TrackKey(shown);
         bool known = _lastTracks.TryGetValue(ip, out var previous);
+        if (known && !playing) return;
         _lastTracks[ip] = key;
-        if (!known || previous == key || !_trackToasts || ip != PlaybackTarget || !status.IsPlaying || status.Title.Trim().Length == 0) return;
-        _ = ShowTrackToastAsync(ip, status);
+        if (!known || previous == key || !_trackToasts || ip != PlaybackTarget) return;
+        _ = ShowTrackToastAsync(ip, shown);
     }
 
     private async Task PreviewTrackToastAsync()
     {
         string target = PlaybackTarget;
-        var status = await GetDeviceStatusAsync(target);
+        var status = await GetDeviceStatusAsync(target) is { } read ? WithComputerPlayback(read) : null;
         if (status is { IsPlaying: true } && status.Title.Trim().Length > 0 && _trackToasts) await ShowTrackToastAsync(target, status);
     }
 

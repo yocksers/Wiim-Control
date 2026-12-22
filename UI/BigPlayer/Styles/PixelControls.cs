@@ -119,6 +119,12 @@ sealed partial class WiimController
                 row.Children.Add(blocks[i]);
             }
             var hit = new Border { Background = Brushes.Transparent, Child = row, Cursor = new Cursor(StandardCursorType.Hand), Padding = new Thickness(0, 6) };
+            HookDrag(hit, row, pick);
+            return hit;
+        }
+
+        private static void HookDrag(Border hit, Control row, Action<double, bool> pick)
+        {
             double Fraction(PointerEventArgs e) => Math.Clamp(e.GetPosition(row).X / Math.Max(1, row.Bounds.Width), 0, 1);
             bool dragging = false;
             hit.PointerPressed += (_, e) =>
@@ -141,7 +147,6 @@ sealed partial class WiimController
                 pick(Fraction(e), true);
             };
             hit.PointerCaptureLost += (_, _) => dragging = false;
-            return hit;
         }
 
         private void SeekPixel(double fraction, bool done)

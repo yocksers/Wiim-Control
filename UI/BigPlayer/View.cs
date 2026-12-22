@@ -146,6 +146,7 @@ sealed partial class WiimController
             }
             BuildPolaroid();
             BuildPixel();
+            BuildNixie();
 
             var close = Pill("✕  Close");
             _npCloseButton = close;
@@ -199,6 +200,7 @@ sealed partial class WiimController
             Grid.SetRowSpan(_snowLayer, 2);
             _npOverlay.Children.Add(_npBackdropLayer);
             _npOverlay.Children.Add(_npPixelScanlines);
+            _npOverlay.Children.Add(_npNixieShade);
             _npStageFade.Children.Add(_npStageBox);
             _npOverlay.Children.Add(_npStageFade);
             _npOverlay.Children.Add(_snowLayer);
@@ -207,10 +209,10 @@ sealed partial class WiimController
             _npOverlay.Children.Add(BuildLyricsPanel());
             _npOverlay.Children.Add(BuildQueuePanel());
             _npOverlay.Children.Add(BuildCornerClock());
-            _npOverlay.Children.Add(BuildSettingsPanel());
             _npOverlay.Children.Add(_npTopBar);
             Grid.SetRow(_npPlayerBar, 1);
             _npOverlay.Children.Add(_npPlayerBar);
+            _npOverlay.Children.Add(BuildSettingsPanel());
             _npOverlay.Children.Add(BuildCursorShield());
 
             _npFadeTimer.Host = _npOverlay;
@@ -436,12 +438,17 @@ sealed partial class WiimController
             _npControls = new NowPlayingControls(art, title, artist, detail, playing, playPause, playPauseIcon, previous, next,
                 shuffle, shuffleIcon, repeat, repeatIcon, positionRow, position, elapsed, total);
             _npVolume = volume;
-            volume.Slider.ValueChanged += (_, _) => UpdatePixelVolume();
+            volume.Slider.ValueChanged += (_, _) =>
+            {
+                UpdatePixelVolume();
+                UpdateNixieVolume();
+            };
             volume.MuteIcon.PropertyChanged += (_, e) =>
             {
                 if (e.Property != PathIcon.DataProperty) return;
                 ApplyInlineMuteIcon();
                 UpdatePixelVolume(force: true);
+                UpdateNixieVolume(force: true);
             };
 
             if (art.Bitmap != null && art.ImageUrl.Length > 0) _ = ShowSharpArtworkAsync(art, art.ImageUrl, art.Bitmap, fade: false);

@@ -7,7 +7,7 @@ enum NowPlayingControlsStyle { Classic, Minimal, Glass, Inline }
 
 enum CoverFit { Fill, Whole, Stretch }
 
-enum NowPlayingStyle { Cover, Vinyl, BigVinyl, Cassette, Cd, Ambient, Split, Lyrics, Gatefold, Mascot, VuMeter, VuMeters, Analyzer, StereoAnalyzer, LedMatrix, Fire, Polaroid, Pixel }
+enum NowPlayingStyle { Cover, Vinyl, BigVinyl, Cassette, Cd, Ambient, Split, Lyrics, Gatefold, Mascot, VuMeter, VuMeters, Analyzer, StereoAnalyzer, LedMatrix, Fire, Polaroid, Pixel, Nixie }
 
 readonly record struct EqBand(int Index, string ParamName, int Value);
 

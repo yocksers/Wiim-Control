@@ -26,6 +26,7 @@ sealed partial class WiimController
             NowPlayingStyle.Fire => "Fire",
             NowPlayingStyle.Polaroid => "Polaroid board",
             NowPlayingStyle.Pixel => "Pixel art",
+            NowPlayingStyle.Nixie => "Nixie tubes",
             _ => "Cover only"
         };
 
@@ -62,6 +63,7 @@ sealed partial class WiimController
                 NowPlayingStyle.StereoAnalyzer => (StereoStageWidth, StereoStageHeight),
                 NowPlayingStyle.Polaroid => (PolaroidStageWidth, PolaroidStageHeight),
                 NowPlayingStyle.Pixel => (PixelStageWidth, PixelStageHeight),
+                NowPlayingStyle.Nixie => (NixieStageWidth, NixieStageHeight),
                 _ => (StageCover, StageCover)
             };
             _npStyleButton.Content = new StackPanel
@@ -88,6 +90,7 @@ sealed partial class WiimController
             ApplyStereoAnalyzerStyle(style == NowPlayingStyle.StereoAnalyzer);
             ApplyPolaroidStyle(style);
             ApplyPixelStyle(style);
+            ApplyNixieStyle(style);
             ApplyCornerClock();
             QueueSettingsRefresh();
             ApplyNowPlayingControls();
@@ -188,6 +191,7 @@ sealed partial class WiimController
             UpdateMascotTimer();
             UpdateVuMeters();
             UpdateAnalyzer();
+            UpdateNixieClockTimer();
         }
 
         private void UpdateTapePacks()
@@ -195,6 +199,7 @@ sealed partial class WiimController
             double progress = _npControls is { PositionRow.IsVisible: true } c ? (double)c.Position.Value / Math.Max(1, c.Position.Maximum) : 0.5;
             _npCassetteReels?.Wind(progress);
             UpdatePixelProgress();
+            UpdateNixieProgress();
         }
     }
 }

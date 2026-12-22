@@ -23,6 +23,10 @@ sealed partial class WiimController
             style is NowPlayingStyle.Cover or NowPlayingStyle.Vinyl or NowPlayingStyle.Cassette or NowPlayingStyle.Cd or NowPlayingStyle.Gatefold
                 or NowPlayingStyle.Mascot or NowPlayingStyle.Analyzer or NowPlayingStyle.VuMeter or NowPlayingStyle.LedMatrix or NowPlayingStyle.Fire;
 
+        private static bool OwnControls(NowPlayingStyle style) => style is NowPlayingStyle.Pixel or NowPlayingStyle.Nixie;
+
+        private static bool OwnText(NowPlayingStyle style) => style is NowPlayingStyle.Polaroid or NowPlayingStyle.Pixel or NowPlayingStyle.Nixie;
+
         private static string ControlsStyleName(NowPlayingControlsStyle style) => $"Style {(int)style + 1}";
 
         private Task SetControlsUnder(bool under)
@@ -67,10 +71,12 @@ sealed partial class WiimController
         {
             var style = NpStyle;
             bool movable = CanPlaceControlsUnder(style);
-            bool controls = NpControlsShown && style != NowPlayingStyle.Pixel, text = _owner.NowPlayingTextShown && style is not (NowPlayingStyle.Polaroid or NowPlayingStyle.Pixel);
+            bool controls = NpControlsShown && !OwnControls(style), text = _owner.NowPlayingTextShown && !OwnText(style);
             ApplyPolaroidCaption();
             ApplyPixelText();
             ApplyPixelControls();
+            ApplyNixieText();
+            ApplyNixieControls();
             bool controlsUnder = movable && _owner.NowPlayingControlsUnder, textUnder = movable && _owner.NowPlayingTextUnder;
             _npUnder.IsVisible = controls && controlsUnder || text && textUnder;
             if (_npControlCard != null)

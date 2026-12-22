@@ -804,6 +804,7 @@ sealed partial class WiimController
                 UpdateLyricsTrack(status);
                 UpdatePolaroidTrack(ip, status);
                 UpdatePixelTrack(status);
+                UpdateNixieTrack(status);
                 UpdateQueueTrack(status);
                 UpdateStationLogo(status);
                 UpdateGatefoldTrack(status);

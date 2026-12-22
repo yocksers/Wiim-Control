@@ -59,7 +59,7 @@ sealed partial class WiimController
     private async Task ReadComputerPlaybackAsync()
     {
         if (_computerReading) return;
-        if (_settingsWindow == null && _miniPlayers.Count == 0)
+        if (_settingsWindow == null && _miniPlayers.Count == 0 && !_trackToasts)
         {
             SetComputerTrack(null);
             return;
