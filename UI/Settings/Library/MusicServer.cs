@@ -184,7 +184,7 @@ sealed partial class WiimController
                 renamed();
                 _signInHeading.Text = source.SignInHeading;
                 _signInText.Text = source.SignInText;
-                _search.Watermark = source.SearchHint;
+                _search.PlaceholderText = source.SearchHint;
                 _off.IsVisible = !on;
                 _signIn.IsVisible = on && server == null;
                 _browser.IsVisible = on && server != null;
@@ -354,19 +354,19 @@ sealed partial class WiimController
                 header.Children.Add(Art(shown.ImageUrl, HeaderArt, shown.Kind == "artist", IconFor(shown.Kind), version));
                 var words = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(24, 0, 0, 0) };
                 words.Children.Add(new TextBlock { Text = KindName(shown.Kind), FontSize = 13 });
-                words.Children.Add(new TextBlock
+                words.Children.Add(new ContentText
                 {
                     Text = shown.Name, FontSize = 40, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap, MaxLines = 2,
                     TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 4, 0, 8)
                 });
                 if (detail.Info.Length > 0)
-                    words.Children.Add(new TextBlock { Text = detail.Info, Classes = { "muted" }, TextWrapping = TextWrapping.Wrap });
+                    words.Children.Add(new ContentText { Text = Loc.Detail(detail.Info), Classes = { "muted" }, TextWrapping = TextWrapping.Wrap });
                 Grid.SetColumn(words, 1);
                 header.Children.Add(words);
                 _results.Children.Add(header);
                 _results.Children.Add(ActionRow(server, shown, detail));
                 if (detail.Summary.Length > 0)
-                    _results.Children.Add(new TextBlock
+                    _results.Children.Add(new ContentText
                     {
                         Text = detail.Summary, Classes = { "muted" }, TextWrapping = TextWrapping.Wrap, MaxLines = 4, TextTrimming = TextTrimming.WordEllipsis,
                         MaxWidth = 900, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 24)

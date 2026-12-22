@@ -88,7 +88,7 @@ sealed partial class WiimController
 
                 var nameBox = new TextBox
                 {
-                    Width = FieldWidth, MaxLength = SceneNameLength, Watermark = "For example TV",
+                    Width = FieldWidth, MaxLength = SceneNameLength, PlaceholderText = "For example TV",
                     Text = set ? routine!["name"]?.ToString() ?? string.Empty : string.Empty
                 };
                 var content = new StackPanel { Width = 480, Spacing = 2 };

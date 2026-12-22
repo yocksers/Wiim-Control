@@ -207,7 +207,7 @@ sealed partial class WiimController
                 ShowNextUpArt(string.Empty);
                 return;
             }
-            _npNextTitle.Text = entry.Title.Length > 0 ? entry.Title : "(untitled)";
+            _npNextTitle.Text = entry.Title.Length > 0 ? entry.Title : Loc.T("(untitled)");
             _npNextArtist.Text = entry.Artist;
             _npNextArtist.IsVisible = entry.Artist.Length > 0;
             ToolTip.SetTip(_npNextCard, entry.Artist.Length > 0 ? $"{entry.Title} · {entry.Artist}" : entry.Title);

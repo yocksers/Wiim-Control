@@ -11,8 +11,8 @@ sealed partial class WiimController
         private sealed partial class RadioPage
         {
             private static readonly string[] StreamSchemes = ["http", "https", "rtsp", "mms", "rtmp"];
-            private readonly TextBox _txtStreamUrl = new() { Watermark = "Stream address, for example https://example.com/live.mp3", MinWidth = 340 };
-            private readonly TextBox _txtStreamName = new() { Watermark = "Name (optional)", Width = 200 };
+            private readonly TextBox _txtStreamUrl = new() { PlaceholderText = "Stream address, for example https://example.com/live.mp3", MinWidth = 340 };
+            private readonly TextBox _txtStreamName = new() { PlaceholderText = "Name (optional)", Width = 200 };
 
             private Border BuildStreamCard()
             {

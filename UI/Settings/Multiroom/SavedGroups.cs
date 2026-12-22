@@ -11,7 +11,7 @@ sealed partial class WiimController
     {
         private const int GroupNameLength = 40;
 
-        private readonly TextBox _txtGroupName = new() { Width = 240, MaxLength = GroupNameLength, Watermark = "For example Downstairs" };
+        private readonly TextBox _txtGroupName = new() { Width = 240, MaxLength = GroupNameLength, PlaceholderText = "For example Downstairs" };
         private readonly ComboBox _cboGroupLeader = new() { Width = 240 };
         private readonly StackPanel _groupMemberRows = new() { Spacing = 2 };
         private readonly StackPanel _savedGroupRows = new();

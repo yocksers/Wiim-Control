@@ -90,7 +90,7 @@ sealed partial class WiimController
             var bar = c.Bar;
             var track = _owner.LocalNowPlaying;
             var shown = _owner.WithOnlineArtwork(_owner.LocalStatus());
-            bar.Title.Text = track == null ? "Nothing playing" : shown.Title;
+            bar.Title.Text = track == null ? Loc.T("Nothing playing") : shown.Title;
             string artUrl = track == null ? string.Empty : shown.ArtUrl;
             if (artUrl != bar.Art.ImageUrl)
             {

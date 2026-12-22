@@ -63,16 +63,14 @@ sealed partial class WiimController
         {
             var shadow = BoxShadows.Parse("0 14 44 0 #C0000000");
             foreach (var (meter, left) in new[] { (_npVuLeft, 0.0), (_npVuRight, StereoBoxWidth + StereoGap) })
-                _npVuPanel.Children.Add(Place(new Border
+                _npVuPanel.Children.Add(Place(ShadowedBox(new Border
                 {
-                    Width = StereoBoxWidth, Height = VuPairHeight, CornerRadius = new CornerRadius(16 * StereoBoxWidth / VuMeter.MeterWidth),
-                    BoxShadow = shadow, Child = meter
-                }, left, StereoBoxesTop));
+                    Width = StereoBoxWidth, Height = VuPairHeight, CornerRadius = new CornerRadius(16 * StereoBoxWidth / VuMeter.MeterWidth)
+                }, shadow, meter), left, StereoBoxesTop));
             _npVuPanel.Children.Add(Place(new Border { Height = StereoCoverSize, Child = _npVuBottom },
                 StereoRowLeft + StereoCoverSize + StereoInfoGap, 0));
             _npVuSingleBox.CornerRadius = new CornerRadius(16 * AnalyzerWidth / VuMeter.MeterWidth);
-            _npVuSingleBox.BoxShadow = shadow;
-            _npVuSingleBox.Child = _npVuSingle;
+            ShadowedBox(_npVuSingleBox, shadow, _npVuSingle);
             Canvas.SetLeft(_npVuSingleBox, StageCover + AnalyzerGap);
             Canvas.SetTop(_npVuSingleBox, (StageCover - VuSingleHeight) / 2);
             Grid.SetColumn(_npVuSpacer, 1);
@@ -182,7 +180,7 @@ sealed partial class WiimController
 
         private void UpdateVuMeters()
         {
-            bool run = _npOverlay.IsVisible && IsVuStyle(NpStyle);
+            bool run = NpShowing && IsVuStyle(NpStyle);
             string? source = run && VuInputMode() is not null ? _owner.ComputerSoundSource ?? string.Empty : null;
             if (!run || source != _npVuSource)
             {

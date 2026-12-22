@@ -35,7 +35,7 @@ sealed partial class WiimController
                 {
                     if (e.NewSize.Width <= _width + 0.5) return;
                     _width = e.NewSize.Width;
-                    _holders.RemoveAll(h => h.GetVisualRoot() == null && h != holder);
+                    _holders.RemoveAll(h => !h.IsAttachedToVisualTree() && h != holder);
                     foreach (var h in _holders) h.MinWidth = _width;
                 };
                 return holder;
@@ -82,8 +82,8 @@ sealed partial class WiimController
                 Children = { nameLine, new DockPanel { Children = { playing, detail } } }
             };
 
-            var title = new TextBlock { FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
-            var artist = new TextBlock { Classes = { "muted" }, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) }
+            var title = new ContentText { FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+            var artist = new ContentText { Classes = { "muted" }, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) }
                 .HideWhenEmpty();
             var titleLine = new DockPanel();
             DockPanel.SetDock(title, Dock.Left);

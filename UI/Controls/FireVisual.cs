@@ -94,7 +94,7 @@ sealed class FireVisual : Control
     {
         try
         {
-            return SKRuntimeEffect.Create(Shader, out _);
+            return SKRuntimeEffect.CreateShader(Shader, out _);
         }
         catch (Exception) { return null; }
     });
@@ -240,7 +240,7 @@ sealed class FireVisual : Control
                 ["u_loudness"] = loudness
             };
             var children = new SKRuntimeEffectChildren(effect) { ["u_levels"] = levelShader };
-            using var shader = effect.ToShader(false, uniforms, children);
+            using var shader = effect.ToShader(uniforms, children);
             using var paint = new SKPaint { Shader = shader };
             canvas.DrawRect(area, paint);
         }
@@ -250,8 +250,7 @@ sealed class FireVisual : Control
             int width = Math.Max(1, (int)(area.Width / ProcessorScale)), height = Math.Max(1, (int)(area.Height / ProcessorScale));
             var pixels = FireProcessor.Render(width, height, area.Width / area.Height, columns, time, pulse, loudness);
             using var image = SKImage.FromPixelCopy(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul), pixels);
-            using var paint = new SKPaint { FilterQuality = SKFilterQuality.Medium };
-            canvas.DrawImage(image, area, paint);
+            canvas.DrawImage(image, area, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
         }
 
         private void DrawSparks(SKCanvas canvas)

@@ -12,7 +12,7 @@ sealed partial class WiimController
     {
         private enum MascotState { Gone, Push, Dance, WalkOff, RushIn, PushOut, Enter, RunOff, React, Poke, Dizzy, Zip, ZipFall, FlipArt, Whoosh, Act, Stroll, Peek, Skate, Exit, Fly, Magic, Paint, Crate, Ufo, Claw, Sleeve, Jigsaw, Catapult, Held, Dropped, HighFive, Oops, SpinArt, Shutter, Crumple, Slots, Argue, Hinge }
 
-        private enum MascotVisit { Dance, Loud, Wave, Peekaboo, Polish, AirGuitar, Conductor, Paused, Selfie, Skateboard, Balloon, Superhero, Fishing, Climb, SkipRope, PaperPlane, Sweep, Karaoke, Juggling, Kite, Ironing, ShadowPuppets, Bump, Fireworks, Thief, Zoomies, Stampede }
+        private enum MascotVisit { Dance, Loud, Wave, Peekaboo, Polish, AirGuitar, Conductor, Paused, Selfie, Skateboard, Balloon, Superhero, Fishing, Climb, SkipRope, PaperPlane, Sweep, Karaoke, Juggling, Kite, Ironing, ShadowPuppets, Bump, Fireworks, Thief, Zoomies, Stampede, Decorate }
 
         private enum MascotSwap { Push, Zip, Flip, Whoosh, Magic, Paint, Crate, Ufo, Claw, Sleeve, Jigsaw, Catapult, Oops, Spin, Shutter, Crumple, Slots, Argue, Hinge }
 
@@ -291,7 +291,7 @@ sealed partial class WiimController
 
         private void UpdateMascotTimer()
         {
-            bool shown = _npOverlay.IsVisible && NpStyle == NowPlayingStyle.Mascot;
+            bool shown = NpShowing && NpStyle == NowPlayingStyle.Mascot;
             bool run = shown && _mascotState != MascotState.Gone;
             if (run && !_mascotTimer.IsEnabled) _mascotTimer.Start();
             else if (!run) _mascotTimer.Stop();

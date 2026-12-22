@@ -35,10 +35,10 @@ sealed partial class WiimController
         var crop = SKRect.Create((source.Width - cropWidth) / 2, (source.Height - cropHeight) / 2, cropWidth, cropHeight);
         using var target = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Opaque));
         using (var canvas = new SKCanvas(target))
-        using (var paint = new SKPaint { FilterQuality = SKFilterQuality.High, IsAntialias = true })
+        using (var paint = new SKPaint { IsAntialias = true })
         {
             canvas.Clear(SKColors.Black);
-            canvas.DrawBitmap(source, crop, SKRect.Create(width, height), paint);
+            using (var sourceImage = SKImage.FromBitmap(source)) canvas.DrawImage(sourceImage, crop, SKRect.Create(width, height), new SKSamplingOptions(SKCubicResampler.Mitchell), paint);
         }
         using var image = SKImage.FromBitmap(target);
         using var encoded = image.Encode(SKEncodedImageFormat.Jpeg, WallpaperJpegQuality);

@@ -1,3 +1,4 @@
+using Avalonia.Input.Platform;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
@@ -108,7 +109,7 @@ sealed partial class WiimController
                 play.IsVisible = false;
                 play.HorizontalAlignment = HorizontalAlignment.Right;
                 play.VerticalAlignment = VerticalAlignment.Bottom;
-                string label = item.Kind is "track" or "album" ? $"{KindName(item.Kind)} • {item.Subtitle}" : KindName(item.Kind);
+                string label = item.Kind is "track" or "album" ? $"{Loc.T(KindName(item.Kind))} • {item.Subtitle}" : Loc.T(KindName(item.Kind));
                 var art = Art(item.ImageUrl, TopArt, item.Kind == "artist", IconFor(item.Kind), version);
                 art.HorizontalAlignment = HorizontalAlignment.Left;
                 var words = new StackPanel
@@ -116,11 +117,11 @@ sealed partial class WiimController
                     Children =
                     {
                         art,
-                        new TextBlock
+                        new ContentText
                         {
                             Text = item.Name, FontSize = 28, FontWeight = FontWeight.Bold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 18, 0, 6)
                         },
-                        new TextBlock { Text = label, Classes = { "muted" }, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 60, 0) }
+                        new ContentText { Text = label, Classes = { "muted" }, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 60, 0) }
                     }
                 };
                 var card = new Border
@@ -164,13 +165,13 @@ sealed partial class WiimController
                     Children =
                     {
                         art,
-                        new TextBlock
+                        new ContentText
                         {
                             Text = item.Name, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 10, 0, 2)
                         },
-                        new TextBlock
+                        new ContentText
                         {
-                            Text = item.Subtitle, Classes = { "muted", "small" }, TextWrapping = TextWrapping.Wrap, MaxLines = 2,
+                            Text = Loc.Detail(item.Subtitle), Classes = { "muted", "small" }, TextWrapping = TextWrapping.Wrap, MaxLines = 2,
                             TextTrimming = TextTrimming.CharacterEllipsis
                         }
                     }
@@ -265,7 +266,7 @@ sealed partial class WiimController
                     grid.Children.Add(art);
                 }
                 var title = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(showArt ? 12 : 0, 0, 12, 0) };
-                title.Children.Add(new TextBlock { Text = track.Name, TextTrimming = TextTrimming.CharacterEllipsis });
+                title.Children.Add(new ContentText { Text = track.Name, TextTrimming = TextTrimming.CharacterEllipsis });
                 var by = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
                 if (track.Explicit)
                     by.Children.Add(new Border
@@ -273,13 +274,13 @@ sealed partial class WiimController
                         Background = Palette.TextMuted, CornerRadius = new CornerRadius(2), Padding = new Thickness(4, 0), VerticalAlignment = VerticalAlignment.Center,
                         Child = new TextBlock { Text = "E", FontSize = 10, FontWeight = FontWeight.Bold, Foreground = Palette.Window }
                     });
-                by.Children.Add(new TextBlock { Text = track.Subtitle, Classes = { "muted", "small" }, TextTrimming = TextTrimming.CharacterEllipsis });
+                by.Children.Add(new ContentText { Text = Loc.Detail(track.Subtitle), Classes = { "muted", "small" }, TextTrimming = TextTrimming.CharacterEllipsis });
                 title.Children.Add(by);
                 Grid.SetColumn(title, column++);
                 grid.Children.Add(title);
                 if (showAlbum)
                 {
-                    var album = new TextBlock
+                    var album = new ContentText
                     {
                         Text = track.Album, Classes = { "muted", "small" }, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
                         Margin = new Thickness(0, 0, 12, 0)
@@ -449,7 +450,7 @@ sealed partial class WiimController
                 };
                 foreach (var playlist in playlists)
                     choices.Add(DropdownAction(playlist.Name, () => CommandAsync(() => window._owner.TidalAddToPlaylistAsync(playlist.Id, trackIds), $"Added {what} to {playlist.Name}")));
-                if (anchor.GetVisualRoot() != null) window.ShowDropdown(anchor, choices);
+                if (anchor.IsAttachedToVisualTree()) window.ShowDropdown(anchor, choices);
             }
 
             private async Task CreatePlaylistAsync(IReadOnlyList<string>? trackIds, string? what)

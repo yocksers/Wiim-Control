@@ -128,9 +128,9 @@ sealed partial class WiimController
                     Width = 146, Height = 146, CornerRadius = new CornerRadius(8), ClipToBounds = true, Background = Palette.Input,
                     Child = pictureParts
                 };
-                var nameText = new TextBlock
+                var nameText = new ContentText
                 {
-                    Text = preset?.Name ?? "Empty", Classes = { preset == null ? "muted" : "heading" },
+                    Text = preset?.Name ?? Loc.T("Empty"), Classes = { preset == null ? "muted" : "heading" },
                     TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0)
                 };
                 var text = new StackPanel
@@ -147,9 +147,9 @@ sealed partial class WiimController
                 else if (preset is { Source.Length: > 0 })
                     text.Children.Add(new TextBlock { Text = SourceLabel(preset.Source), Classes = { "muted", "small" }, TextTrimming = TextTrimming.CharacterEllipsis });
                 if (preset is { Detail.Length: > 0 })
-                    text.Children.Add(new TextBlock
+                    text.Children.Add(new ContentText
                     {
-                        Text = preset.Detail, Classes = { "dim", "small" }, TextWrapping = TextWrapping.Wrap, MaxHeight = 48,
+                        Text = Loc.Detail(preset.Detail), Classes = { "dim", "small" }, TextWrapping = TextWrapping.Wrap, MaxHeight = 48,
                         Margin = new Thickness(0, 2, 0, 0)
                     });
 
@@ -215,8 +215,9 @@ sealed partial class WiimController
                         "page or USB and network music. Music from Spotify, TIDAL Connect, AirPlay, Cast and the inputs can't be saved here.", window._scale);
                     return;
                 }
-                if (existing != null && !await Dialogs.ConfirmAsync(window, $"Replace preset {number} ({existing.Name}) with {item.Title}?", window._scale)) return;
-                string? name = await Dialogs.PromptAsync(window, $"Name for preset {number}:", item.Title, window._scale);
+                string suggested = item.Station.Length > 0 ? item.Station : item.Title;
+                if (existing != null && !await Dialogs.ConfirmAsync(window, $"Replace preset {number} ({existing.Name}) with {suggested}?", window._scale)) return;
+                string? name = await Dialogs.PromptAsync(window, $"Name for preset {number}:", suggested, window._scale);
                 if (string.IsNullOrWhiteSpace(name)) return;
                 await ChangePresetAsync(() => window._owner.SavePresetAsync(ip, number, item, name.Trim()), $"Saving preset {number}…");
             }
@@ -252,11 +253,7 @@ sealed partial class WiimController
 
             private async Task LoadPresetArtAsync(Image art, PathIcon placeholder, string url)
             {
-                var bitmap = await window._owner.GetArtworkAsync(url);
-                if (bitmap == null) return;
-                art.Source = bitmap;
-                art.IsVisible = true;
-                placeholder.IsVisible = false;
+                if (await window._owner.GetArtworkAsync(url) is { } bitmap) PresetPicture.Show(art, placeholder, bitmap);
             }
         }
     }

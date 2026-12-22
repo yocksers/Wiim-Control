@@ -23,7 +23,7 @@ sealed partial class WiimController
             private readonly TextBlock _lblRadioResults = new() { Classes = { "heading" }, Margin = new Thickness(0, 0, 0, 8) };
             private readonly StackPanel _radioResults = new();
             private readonly Button _btnRadioMore = Pill("Show more");
-            private readonly TextBox _txtRadioSearch = new() { Watermark = "Search stations by name, for example DR P1 or BBC", MinWidth = 340 };
+            private readonly TextBox _txtRadioSearch = new() { PlaceholderText = "Search stations by name, for example DR P1 or BBC", MinWidth = 340 };
             private readonly Dictionary<string, Button> _radioPills = new();
             private readonly List<Bitmap> _radioBitmaps = [];
             private readonly List<(RadioStation Station, PathIcon Star)> _radioStars = [];
@@ -294,10 +294,10 @@ sealed partial class WiimController
                 var text = new StackPanel
                 {
                     VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0),
-                    Children = { new TextBlock { Text = station.Name, TextTrimming = TextTrimming.CharacterEllipsis } }
+                    Children = { new ContentText { Text = station.Name, TextTrimming = TextTrimming.CharacterEllipsis } }
                 };
                 if (station.Detail.Length > 0)
-                    text.Children.Add(new TextBlock { Text = station.Detail, Classes = { "muted", "small" }, TextTrimming = TextTrimming.CharacterEllipsis });
+                    text.Children.Add(new ContentText { Text = station.Detail, Classes = { "muted", "small" }, TextTrimming = TextTrimming.CharacterEllipsis });
 
                 var (star, starIcon) = IconButton(window._owner.IsRadioFavorite(station) ? Icons.StarFilled : Icons.Star);
                 ToolTip.SetTip(star, "Add to or remove from Favourites");

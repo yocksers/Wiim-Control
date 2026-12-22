@@ -4,7 +4,7 @@ using System.Xml.Linq;
 
 namespace WiimControl;
 
-sealed record PlayingItem(string Url, string Metadata, string Title, string ArtUrl, string Source);
+sealed record PlayingItem(string Url, string Metadata, string Title, string ArtUrl, string Source, string Station = "");
 
 sealed partial class WiimController
 {
@@ -71,7 +71,9 @@ sealed partial class WiimController
             string metadata = track!.Element("Metadata")?.Value ?? string.Empty;
             var item = Didl.Parse(metadata)?.FirstOrDefault();
             string source = list.Element("ListInfo")?.Element("SourceName")?.Value is { Length: > 0 } s ? s : list.Element("ListName")?.Value ?? string.Empty;
-            return new PlayingItem(url, metadata, item?.Title is { Length: > 0 } title ? title : url, item?.ArtUrl ?? string.Empty, source);
+            string station = RadioStationOf(metadata) is { Length: > 0 } named ? named
+                : item != null && item.Album.Trim().Equals(InternetRadioAlbum, StringComparison.OrdinalIgnoreCase) ? item.Artist.Trim() : string.Empty;
+            return new PlayingItem(url, metadata, item?.Title is { Length: > 0 } title ? title : url, item?.ArtUrl ?? string.Empty, source, station);
         }
         catch (Exception) { return null; }
     }

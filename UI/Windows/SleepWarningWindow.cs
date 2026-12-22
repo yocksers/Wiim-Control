@@ -26,7 +26,7 @@ sealed class SleepWarningWindow : Window
     public SleepWarningWindow(string deviceName, int seconds, bool canChange, OsdCorner corner, double scale, int slot, double room,
         Func<Task> addTime, Func<Task> stopTimer, Action dismissed)
     {
-        SystemDecorations = SystemDecorations.None;
+        WindowDecorations = WindowDecorations.None;
         Topmost = true;
         ShowActivated = false;
         ShowInTaskbar = false;

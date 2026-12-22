@@ -137,10 +137,10 @@ sealed partial class WiimController
 
             public override async Task<bool> AddAsync(Button button, TextBlock status)
             {
-                var address = new TextBox { Watermark = "http://192.168.1.20:8096 or https://music.example.com", Width = 360 };
+                var address = new TextBox { PlaceholderText = "http://192.168.1.20:8096 or https://music.example.com", Width = 360 };
                 var user = new TextBox { Width = 360 };
                 var password = new TextBox { PasswordChar = '•', Width = 360 };
-                var name = new TextBox { Watermark = "Optional", Width = 360 };
+                var name = new TextBox { PlaceholderText = "Optional", Width = 360 };
                 var content = new StackPanel
                 {
                     Spacing = 10,

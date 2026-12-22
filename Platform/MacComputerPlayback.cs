@@ -16,7 +16,11 @@ sealed class MacComputerPlayback : IComputerPlayback
             tell application "Spotify"
               if player state is stopped then return ""
               set t to current track
-              return (player state as text) & linefeed & (name of t) & linefeed & (artist of t) & linefeed & (album of t) & linefeed & ((duration of t) as text) & linefeed & ((player position) as text) & linefeed & (artwork url of t)
+              set modes to ""
+              try
+                set modes to (shuffling as text) & linefeed & (repeating as text)
+              end try
+              return (player state as text) & linefeed & (name of t) & linefeed & (artist of t) & linefeed & (album of t) & linefeed & ((duration of t) as text) & linefeed & ((player position) as text) & linefeed & (artwork url of t) & linefeed & modes
             end tell
             """),
         ("Music", """
@@ -64,7 +68,9 @@ sealed class MacComputerPlayback : IComputerPlayback
             bool web = art.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || art.StartsWith("http://", StringComparison.OrdinalIgnoreCase);
             string key = $"{process}\n{title}\n{artist}\n{album}";
             byte[]? artBytes = process == "Music" ? await MusicArtAsync(key) : null;
-            var track = new ComputerTrack(key, title, artist, album, playing, position, duration, DateTime.UtcNow, web ? art : string.Empty, artBytes);
+            bool loop = process == "Spotify" && lines.Length >= 9 && IsTruth(lines[7]) != null && IsTruth(lines[8]) != null;
+            var track = new ComputerTrack(key, title, artist, album, playing, position, duration, DateTime.UtcNow, web ? art : string.Empty, artBytes,
+                loop ? IsTruth(lines[7]) : null, loop ? (IsTruth(lines[8]) == true ? 2 : 0) : null);
             if (playing)
             {
                 _shown = process;
@@ -107,6 +113,15 @@ sealed class MacComputerPlayback : IComputerPlayback
         if (_shown is not { } process || !IsRunning(process)) return false;
         string command = action switch { "next" => "next track", "prev" => "previous track", _ => "playpause" };
         return (await RunScriptAsync($"tell application \"{process}\" to {command}")).Output != null;
+    }
+
+    private static bool? IsTruth(string text) => text.Trim() switch { "true" => true, "false" => false, _ => null };
+
+    public async Task<bool> SetLoopAsync(bool shuffle, int repeat)
+    {
+        if (_shown is not "Spotify" || !IsRunning("Spotify")) return false;
+        string script = $"tell application \"Spotify\"\nset shuffling to {(shuffle ? "true" : "false")}\nset repeating to {(repeat == 2 ? "true" : "false")}\nend tell";
+        return (await RunScriptAsync(script)).Output != null;
     }
 
     public async Task<bool> SeekAsync(int positionMs)

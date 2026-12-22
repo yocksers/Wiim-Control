@@ -63,6 +63,7 @@ sealed partial class WiimController
 
     internal async Task<bool> SetLoopModeAsync(string ip, int mode) =>
         IsLocalIp(ip) ? SetLocalLoop(mode) :
+        ControlsComputerLoop(ip) ? await SetComputerLoopAsync(mode).ConfigureAwait(false) :
         await TryRoonLoopAsync(ip, mode).ConfigureAwait(false) ||
         ReplyIsOk(await SendToDeviceAsync(ip, $"setPlayerCmd:loopmode:{mode}").ConfigureAwait(false));
 

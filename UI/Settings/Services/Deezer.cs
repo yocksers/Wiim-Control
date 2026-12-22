@@ -27,7 +27,7 @@ sealed partial class WiimController
             private readonly Grid _browser = new() { RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto"), Margin = new Thickness(0, 16, 0, 0) };
             private readonly TextBox _search = new()
             {
-                Watermark = "Search Deezer", Height = 48, CornerRadius = new CornerRadius(24), MaxWidth = 480,
+                PlaceholderText = "Search Deezer", Height = 48, CornerRadius = new CornerRadius(24), MaxWidth = 480,
                 HorizontalAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center, Padding = new Thickness(4, 0, 16, 0)
             };
             private readonly Border _backButton = new();
@@ -370,13 +370,13 @@ sealed partial class WiimController
                 header.Children.Add(Art(shown.LargeImageUrl.Length > 0 ? shown.LargeImageUrl : shown.ImageUrl, HeaderArt, shown.Kind == "artist", IconFor(shown.Kind), version));
                 var words = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(24, 0, 0, 0) };
                 words.Children.Add(new TextBlock { Text = KindName(shown.Kind), FontSize = 13 });
-                words.Children.Add(new TextBlock
+                words.Children.Add(new ContentText
                 {
                     Text = shown.Name, FontSize = 40, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap, MaxLines = 2,
                     TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 4, 0, 8)
                 });
                 if (detail.Info.Length > 0 && detail.Info != KindName(shown.Kind))
-                    words.Children.Add(new TextBlock { Text = detail.Info, Classes = { "muted" }, TextWrapping = TextWrapping.Wrap });
+                    words.Children.Add(new ContentText { Text = Loc.Detail(detail.Info), Classes = { "muted" }, TextWrapping = TextWrapping.Wrap });
                 Grid.SetColumn(words, 1);
                 header.Children.Add(words);
                 _results.Children.Add(header);

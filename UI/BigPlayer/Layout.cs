@@ -1,5 +1,7 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Media;
+using Avalonia.VisualTree;
 using Avalonia.Input;
 using Avalonia.Layout;
 
@@ -178,16 +180,40 @@ sealed partial class WiimController
             if (_npMotion != BackgroundMotion.Off) StartBackdropMotion();
         }
 
+        private bool _spinnerScaleHooked;
+
+        private void ApplySpinnerScale()
+        {
+            if (!_spinnerScaleHooked)
+            {
+                _spinnerScaleHooked = true;
+                _npStageBox.PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) ApplySpinnerScale(); };
+                _npStageBox.AttachedToVisualTree += (_, _) =>
+                {
+                    if (TopLevel.GetTopLevel(_npStageBox) is { } top) top.ScalingChanged += (_, _) => ApplySpinnerScale();
+                    ApplySpinnerScale();
+                };
+            }
+            double scale = StageScale() * (TopLevel.GetTopLevel(_npStageBox)?.RenderScaling ?? 1);
+            foreach (var spinner in new[] { _npLabelSpin, _npBigLabelSpin, _npCdSpin }) spinner.CacheScale = scale;
+            if (_npCassetteReels != null) _npCassetteReels.CacheScale = scale;
+            if (scale <= 0) return;
+            foreach (var part in _npStageBox.GetVisualDescendants().OfType<Control>())
+                if (part.CacheMode is BitmapCache cache && Math.Abs(cache.RenderAtScale - scale) > scale * CacheScaleChange) cache.RenderAtScale = scale;
+        }
+
         private void UpdateStageMotion()
         {
-            bool playing = _npOverlay.IsVisible && _npControls?.Playing.IsVisible == true;
+            ApplySpinnerScale();
+            bool showing = NpShowing;
+            bool playing = showing && _npControls?.Playing.IsVisible == true;
             var style = NpStyle;
             _npLabelSpin.Run(playing && style == NowPlayingStyle.Vinyl && !_npSwap);
             _npBigLabelSpin.Run(playing && style == NowPlayingStyle.BigVinyl && !_npFlip);
             _npCassetteReels?.Run(playing && style == NowPlayingStyle.Cassette && !_npSwap);
             _npCdSpin.Run(playing && style == NowPlayingStyle.Cd && !_npSwap);
-            UpdateAmbientDrift(_npOverlay.IsVisible && IsAmbient(style));
-            UpdateBackdropMotion(_npOverlay.IsVisible && !IsAmbient(style) ? _owner.NowPlayingBackgroundMotion : BackgroundMotion.Off);
+            UpdateAmbientDrift(showing && IsAmbient(style));
+            UpdateBackdropMotion(showing && !IsAmbient(style) && !RenderInfo.OnCpu ? _owner.NowPlayingBackgroundMotion : BackgroundMotion.Off);
             UpdateMascotTimer();
             UpdateVuMeters();
             UpdateAnalyzer();

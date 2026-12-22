@@ -125,10 +125,10 @@ sealed partial class WiimController
                     VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0),
                     Children =
                     {
-                        new TextBlock { Text = item.Title, TextTrimming = TextTrimming.CharacterEllipsis },
-                        new TextBlock
+                        new ContentText { Text = item.Title, TextTrimming = TextTrimming.CharacterEllipsis },
+                        new ContentText
                         {
-                            Text = string.Join(" · ", new[] { kind, item.Detail }.Where(s => s.Length > 0)),
+                            Text = string.Join(" · ", new[] { Loc.T(kind), item.Detail }.Where(s => s.Length > 0)),
                             Classes = { "muted", "small" }, TextTrimming = TextTrimming.CharacterEllipsis
                         }
                     }

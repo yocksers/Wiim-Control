@@ -57,10 +57,10 @@ sealed partial class WiimController
                 {
                     var current = presets.Presets.FirstOrDefault(p => p.Number == number);
                     shown.Add(new PresetSlot(ip, number, current));
-                    string label = current == null ? "Empty"
-                        : current.IsRoutine ? $"Routine: {current.Name}"
-                        : current.Source.Length > 0 ? $"{current.Name}  ·  {SourceLabel(current.Source)}" : current.Name;
-                    var text = new TextBlock { Text = label, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 320 };
+                    string label = current == null ? Loc.T("Empty")
+                        : current.IsRoutine ? Loc.F("Routine: {0}", current.Name)
+                        : current.Source.Length > 0 ? $"{current.Name}  ·  {Loc.T(SourceLabel(current.Source))}" : current.Name;
+                    var text = new ContentText { Text = label, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 320 };
                     if (current == null) text.Classes.Add("muted");
                     slots.Items.Add(new ListBoxItem
                     {

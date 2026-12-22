@@ -54,7 +54,7 @@ sealed partial class WiimController
 
                 var nameBox = new TextBox
                 {
-                    Width = FieldWidth, MaxLength = RoutineNameLength, Watermark = "For example Headphones",
+                    Width = FieldWidth, MaxLength = RoutineNameLength, PlaceholderText = "For example Headphones",
                     Text = routine?["name"]?.ToString() ?? string.Empty
                 };
                 if (!editor.MusicKey) content.Children.Add(LabeledRow("Name", nameBox));

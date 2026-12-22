@@ -69,8 +69,8 @@ sealed partial class WiimController
             using var surface = SKSurface.Create(info);
             if (surface == null) return null;
             using var filter = SKImageFilter.CreateBlur(blur, blur, SKShaderTileMode.Clamp);
-            using var paint = new SKPaint { ImageFilter = filter, FilterQuality = SKFilterQuality.High, IsAntialias = true };
-            surface.Canvas.DrawBitmap(pixels, new SKRect(0, 0, size, size), paint);
+            using var paint = new SKPaint { ImageFilter = filter, IsAntialias = true };
+            using (var image = SKImage.FromBitmap(pixels)) surface.Canvas.DrawImage(image, new SKRect(0, 0, size, size), new SKSamplingOptions(SKCubicResampler.Mitchell), paint);
             var result = new WriteableBitmap(new PixelSize(size, size), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
             using (var buffer = result.Lock())
             {
@@ -118,7 +118,7 @@ sealed partial class WiimController
     private static SKBitmap? DecodePixels(Bitmap source)
     {
         using var encoded = new MemoryStream();
-        source.Save(encoded);
+        source.Save(encoded, new PngBitmapEncoderOptions { CompressionLevel = System.IO.Compression.CompressionLevel.Fastest });
         encoded.Position = 0;
         return SKBitmap.Decode(encoded);
     }

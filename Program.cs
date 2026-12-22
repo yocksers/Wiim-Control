@@ -55,5 +55,6 @@ static class Program
             .UsePlatformDetect()
             .WithInterFont()
             .With(new FontManagerOptions { DefaultFamilyName = "fonts:Inter#Inter" })
+            .With(new Avalonia.Rendering.Composition.CompositionOptions { UseRegionDirtyRectClipping = WiimController.DrewOnCpuLastTime() ? true : null })
             .LogToTrace();
 }

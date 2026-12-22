@@ -185,16 +185,16 @@ sealed partial class WiimController
                     VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0),
                     Children =
                     {
-                        new TextBlock
+                        new ContentText
                         {
-                            Text = entry.Title.Length > 0 ? entry.Title : "(untitled)", TextTrimming = TextTrimming.CharacterEllipsis,
+                            Text = entry.Title.Length > 0 ? entry.Title : Loc.T("(untitled)"), TextTrimming = TextTrimming.CharacterEllipsis,
                             FontWeight = current ? FontWeight.SemiBold : FontWeight.Normal
                         }
                     }
                 };
                 string detail = string.Join(" · ", new[] { entry.Artist, entry.Album }.Where(s => s.Length > 0));
                 if (detail.Length > 0)
-                    text.Children.Add(new TextBlock { Text = detail, Classes = { "muted", "small" }, TextTrimming = TextTrimming.CharacterEllipsis });
+                    text.Children.Add(new ContentText { Text = detail, Classes = { "muted", "small" }, TextTrimming = TextTrimming.CharacterEllipsis });
 
                 var end = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
                 if (entry.Duration > TimeSpan.Zero)

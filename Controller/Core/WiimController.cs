@@ -64,6 +64,7 @@ sealed partial class WiimController : IDisposable
     public async Task StartAsync()
     {
         LoadConfig();
+        RenderInfo.Changed += OnRenderInfoChanged;
         Loc.IsName = name => _knownDevices.Any(d => d.Name == name) || OtherDevices.Any(o => o.AsKnown.Name == name);
         Loc.Load(_language.Length > 0 ? _language : Loc.SystemLanguage());
         ThemeEngine.Apply(_activeTheme);

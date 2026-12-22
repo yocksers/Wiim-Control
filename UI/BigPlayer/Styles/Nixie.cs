@@ -48,14 +48,20 @@ sealed partial class WiimController
         private readonly Grid _npNixie = new() { Width = NixieStageWidth, Height = NixieStageHeight, IsVisible = false };
         private readonly Border _npNixieShade = new()
         {
-            IsVisible = false, IsHitTestVisible = false,
+            IsVisible = false, IsHitTestVisible = false, Opacity = 0.62,
             Background = new RadialGradientBrush
             {
                 GradientStops = { new GradientStop(Color.FromArgb(210, 36, 21, 12), 0), new GradientStop(Color.FromArgb(240, 10, 6, 4), 1) }
             }
         };
         private readonly NixieReadout _npNixieClock = new() { TubeWidth = 120, TubeHeight = 210, HorizontalAlignment = HorizontalAlignment.Center };
-        private readonly NixieReadout _npNixieTimes = new() { TubeWidth = 62, TubeHeight = 108, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 28, 0, 0) };
+        private readonly NixieReadout _npNixieTimes = new() { TubeWidth = 62, TubeHeight = 108, HorizontalAlignment = HorizontalAlignment.Center };
+        private const double NixieArtTubeWidth = 88;
+        private const double NixieArtTubeHeight = 108;
+        private const double NixieArtTubeGap = 30;
+        private readonly Image _npNixieArt = new() { Stretch = Stretch.UniformToFill };
+        private readonly StackPanel _npNixieArtTube = new() { VerticalAlignment = VerticalAlignment.Top, IsVisible = false };
+        private readonly Grid _npNixieTimesRow = new() { Width = NixieStageWidth, ColumnDefinitions = new ColumnDefinitions("*,Auto,*"), Margin = new Thickness(0, 28, 0, 0) };
         private readonly TextBlock _npNixieTitle = NixieText(34, NixieCoreBrush, 4, 14, 1);
         private readonly TextBlock _npNixieSubtitle = NixieText(17, new SolidColorBrush(Color.FromArgb(200, 255, 190, 130)), 3, 10, 0.8);
         private readonly Border _npNixiePlate = new();
@@ -84,7 +90,8 @@ sealed partial class WiimController
         {
             FontSize = size, FontWeight = FontWeight.Light, Foreground = brush, LetterSpacing = spacing, HorizontalAlignment = HorizontalAlignment.Center,
             TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = NixieBarWidth - 80,
-            Effect = new DropShadowEffect { BlurRadius = blur, OffsetX = 0, OffsetY = 0, Color = NixieEmber, Opacity = glow }
+            Effect = new DropShadowEffect { BlurRadius = blur, OffsetX = 0, OffsetY = 0, Color = NixieEmber, Opacity = glow },
+            CacheMode = new BitmapCache()
         });
 
         private void BuildNixie()
@@ -109,12 +116,79 @@ sealed partial class WiimController
             var stack = new StackPanel
             {
                 VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center,
-                Children = { _npNixieClock, _npNixieTimes, _npNixiePlate, BuildNixieSeek(), BuildNixieButtons(), BuildNixieVolume() }
+                Children = { _npNixieClock, BuildNixieTimesRow(), _npNixiePlate, BuildNixieSeek(), BuildNixieButtons(), BuildNixieVolume() }
+            };
+            _npCover.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == Image.SourceProperty) _npNixieArt.Source = _npCover.Source;
+                if (e.Property == Image.SourceProperty || e.Property == IsVisibleProperty) ApplyNixieArt();
             };
             _npNixie.Children.Add(stack);
             _npStage.Children.Add(_npNixie);
             Grid.SetRowSpan(_npNixieShade, 2);
             UpdateNixieClock();
+        }
+
+        private Control BuildNixieTimesRow()
+        {
+            const double width = NixieArtTubeWidth, height = NixieArtTubeHeight;
+            static LinearGradientBrush Across(params (byte Alpha, byte R, byte G, byte B, double Offset)[] stops)
+            {
+                var brush = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative) };
+                foreach (var (alpha, r, g, b, offset) in stops) brush.GradientStops.Add(new GradientStop(Color.FromArgb(alpha, r, g, b), offset));
+                return brush;
+            }
+            _npNixieArtTube.Children.Add(new Border
+            {
+                Width = width, Height = height, CornerRadius = new CornerRadius(width / 2, width / 2, 8, 8), ClipToBounds = true,
+                BorderBrush = new SolidColorBrush(Color.FromArgb(60, 255, 230, 200)), BorderThickness = new Thickness(1.5),
+                Background = new SolidColorBrush(Color.FromRgb(34, 20, 12)),
+                Child = new Panel
+                {
+                    Children =
+                    {
+                        _npNixieArt,
+                        new Border { Background = new SolidColorBrush(Color.FromArgb(70, 255, 120, 30)) },
+                        new Border { Background = Across((120, 20, 10, 5, 0), (0, 0, 0, 0, 0.3), (0, 0, 0, 0, 0.7), (120, 20, 10, 5, 1)) },
+                        new Border
+                        {
+                            Width = width * 0.16, Margin = new Thickness(width * 0.12, 9, 0, 15), HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(6),
+                            Background = Across((0, 255, 255, 255, 0), (60, 255, 255, 255, 0.5), (0, 255, 255, 255, 1))
+                        }
+                    }
+                }
+            });
+            _npNixieArtTube.Children.Add(new Border
+            {
+                Width = width + 14, Height = height * 0.11, CornerRadius = new CornerRadius(4), Margin = new Thickness(-7, 0),
+                Background = new LinearGradientBrush
+                {
+                    StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+                    GradientStops = { new GradientStop(Color.FromRgb(58, 58, 58), 0), new GradientStop(Color.FromRgb(21, 21, 21), 1) }
+                }
+            });
+            Grid.SetColumn(_npNixieTimes, 1);
+            _npNixieTimesRow.Children.Add(_npNixieArtTube);
+            _npNixieTimesRow.Children.Add(_npNixieTimes);
+            return _npNixieTimesRow;
+        }
+
+        private void ApplyNixieArt()
+        {
+            if (!IsNixie(NpStyle)) return;
+            var place = _owner.NixieArtwork;
+            _npCoverCard.IsVisible = place == NixieArtPlace.Corner;
+            _npNixieArtTube.IsVisible = place == NixieArtPlace.Tube && _npNixieArt.Source != null && _npCover.IsVisible;
+            LayoutNixieTimesRow();
+        }
+
+        private void LayoutNixieTimesRow()
+        {
+            bool times = _npNixieTimes.IsVisible;
+            Grid.SetColumn(_npNixieArtTube, times ? 0 : 1);
+            _npNixieArtTube.HorizontalAlignment = times ? HorizontalAlignment.Right : HorizontalAlignment.Center;
+            _npNixieArtTube.Margin = new Thickness(0, 0, times ? NixieArtTubeGap : 0, 0);
+            _npNixieTimesRow.IsVisible = times || _npNixieArtTube.IsVisible;
         }
 
         private Control BuildNixieSeek()
@@ -144,7 +218,7 @@ sealed partial class WiimController
                 Fill = new RadialGradientBrush { GradientStops = { new GradientStop(Color.FromArgb(255, 255, 110, 20), 0), new GradientStop(Color.FromArgb(0, 255, 80, 0), 1) } }
             };
             var glow = new DropShadowEffect { BlurRadius = 10, OffsetX = 0, OffsetY = 0, Color = NixieEmber, Opacity = 0.9 };
-            var path = new PathIcon { Data = icon, Width = iconSize, Height = iconSize, Effect = glow };
+            var path = new PathIcon { Data = icon, Width = iconSize, Height = iconSize, Effect = glow, CacheMode = new BitmapCache() };
             var body = new Border
             {
                 Width = size, Height = size, CornerRadius = new CornerRadius(size / 2),
@@ -253,6 +327,7 @@ sealed partial class WiimController
             ApplyNixieText();
             UpdateNixieClockTimer();
             if (!on) return;
+            ApplyNixieArt();
             _npCoverCard.Width = _npCoverCard.Height = NixieCoverSize;
             _npCoverPlaceholder.Width = _npCoverPlaceholder.Height = 64;
             Canvas.SetLeft(_npCoverCard, NixieCoverMargin);
@@ -262,9 +337,16 @@ sealed partial class WiimController
             UpdateNixieVolume(force: true);
         }
 
+        private Task SetNixieArtwork(NixieArtPlace place)
+        {
+            _owner.NixieArtwork = place;
+            ApplyNixieArt();
+            return Task.CompletedTask;
+        }
+
         private void UpdateNixieClockTimer()
         {
-            if (_npOverlay.IsVisible && IsNixie(NpStyle))
+            if (NpShowing && IsNixie(NpStyle))
             {
                 UpdateNixieClock();
                 _npNixieClockTimer.Start();
@@ -321,6 +403,7 @@ sealed partial class WiimController
             bool timed = c.PositionRow.IsVisible && maximum > 0;
             _npNixieTimes.IsVisible = timed;
             _npNixieSeek.IsVisible = timed && NpControlsShown;
+            LayoutNixieTimesRow();
             if (!timed) return;
             if (!_npNixieSeeking)
             {

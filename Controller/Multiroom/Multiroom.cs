@@ -81,6 +81,7 @@ sealed partial class WiimController
         var online = new HashSet<string>();
         var fixedVolume = new HashSet<string>();
         var uuids = new Dictionary<string, string>();
+        var statuses = replies.ToDictionary(r => r.Device.Ip, r => r.Status);
         foreach (var r in replies)
         {
             if (r.Status == null && r.Slaves == null) continue;
@@ -106,6 +107,7 @@ sealed partial class WiimController
             var names = ParseFollowerStates(r.Slaves).ToDictionary(f => f.Address, f => f.Name);
             foreach (var (slaveIp, slaveUuid, channel) in ParseSlaveList(r.Slaves))
             {
+                if (slaveIp.Length > 0 && await IsPairedSubAsync(slaveIp, statuses).ConfigureAwait(false)) continue;
                 grouped.Add(r.Device.Ip);
                 string? known = devices.FirstOrDefault(d => d.Ip == slaveIp).Ip;
                 if (known == null && slaveUuid.Length > 0)
@@ -127,6 +129,7 @@ sealed partial class WiimController
         var snapshot = new MultiroomSnapshot(online, leaderOf, memberAddress, channels, fixedVolume, others);
         _multiroomCache = snapshot;
         _multiroomCacheTime = DateTime.UtcNow;
+        await SortPairedSubsAsync(replies.Select(r => (r.Device, r.Status)), uuids.Values).ConfigureAwait(false);
         return snapshot;
     }
 

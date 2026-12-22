@@ -32,7 +32,7 @@ sealed class MacLocalPlayer : ILocalPlayer
     [DllImport(ObjC, EntryPoint = "objc_msgSend_stret")] private static extern CMTime SendReturnTimeStret(nint receiver, nint selector);
 
     private readonly nint _player;
-    private readonly DispatcherTimer _poll = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private readonly DispatcherTimer _poll = new(DispatcherPriority.Background, Dispatcher.UIThread) { Interval = TimeSpan.FromMilliseconds(250) };
     private nint _item;
     private bool _wantsPlay;
     private bool _ended;

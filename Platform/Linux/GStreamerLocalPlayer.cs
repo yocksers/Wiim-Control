@@ -46,7 +46,7 @@ sealed class GStreamerLocalPlayer : ILocalPlayer
     private static bool _initialized;
     private readonly nint _playbin;
     private readonly nint _bus;
-    private readonly DispatcherTimer _poll = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private readonly DispatcherTimer _poll = new(DispatcherPriority.Background, Dispatcher.UIThread) { Interval = TimeSpan.FromMilliseconds(250) };
     private bool _open;
     private bool _playing;
     private string? _tempFile;

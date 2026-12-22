@@ -10,7 +10,7 @@ sealed class OnboardKeyboard : ITouchKeyboard
     private const string KeyboardPath = "/org/onboard/Onboard/Keyboard";
     private const string KeyboardInterface = "org.onboard.Onboard.Keyboard";
     private static readonly TimeSpan StartPause = TimeSpan.FromSeconds(5);
-    private Connection? _connection;
+    private DBusConnection? _connection;
     private DateTime _startedAt = DateTime.MinValue;
 
     public static string? ProgramPath
@@ -59,17 +59,17 @@ sealed class OnboardKeyboard : ITouchKeyboard
         }
     }
 
-    private async Task<Connection?> ConnectAsync()
+    private async Task<DBusConnection?> ConnectAsync()
     {
         if (_connection != null) return _connection;
-        if (string.IsNullOrEmpty(Address.Session)) return null;
-        var connection = new Connection(Address.Session);
+        if (string.IsNullOrEmpty(DBusAddress.Session)) return null;
+        var connection = new DBusConnection(DBusAddress.Session);
         await connection.ConnectAsync();
         _connection = connection;
         return connection;
     }
 
-    private static async Task<bool> RunningAsync(Connection connection)
+    private static async Task<bool> RunningAsync(DBusConnection connection)
     {
         MessageBuffer message;
         var writer = connection.GetMessageWriter();

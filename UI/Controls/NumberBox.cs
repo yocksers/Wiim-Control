@@ -77,7 +77,7 @@ sealed class NumberBox : TextBox
         SelectAll();
     }
 
-    protected override void OnLostFocus(Avalonia.Interactivity.RoutedEventArgs e)
+    protected override void OnLostFocus(FocusChangedEventArgs e)
     {
         base.OnLostFocus(e);
         Commit();

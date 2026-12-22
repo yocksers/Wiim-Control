@@ -370,7 +370,7 @@ sealed partial class WiimController
             }
             return lines.Any(line => line.Words != null) ? lines.OrderBy(line => line.TimeMs).ToList() : null;
         }
-        catch (YamlException)
+        catch (Exception ex) when (ex is YamlException or InvalidOperationException)
         {
             return null;
         }

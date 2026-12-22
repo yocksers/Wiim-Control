@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 
 namespace WiimControl;
 
@@ -37,6 +38,7 @@ interface IAudioSessionControl2
 
 enum AppAudio { Unknown, None, Idle, Active }
 
+[SupportedOSPlatform("windows")]
 static class AudioSessions
 {
     private const int Render = 0;

@@ -13,10 +13,10 @@ sealed partial class WiimController
 
             private async Task AddSharedFolderAsync()
             {
-                var address = new TextBox { Watermark = @"\\nas\music or \\192.168.1.20\Music\Albums", Width = 360 };
-                var user = new TextBox { Watermark = "Leave empty for guest access", Width = 360 };
+                var address = new TextBox { PlaceholderText = @"\\nas\music or \\192.168.1.20\Music\Albums", Width = 360 };
+                var user = new TextBox { PlaceholderText = "Leave empty for guest access", Width = 360 };
                 var password = new TextBox { PasswordChar = '•', Width = 360 };
-                var name = new TextBox { Watermark = "Optional", Width = 360 };
+                var name = new TextBox { PlaceholderText = "Optional", Width = 360 };
                 var find = Pill("Find on the network");
                 var servers = new ComboBox { Width = 360, PlaceholderText = "Pick a server", IsVisible = false };
                 var shares = new ComboBox { Width = 360, PlaceholderText = "Pick a shared folder", IsVisible = false };
@@ -76,7 +76,7 @@ sealed partial class WiimController
                 {
                     if ((servers.SelectedItem as ComboBoxItem)?.Tag is not NasHost host || (shares.SelectedItem as ComboBoxItem)?.Tag is not string share) return;
                     address.Text = $@"\\{host.Address}\{share}";
-                    if (string.IsNullOrWhiteSpace(name.Text)) name.Watermark = share;
+                    if (string.IsNullOrWhiteSpace(name.Text)) name.PlaceholderText = share;
                 };
                 ToolTip.SetTip(find, "Finds computers and NAS drives on your network that share folders, then lists their shared folders");
                 var content = new StackPanel

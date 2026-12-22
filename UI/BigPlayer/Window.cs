@@ -72,7 +72,7 @@ sealed partial class WiimController
         private void SetNowPlayingBorderless(bool on)
         {
             _npBorderless = on;
-            if (_npWindow is { } window) window.SystemDecorations = on ? SystemDecorations.None : SystemDecorations.Full;
+            if (_npWindow is { } window) window.WindowDecorations = on ? WindowDecorations.None : WindowDecorations.Full;
             if (_npResizeGrips != null) _npResizeGrips.IsVisible = on;
             ApplyBorderlessButton();
             WakeNowPlaying();
@@ -131,7 +131,7 @@ sealed partial class WiimController
             {
                 Title = "Wiim Control", Icon = Icon, Background = new SolidColorBrush(Color.Parse("#0E0E0E")),
                 Width = PlayerWindowWidth, Height = PlayerWindowHeight, WindowStartupLocation = WindowStartupLocation.CenterScreen,
-                SystemDecorations = _npBorderless ? SystemDecorations.None : SystemDecorations.Full
+                WindowDecorations = _npBorderless ? WindowDecorations.None : WindowDecorations.Full
             };
             _npResizeGrips = BuildResizeGrips(window, () => _npRestoreState != null);
             _npResizeGrips.IsVisible = _npBorderless;

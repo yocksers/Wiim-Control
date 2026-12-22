@@ -115,7 +115,7 @@ sealed partial class WiimController
                 ToolTip.SetTip(play, $"Play {item.Name}");
                 var art = Art(item.ImageUrl, RecentTileHeight, false, IconFor(item.Kind), version);
                 art.CornerRadius = new CornerRadius(0);
-                var name = new TextBlock
+                var name = new ContentText
                 {
                     Text = item.Name, FontWeight = FontWeight.Bold, FontSize = 15, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
                     Margin = new Thickness(14, 0, 8, 0)
@@ -168,13 +168,13 @@ sealed partial class WiimController
                     Children =
                     {
                         art,
-                        new TextBlock
+                        new ContentText
                         {
                             Text = item.Name, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 10, 0, 2)
                         },
-                        new TextBlock
+                        new ContentText
                         {
-                            Text = item.Kind == "track" ? item.ArtistName : item.Subtitle, Classes = { "muted", "small" }, TextWrapping = TextWrapping.Wrap, MaxLines = 2,
+                            Text = item.Kind == "track" ? item.ArtistName : Loc.Detail(item.Subtitle), Classes = { "muted", "small" }, TextWrapping = TextWrapping.Wrap, MaxLines = 2,
                             TextTrimming = TextTrimming.CharacterEllipsis
                         }
                     }
@@ -268,13 +268,13 @@ sealed partial class WiimController
                     grid.Children.Add(art);
                 }
                 var title = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(showArt ? 12 : 0, 0, 12, 0) };
-                title.Children.Add(new TextBlock { Text = track.Name, TextTrimming = TextTrimming.CharacterEllipsis });
-                title.Children.Add(new TextBlock { Text = track.Subtitle, Classes = { "muted", "small" }, TextTrimming = TextTrimming.CharacterEllipsis });
+                title.Children.Add(new ContentText { Text = track.Name, TextTrimming = TextTrimming.CharacterEllipsis });
+                title.Children.Add(new ContentText { Text = Loc.Detail(track.Subtitle), Classes = { "muted", "small" }, TextTrimming = TextTrimming.CharacterEllipsis });
                 Grid.SetColumn(title, column++);
                 grid.Children.Add(title);
                 if (showAlbum)
                 {
-                    var album = new TextBlock
+                    var album = new ContentText
                     {
                         Text = track.Album, Classes = { "muted", "small" }, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
                         Margin = new Thickness(0, 0, 12, 0)

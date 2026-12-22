@@ -139,8 +139,6 @@ sealed partial class WiimController
             double small = inline ? 18 : 20, skip = inline ? 28 : 26;
             foreach (var (control, size) in new[] { (p.Shuffle, small), (p.Repeat, small), (p.Previous, skip), (p.Next, skip), (p.PlayPause, 34.0) })
                 if (control is Button { Content: PathIcon icon }) icon.Width = icon.Height = size;
-            if (p.Previous is Button { Content: PathIcon back }) back.Data = inline ? Icons.Rewind : Icons.Previous;
-            if (p.Next is Button { Content: PathIcon forward }) forward.Data = inline ? Icons.FastForward : Icons.Next;
 
             (Control Part, int Column)[] columns = inline
                 ? [(p.Previous, 0), (p.PlayPause, 1), (p.Next, 2), (p.Shuffle, 3), (p.Repeat, 4), (_npVuButtons, 5), (_npVuSpacer, 6)]

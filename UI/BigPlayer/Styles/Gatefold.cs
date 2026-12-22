@@ -170,7 +170,7 @@ sealed partial class WiimController
                 VerticalAlignment = VerticalAlignment.Center,
                 Children =
                 {
-                    new TextBlock
+                    new ContentText
                     {
                         Text = entry.Title, FontSize = 18, FontWeight = playing ? FontWeight.Bold : FontWeight.Normal, Foreground = white,
                         TextTrimming = TextTrimming.CharacterEllipsis
@@ -178,7 +178,7 @@ sealed partial class WiimController
                 }
             };
             if (entry.Artist.Length > 0)
-                text.Children.Add(new TextBlock { Text = entry.Artist, FontSize = 14, Foreground = dim, TextTrimming = TextTrimming.CharacterEllipsis });
+                text.Children.Add(new ContentText { Text = entry.Artist, FontSize = 14, Foreground = dim, TextTrimming = TextTrimming.CharacterEllipsis });
             var length = new TextBlock
             {
                 Text = entry.Duration > TimeSpan.Zero ? FormatTime((int)entry.Duration.TotalSeconds) : string.Empty, FontSize = 14, Foreground = dim,

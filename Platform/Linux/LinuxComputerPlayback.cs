@@ -9,7 +9,7 @@ sealed class LinuxComputerPlayback : IComputerPlayback
     private const string PlayerPath = "/org/mpris/MediaPlayer2";
     private const string PlayerInterface = "org.mpris.MediaPlayer2.Player";
     private const long MaxArtBytes = 8 * 1024 * 1024;
-    private Connection? _connection;
+    private DBusConnection? _connection;
     private string? _shown;
     private string _shownTrackId = string.Empty;
     private int _shownPositionMs;
@@ -82,6 +82,29 @@ sealed class LinuxComputerPlayback : IComputerPlayback
         catch (Exception) { return false; }
     }
 
+    public async Task<bool> SetLoopAsync(bool shuffle, int repeat)
+    {
+        if (_shown is not { } name || await ConnectAsync() is not { } connection) return false;
+        try
+        {
+            await connection.CallMethodAsync(SetPropertyMessage(connection, name, "Shuffle", writer => writer.WriteVariantBool(shuffle)));
+            string loop = repeat switch { 1 => "Track", 2 => "Playlist", _ => "None" };
+            await connection.CallMethodAsync(SetPropertyMessage(connection, name, "LoopStatus", writer => writer.WriteVariantString(loop)));
+            return true;
+        }
+        catch (Exception) { return false; }
+    }
+
+    private static MessageBuffer SetPropertyMessage(DBusConnection connection, string destination, string property, Action<MessageWriter> value)
+    {
+        using var writer = connection.GetMessageWriter();
+        writer.WriteMethodCallHeader(destination, PlayerPath, "org.freedesktop.DBus.Properties", "Set", "ssv", MessageFlags.None);
+        writer.WriteString(PlayerInterface);
+        writer.WriteString(property);
+        value(writer);
+        return writer.CreateMessage();
+    }
+
     private static string TrackIdOf(Dictionary<string, VariantValue> properties)
     {
         if (!properties.TryGetValue("Metadata", out var metadataValue)) return string.Empty;
@@ -89,11 +112,11 @@ sealed class LinuxComputerPlayback : IComputerPlayback
         return metadata.Type == VariantValueType.Dictionary ? Text(metadata.GetDictionary<string, VariantValue>(), "mpris:trackid") : string.Empty;
     }
 
-    private async Task<Connection?> ConnectAsync()
+    private async Task<DBusConnection?> ConnectAsync()
     {
         if (_connection != null) return _connection;
-        if (string.IsNullOrEmpty(Address.Session)) return null;
-        var connection = new Connection(Address.Session!);
+        if (string.IsNullOrEmpty(DBusAddress.Session)) return null;
+        var connection = new DBusConnection(DBusAddress.Session!);
         try
         {
             await connection.ConnectAsync();
@@ -126,8 +149,11 @@ sealed class LinuxComputerPlayback : IComputerPlayback
         int duration = (int)Math.Clamp(Number(fields, "mpris:length") / 1000, 0, int.MaxValue);
         int position = duration > 0 ? (int)Math.Clamp(Number(properties, "Position") / 1000, 0, duration) : 0;
         string artUrl = Text(fields, "mpris:artUrl");
+        bool? shuffle = properties.TryGetValue("Shuffle", out var shuffleValue) && Plain(shuffleValue) is { Type: VariantValueType.Bool } on ? on.GetBool() : null;
+        int? repeat = Text(properties, "LoopStatus") switch { "None" => 0, "Track" => 1, "Playlist" => 2, _ => null };
+        bool loop = shuffle != null && repeat != null;
         return new ComputerTrack($"{name}\n{title}\n{artist}\n{album}\n{artUrl}", title, artist, album, playing, position, duration,
-            DateTime.UtcNow, artUrl, null);
+            DateTime.UtcNow, artUrl, null, loop ? shuffle : null, loop ? repeat : null);
     }
 
     private async Task<ComputerTrack?> WithArtAsync(ComputerTrack? track)
@@ -188,14 +214,14 @@ sealed class LinuxComputerPlayback : IComputerPlayback
         };
     }
 
-    private static MessageBuffer ListNamesMessage(Connection connection)
+    private static MessageBuffer ListNamesMessage(DBusConnection connection)
     {
         using var writer = connection.GetMessageWriter();
         writer.WriteMethodCallHeader("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "ListNames", null, MessageFlags.None);
         return writer.CreateMessage();
     }
 
-    private static MessageBuffer GetAllMessage(Connection connection, string destination)
+    private static MessageBuffer GetAllMessage(DBusConnection connection, string destination)
     {
         using var writer = connection.GetMessageWriter();
         writer.WriteMethodCallHeader(destination, PlayerPath, "org.freedesktop.DBus.Properties", "GetAll", "s", MessageFlags.None);
@@ -203,14 +229,14 @@ sealed class LinuxComputerPlayback : IComputerPlayback
         return writer.CreateMessage();
     }
 
-    private static MessageBuffer PlayerCommandMessage(Connection connection, string destination, string member)
+    private static MessageBuffer PlayerCommandMessage(DBusConnection connection, string destination, string member)
     {
         using var writer = connection.GetMessageWriter();
         writer.WriteMethodCallHeader(destination, PlayerPath, PlayerInterface, member, null, MessageFlags.None);
         return writer.CreateMessage();
     }
 
-    private static MessageBuffer SetPositionMessage(Connection connection, string destination, string trackId, long positionUs)
+    private static MessageBuffer SetPositionMessage(DBusConnection connection, string destination, string trackId, long positionUs)
     {
         using var writer = connection.GetMessageWriter();
         writer.WriteMethodCallHeader(destination, PlayerPath, PlayerInterface, "SetPosition", "ox", MessageFlags.None);
@@ -219,7 +245,7 @@ sealed class LinuxComputerPlayback : IComputerPlayback
         return writer.CreateMessage();
     }
 
-    private static MessageBuffer SeekMessage(Connection connection, string destination, long offsetUs)
+    private static MessageBuffer SeekMessage(DBusConnection connection, string destination, long offsetUs)
     {
         using var writer = connection.GetMessageWriter();
         writer.WriteMethodCallHeader(destination, PlayerPath, PlayerInterface, "Seek", "x", MessageFlags.None);

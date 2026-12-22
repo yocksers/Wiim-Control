@@ -29,7 +29,7 @@ sealed partial class WiimController
     {
         if (ItemTag.Match(metadata) is not { Success: true } item) return string.Empty;
         var attributes = TagAttribute.Matches(item.Value).ToDictionary(m => m.Groups[1].Value.ToLowerInvariant(), m => m.Groups[2].Value);
-        if (attributes.GetValueOrDefault("type") is not { } type || !type.Equals("radio", StringComparison.OrdinalIgnoreCase)) return string.Empty;
+        if (attributes.GetValueOrDefault("type") is not { } type || !(type.Equals("radio", StringComparison.OrdinalIgnoreCase) || type.Equals("station", StringComparison.OrdinalIgnoreCase))) return string.Empty;
         string name = System.Net.WebUtility.HtmlDecode(attributes.GetValueOrDefault("name") ?? string.Empty).Trim();
         return name.Equals("unknow", StringComparison.OrdinalIgnoreCase) || name.Equals("unknown", StringComparison.OrdinalIgnoreCase) ? string.Empty : name;
     }
@@ -48,7 +48,7 @@ sealed partial class WiimController
     private const int BlurbArtistLength = 120;
     private const int BlurbTitleLength = 150;
     private static readonly TimeSpan RadioSongHold = TimeSpan.FromMinutes(10);
-    private readonly ConcurrentDictionary<string, (DateTime At, int Mode, string Vendor, string Title, string Artist, string Album)> _radioLastSong = new();
+    private readonly ConcurrentDictionary<string, (DateTime At, int Mode, string Vendor, string Title, string Artist, string Album, bool Split)> _radioLastSong = new();
     private static readonly TimeSpan StationCoverHold = TimeSpan.FromMinutes(30);
     private readonly ConcurrentDictionary<string, (string Cover, DateTime At)> _stationLastCover = new();
 
@@ -57,18 +57,52 @@ sealed partial class WiimController
 
     internal static string RadioArtist(string artist) => artist.TrimStart('/', ' ', '\t').Trim();
 
-    private (string Title, string Artist, string Album) RadioSongShown(string ip, int mode, int durationMs, string vendor, string title, string artist, string album)
+    internal static (string Title, string Artist, string Album, bool Stale)? RadioTitleParts(string station, string title, string artist, string album)
     {
-        if (durationMs > 0 || !IsRadioVendor(vendor)) return (title, artist, album);
+        string plain = NormalizePunctuation(title).Trim();
+        bool spaced = TitleDash.IsMatch(plain);
+        var parts = (spaced ? TitleDash.Split(plain) : UnspacedHyphen.Split(plain)).Select(p => p.Trim()).ToList();
+        if (parts.Count < 2 || parts.Any(p => !p.Any(char.IsLetterOrDigit))) return null;
+        string first = Comparable(parts[0]), named = Comparable(artist);
+        bool missing = named.Length == 0 || named == Comparable(station) || artist.Trim().Equals(InternetRadioAlbum, StringComparison.OrdinalIgnoreCase);
+        bool inTitle = !missing && (first.Contains(named, StringComparison.Ordinal) || named.Contains(first, StringComparison.Ordinal));
+        bool songLike = !missing && !inTitle && named != Comparable(title) && LooksLikeSong(artist);
+        bool stale = !missing && !inTitle && (parts.Count >= 3 || songLike);
+        bool apply = parts.Count >= 3 || spaced ? missing || inTitle || stale : stale;
+        if (!apply) return null;
+        bool withAlbum = parts.Count >= 3;
+        string song = string.Join(spaced ? " - " : "-", parts.Skip(1).Take(parts.Count - (withAlbum ? 2 : 1)));
+        return (song, parts[0], withAlbum && IsPlaceholderAlbum(album) ? parts[^1] : album, stale);
+    }
+
+    private static bool LooksLikeSong(string text)
+    {
+        string plain = NormalizePunctuation(text).Trim();
+        var parts = TitleDash.IsMatch(plain) ? TitleDash.Split(plain, 2) : UnspacedHyphen.Split(plain, 2);
+        return parts.Length == 2 && parts.All(p => p.Any(char.IsLetterOrDigit));
+    }
+
+    private static bool IsPlaceholderAlbum(string album) =>
+        album.Trim() is "" || album.Trim().Equals("unknown", StringComparison.OrdinalIgnoreCase) ||
+        album.Trim().Equals("unknow", StringComparison.OrdinalIgnoreCase) || album.Trim().Equals(InternetRadioAlbum, StringComparison.OrdinalIgnoreCase);
+
+    private (string Title, string Artist, string Album, bool Split, bool StaleArt) RadioSongShown(string ip, int mode, int durationMs, string vendor, string station,
+        string title, string artist, string album)
+    {
+        if (durationMs > 0 || !IsRadioVendor(vendor)) return (title, artist, album, false, false);
         artist = RadioArtist(artist);
-        if (!IsStationBlurb(title, artist))
+        if (IsStationBlurb(title, artist))
+            return _radioLastSong.TryGetValue(ip, out var last) && last.Mode == mode && last.Vendor == vendor && DateTime.UtcNow - last.At < RadioSongHold
+                ? (last.Title, last.Artist, last.Album, last.Split, false)
+                : (title, artist, album, false, false);
+        bool split = false, stale = false;
+        if (RadioTitleParts(station, title, artist, album) is { } song)
         {
-            if (title.Length > 0) _radioLastSong[ip] = (DateTime.UtcNow, mode, vendor, title, artist, album);
-            return (title, artist, album);
+            (title, artist, album, stale) = song;
+            split = true;
         }
-        if (_radioLastSong.TryGetValue(ip, out var last) && last.Mode == mode && last.Vendor == vendor && DateTime.UtcNow - last.At < RadioSongHold)
-            return (last.Title, last.Artist, last.Album);
-        return (title, artist, album);
+        if (title.Length > 0) _radioLastSong[ip] = (DateTime.UtcNow, mode, vendor, title, artist, album, split);
+        return (title, artist, album, split, stale);
     }
 
     internal static bool IsStationTalk(string title, string album)
@@ -103,7 +137,8 @@ sealed partial class WiimController
 
     private DeviceStatus WithRadioArtwork(DeviceStatus status)
     {
-        if (!_onlineArtwork || !IsInternetRadio(status) || IsStationTalk(status.Title, status.Album) || IsStationBlurb(status.Title, status.Artist)) return status;
+        if (!_onlineArtwork || !IsInternetRadio(status) || IsStationTalk(status.Title, status.RadioSplit ? string.Empty : status.Album) ||
+            IsStationBlurb(status.Title, status.Artist)) return status;
         if (RadioSong(status.Title, status.Artist) is not var (songTitle, songArtist)) return status;
         string link = status.ArtUrl.Trim();
         if (link.Length > 0 && !link.StartsWith(ComputerArtPrefix, StringComparison.Ordinal))
@@ -115,10 +150,10 @@ sealed partial class WiimController
             }
             if (stationArt) return status;
         }
-        var track = new ComputerTrack(string.Empty, songTitle, songArtist, string.Empty, status.IsPlaying, 0, 0, DateTime.UtcNow,
+        var track = new ComputerTrack(string.Empty, songTitle, songArtist, status.RadioSplit ? status.Album : string.Empty, status.IsPlaying, 0, 0, DateTime.UtcNow,
             string.Empty, null);
         _radioLookups.Add(OnlineArtworkKey(track));
-        string? found = OnlineArtworkFor(track, bothOrders: true);
+        string? found = OnlineArtworkFor(track, bothOrders: !status.RadioSplit);
         bool stationPicture = link.Length > 0 && !link.StartsWith(ComputerArtPrefix, StringComparison.Ordinal);
         if (found is { Length: > 0 } cover)
         {

@@ -161,7 +161,7 @@ sealed partial class WiimController
             SetDeviceName(owner.DeviceNameOf(ip));
             Icon = new WindowIcon(AssetLoader.Open(new Uri(
                 $"avares://WiimControl/Assets/{(OperatingSystem.IsWindows() ? "logo.ico" : "tray.png")}")));
-            SystemDecorations = SystemDecorations.None;
+            WindowDecorations = WindowDecorations.None;
             Background = new SolidColorBrush(Color.Parse("#0E0E0E"));
             WindowStartupLocation = WindowStartupLocation.Manual;
             _compact = owner._miniPlayerCompactIps.Contains(ip);
@@ -680,7 +680,7 @@ sealed partial class WiimController
 
             bool network = IsNetworkMode(status.Mode);
             bool radio = IsInternetRadio(status);
-            _shuffle.IsVisible = _repeat.IsVisible = network && !radio && status.Transport && _owner.AbilitiesOf(Ip).ShuffleRepeat;
+            _shuffle.IsVisible = _repeat.IsVisible = network && !radio && status.Transport && _owner.AbilitiesOf(Ip).ShuffleRepeat || status.LoopFromComputer;
             _previous.IsVisible = _next.IsVisible = !radio && status.Transport;
             _playPause.IsVisible = status.Transport;
             ShowLoop(status.Loop);

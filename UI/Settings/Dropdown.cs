@@ -7,11 +7,13 @@ sealed partial class WiimController
 {
     private sealed partial class SettingsWindow : Window
     {
-        private sealed record DropdownChoice(string Text, bool Selected, bool Enabled, Func<Task> Pick, bool Heading = false);
+        private sealed record DropdownChoice(string Text, bool Selected, bool Enabled, Func<Task> Pick, bool Heading = false, bool Name = false);
 
         private static DropdownChoice DropdownHeading(string text) => new(text, false, false, () => Task.CompletedTask, Heading: true);
 
         private static DropdownChoice DropdownAction(string text, Func<Task> pick, bool selected = false) => new(text, selected, true, pick);
+
+        private static DropdownChoice DropdownName(string text, Func<Task> pick, bool selected = false) => new(text, selected, true, pick, Name: true);
 
         private void ShowDropdown(Control anchor, IReadOnlyList<DropdownChoice> choices)
         {
@@ -22,7 +24,8 @@ sealed partial class WiimController
             {
                 var item = new ListBoxItem
                 {
-                    Content = choice.Heading ? new TextBlock { Text = choice.Text, Classes = { "muted", "small" }, FontWeight = FontWeight.SemiBold } : choice.Text,
+                    Content = choice.Heading ? new TextBlock { Text = choice.Text, Classes = { "muted", "small" }, FontWeight = FontWeight.SemiBold }
+                        : choice.Name ? new ContentText { Text = choice.Text } : choice.Text,
                     IsEnabled = choice.Enabled, Focusable = !choice.Heading
                 };
                 item.Tapped += async (_, _) =>

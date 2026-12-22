@@ -406,7 +406,7 @@ sealed partial class WiimController
             };
             var title = Loc.Keep(new TextBlock
             {
-                Text = entry.Title.Length > 0 ? entry.Title : "(untitled)", FontSize = 15, TextTrimming = TextTrimming.CharacterEllipsis,
+                Text = entry.Title.Length > 0 ? entry.Title : Loc.T("(untitled)"), FontSize = 15, TextTrimming = TextTrimming.CharacterEllipsis,
                 FontWeight = current ? FontWeight.SemiBold : FontWeight.Normal, Foreground = current ? Palette.Accent : NpQueueText
             });
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0), Children = { title } };

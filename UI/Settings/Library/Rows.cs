@@ -63,7 +63,7 @@ sealed partial class WiimController
                         {
                             Data = Icons.ChevronRight, Width = 16, Height = 16, Foreground = Palette.TextDim, VerticalAlignment = VerticalAlignment.Center
                         });
-                    var crumb = new TextBlock
+                    var crumb = new ContentText
                     {
                         Text = _libraryPath[i].Title, Classes = { last ? "heading" : "muted" }, VerticalAlignment = VerticalAlignment.Center,
                         Margin = new Thickness(4, 2), MaxWidth = 260, TextTrimming = TextTrimming.CharacterEllipsis
@@ -108,15 +108,15 @@ sealed partial class WiimController
                     Child = new Panel { Children = { icon, art } }
                 };
                 string detail = entry.IsContainer
-                    ? entry.ChildCount is { } n ? (n == 1 ? "1 item" : $"{n} items") : string.Empty
+                    ? entry.ChildCount is { } n ? Loc.T(n == 1 ? "1 item" : $"{n} items") : string.Empty
                     : string.Join(" · ", new[] { entry.Artist, entry.Album }.Where(s => s.Length > 0));
                 var text = new StackPanel
                 {
                     VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0),
-                    Children = { new TextBlock { Text = entry.Title.Length > 0 ? entry.Title : "(untitled)", TextTrimming = TextTrimming.CharacterEllipsis } }
+                    Children = { new ContentText { Text = entry.Title.Length > 0 ? entry.Title : Loc.T("(untitled)"), TextTrimming = TextTrimming.CharacterEllipsis } }
                 };
                 if (detail.Length > 0)
-                    text.Children.Add(new TextBlock { Text = detail, Classes = { "muted", "small" }, TextTrimming = TextTrimming.CharacterEllipsis });
+                    text.Children.Add(new ContentText { Text = detail, Classes = { "muted", "small" }, TextTrimming = TextTrimming.CharacterEllipsis });
 
                 var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
                 grid.Children.Add(picture);

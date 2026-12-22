@@ -1,3 +1,4 @@
+using Avalonia.Input.Platform;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
@@ -164,13 +165,13 @@ sealed partial class WiimController
                 if (queue.Current is { } current)
                 {
                     choices.Add(DropdownHeading("Now playing"));
-                    choices.Add(new DropdownChoice(Line(current), true, false, () => Task.CompletedTask));
+                    choices.Add(new DropdownChoice(Line(current), true, false, () => Task.CompletedTask, Name: true));
                 }
                 choices.Add(DropdownHeading("Next up"));
                 if (queue.Next.Count == 0) choices.Add(new DropdownChoice("Nothing queued", false, false, () => Task.CompletedTask));
                 foreach (var item in queue.Next.Take(QueueShown))
-                    choices.Add(new DropdownChoice(Line(item), false, false, () => Task.CompletedTask));
-                if (anchor.GetVisualRoot() != null) window.ShowDropdown(anchor, choices);
+                    choices.Add(new DropdownChoice(Line(item), false, false, () => Task.CompletedTask, Name: true));
+                if (anchor.IsAttachedToVisualTree()) window.ShowDropdown(anchor, choices);
             }
 
             private static (Button Button, PathIcon Icon) BarButton(StreamGeometry icon, string tip, Func<Task> click)
@@ -691,7 +692,7 @@ sealed partial class WiimController
                 var choices = new List<DropdownChoice> { DropdownHeading("Add to playlist"), DropdownAction("New playlist…", () => CreatePlaylistAsync(uris, what)) };
                 foreach (var playlist in playlists)
                     choices.Add(DropdownAction(playlist.Name, () => CommandAsync(() => window._owner.SpotifyAddToPlaylistAsync(playlist.Id, uris), $"Added {what} to {playlist.Name}")));
-                if (anchor.GetVisualRoot() != null) window.ShowDropdown(anchor, choices);
+                if (anchor.IsAttachedToVisualTree()) window.ShowDropdown(anchor, choices);
             }
 
             private async Task CreatePlaylistAsync(IReadOnlyList<string>? uris, string? what)

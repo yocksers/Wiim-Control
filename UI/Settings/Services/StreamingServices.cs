@@ -201,7 +201,8 @@ sealed partial class WiimController
                 _status.Text = "Loading…";
                 var servicesTask = window._owner.GetStreamServicesAsync(ip);
                 var castTask = window._owner.GetGoogleCastAsync(ip);
-                await Task.WhenAll(servicesTask, castTask);
+                var configTasks = StreamServiceConfigSources.ToDictionary(c => c.Service, c => window._owner.GetStreamServiceConfigAsync(ip, c.Source));
+                await Task.WhenAll([servicesTask, castTask, .. configTasks.Values]);
                 var services = servicesTask.Result;
                 bool squeezeliteOn = services?.Any(s => s.Id == SqueezeliteService && s.Active) == true;
                 var squeezelite = squeezeliteOn ? await window._owner.GetSqueezeliteStateAsync(ip) : null;
@@ -219,8 +220,11 @@ sealed partial class WiimController
                 foreach (var (id, name, active) in services ?? [])
                 {
                     string service = id;
+                    bool spotify = service == "SpotifyConnect";
                     rows.Add(SettingToggle(name, active, on => window._owner.SetStreamServiceActiveAsync(ip, service, on),
-                        () => window._owner.GetStreamServiceActiveAsync(ip, service), reload: service == SqueezeliteService));
+                        () => window._owner.GetStreamServiceActiveAsync(ip, service), reload: service == SqueezeliteService || spotify));
+                    if (configTasks.TryGetValue(service, out var configTask) && configTask.Result is { } config && (active || !spotify))
+                        rows.AddRange(ServiceSettingRows(ip, StreamServiceConfigSources.First(c => c.Service == service).Source, config));
                     if (service == SqueezeliteService && squeezelite != null)
                     {
                         var reconnect = SettingToggle("Reconnect automatically", squeezelite.AutoConnect, on => window._owner.SetSqueezeliteAutoConnectAsync(ip, on),
@@ -244,6 +248,80 @@ sealed partial class WiimController
                     _body.Children.Add(copy);
                 }
                 AddWiimControlCards();
+            }
+
+            private static readonly (string Value, string Label)[] TidalQualities =
+                [("LOW", "Low"), ("HIGH", "High"), ("LOSSLESS", "Lossless"), ("HI_RES", "Hi-Res"), ("AUTO", "Automatic")];
+
+            private IEnumerable<Control> ServiceSettingRows(string ip, string source, System.Text.Json.Nodes.JsonObject config)
+            {
+                var rows = new List<Control>();
+                bool? Flag(string key) => config[key] is System.Text.Json.Nodes.JsonValue v && v.TryGetValue(out bool on) ? on : null;
+                void AddToggle(string key, string text, string tip)
+                {
+                    if (Flag(key) is not { } on) return;
+                    var row = SettingToggle(text, on, wanted => window._owner.SetStreamServiceConfigAsync(ip, source, key, wanted),
+                        () => window._owner.GetStreamServiceFlagAsync(ip, source, key));
+                    ToolTip.SetTip(row, tip);
+                    rows.Add(row);
+                }
+                switch (source)
+                {
+                    case "SpotifyConnect":
+                        AddToggle("loudnessNormalization", "Loudness normalisation", "Keep all Spotify tracks at a similar volume");
+                        AddToggle("smartPlay", "Smart Play", "Press play on an idle WiiM to continue your last Spotify session: the track, queue and position");
+                        break;
+                    case "Tidal":
+                        if (config["quality"] is System.Text.Json.Nodes.JsonValue q && q.TryGetValue(out string? quality)) rows.Add(TidalQualityRow(ip, quality));
+                        AddToggle("autoplay", "TIDAL autoplay", "Keep playing similar music from TIDAL when the album or playlist ends");
+                        break;
+                    case "Qobuz":
+                        AddToggle("autoplay", "Qobuz autoplay", "Keep playing similar music from Qobuz when the album or playlist ends");
+                        break;
+                }
+                foreach (var row in rows) row.Margin = new Thickness(24, 0, 0, 0);
+                return rows;
+            }
+
+            private Grid TidalQualityRow(string ip, string current)
+            {
+                var choices = TidalQualities.ToList();
+                if (!choices.Any(c => c.Value == current)) choices.Add((current, current));
+                var box = new ComboBox { Width = 160 };
+                foreach (var (value, label) in choices) box.Items.Add(new ComboBoxItem { Content = label, Tag = value });
+                box.SelectedIndex = choices.FindIndex(c => c.Value == current);
+                string shown = current;
+                bool reverting = false;
+                box.SelectionChanged += async (_, _) =>
+                {
+                    if (reverting || (box.SelectedItem as ComboBoxItem)?.Tag is not string wanted || wanted == shown) return;
+                    box.IsEnabled = false;
+                    bool ok = await window._owner.SetStreamServiceConfigAsync(ip, "Tidal", "quality", wanted) &&
+                              await ConfirmedTextAsync(() => window._owner.GetStreamServiceTextAsync(ip, "Tidal", "quality"), wanted);
+                    box.IsEnabled = true;
+                    if (ok)
+                    {
+                        shown = wanted;
+                        return;
+                    }
+                    reverting = true;
+                    box.SelectedIndex = choices.FindIndex(c => c.Value == shown);
+                    reverting = false;
+                    await Dialogs.MessageAsync(window, "The device didn't accept the change.", window._scale);
+                };
+                var row = LabeledRow("TIDAL quality", box);
+                ToolTip.SetTip(row, "The quality the WiiM plays TIDAL in. Hi-Res needs a TIDAL plan that includes it, and Automatic isn't available in every country.");
+                return row;
+            }
+
+            private static async Task<bool> ConfirmedTextAsync(Func<Task<string?>> read, string wanted)
+            {
+                for (int i = 0; i < SettingChecks; i++)
+                {
+                    if (await read() == wanted) return true;
+                    await Task.Delay(SettingCheckInterval);
+                }
+                return false;
             }
 
             private Grid SettingToggle(string text, bool value, Func<bool, Task<bool>> apply, Func<Task<bool?>> read, bool reload = false)

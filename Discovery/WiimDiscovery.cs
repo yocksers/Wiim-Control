@@ -44,9 +44,10 @@ static class WiimDiscovery
         catch (Exception) { return false; }
     }
 
-    public static async Task<List<KnownDevice>> DiscoverAsync(TimeSpan timeout) => (await DiscoverAllAsync(timeout)).Wiims;
+    public static async Task<List<KnownDevice>> DiscoverAsync(TimeSpan timeout, bool includePairedSubs = false) =>
+        (await DiscoverAllAsync(timeout, includePairedSubs)).Wiims;
 
-    public static async Task<DiscoveryResult> DiscoverAllAsync(TimeSpan timeout)
+    public static async Task<DiscoveryResult> DiscoverAllAsync(TimeSpan timeout, bool includePairedSubs = false)
     {
         var hosts = GetSubnetHostAddresses();
         var ssdpTask = DiscoverViaSsdpAsync(timeout);
@@ -65,8 +66,15 @@ static class WiimDiscovery
             };
         }
 
-        var withIds = await Task.WhenAll(merged.Values.Select(async d =>
-            d.Uuid.Length > 0 ? d : d with { Uuid = await FetchUuidAsync(d.Ip) ?? string.Empty }));
+        var identified = await Task.WhenAll(merged.Values.Select(async d =>
+        {
+            string? status = await FetchStatusAsync(d.Ip);
+            return (Device: d.Uuid.Length > 0 ? d : d with { Uuid = UuidOf(status) ?? string.Empty }, Master: WiimController.SubMasterOf(status));
+        }));
+        var online = identified.Select(i => i.Device.Uuid).Where(u => u.Length > 0).ToList();
+        var withIds = identified
+            .Where(i => includePairedSubs || i.Master == null || !online.Any(u => WiimController.SameDeviceId(u, i.Master)))
+            .Select(i => i.Device).ToList();
         var own = GetCandidateLocalAddresses().Select(a => a.ToString()).ToHashSet();
         var others = ssdpTask.Result.Others
             .Where(o => !merged.ContainsKey(o.Ip) && !own.Contains(o.Ip))
@@ -74,21 +82,26 @@ static class WiimDiscovery
             .Select(g => g.First())
             .OrderBy(o => o.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
-        return new DiscoveryResult(withIds.ToList(), others);
+        return new DiscoveryResult(withIds, others);
     }
 
-    public static async Task<string?> FetchUuidAsync(string ip)
+    public static async Task<string?> FetchUuidAsync(string ip) => UuidOf(await FetchStatusAsync(ip));
+
+    private static async Task<string?> FetchStatusAsync(string ip)
     {
+        try { return await ApiProbeHttp.GetStringAsync($"https://{ip}/httpapi.asp?command=getStatusEx"); }
+        catch (Exception) { return null; }
+    }
+
+    private static string? UuidOf(string? statusEx)
+    {
+        if (statusEx == null) return null;
         try
         {
-            var json = await ApiProbeHttp.GetStringAsync($"https://{ip}/httpapi.asp?command=getStatusEx");
-            using var doc = System.Text.Json.JsonDocument.Parse(json);
+            using var doc = System.Text.Json.JsonDocument.Parse(statusEx);
             return doc.RootElement.TryGetProperty("uuid", out var uuid) && uuid.GetString() is { Length: > 0 } value ? value : null;
         }
-        catch (Exception)
-        {
-            return null;
-        }
+        catch (Exception) { return null; }
     }
 
     private static async Task<(List<KnownDevice> Wiims, List<UpnpRenderer> Others)> DiscoverViaSsdpAsync(TimeSpan timeout)

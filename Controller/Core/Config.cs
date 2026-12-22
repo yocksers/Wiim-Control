@@ -15,6 +15,19 @@ sealed partial class WiimController
 
     private static bool IsAutoStartEnabled() => AutoStart.IsEnabled();
 
+    private const string DrawsOnCpuKey = "drawsOnCpu";
+
+    internal static bool DrewOnCpuLastTime()
+    {
+        try
+        {
+            return File.Exists(_cfgPath) && File.ReadLines(_cfgPath).Any(line =>
+                line.IndexOf('=') is var idx and > 0 && line[..idx].Trim().Equals(DrawsOnCpuKey, StringComparison.OrdinalIgnoreCase) &&
+                line[(idx + 1)..].Trim().Equals("true", StringComparison.OrdinalIgnoreCase));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
+
     private void LoadConfig()
     {
         if (!File.Exists(_cfgPath)) return;
@@ -82,12 +95,14 @@ sealed partial class WiimController
                 _windowSize = new Avalonia.Size(width, height);
         }),
         Flag("windowMaximized", () => _windowMaximized, value => _windowMaximized = value),
+        Flag(DrawsOnCpuKey, () => _drawsOnCpu, value => _drawsOnCpu = value),
         Flag("sidebarHidden", () => _sidebarHidden, value => _sidebarHidden = value),
         Flag("borderlessWindow", () => _borderlessWindow, value => _borderlessWindow = value),
         Number("clockHours", () => _nowPlayingClockHours, value => _nowPlayingClockHours = ClockHoursChoice(value)),
         Flag("nowPlayingStationLogo", () => _nowPlayingStationLogo, value => _nowPlayingStationLogo = value),
         Flag("polaroidArtistPhoto", () => _polaroidArtistPhoto, value => _polaroidArtistPhoto = value),
         Flag("pixelArtwork", () => _pixelArtwork, value => _pixelArtwork = value),
+        Choice("nixieArtwork", () => _nixieArtwork, value => _nixieArtwork = value),
         Flag("nowPlayingCornerClock", () => _nowPlayingCornerClock, value => _nowPlayingCornerClock = value),
         Choice("nowPlayingClockCorner", () => _nowPlayingClockCorner, value => _nowPlayingClockCorner = value),
         Flag("nowPlayingTextBackdrop", () => _nowPlayingTextBackdrop, value => _nowPlayingTextBackdrop = value),
@@ -451,9 +466,22 @@ sealed partial class WiimController
     private bool _nowPlayingStationLogo = true;
     private bool _polaroidArtistPhoto = true;
     private bool _pixelArtwork = true;
+    private NixieArtPlace _nixieArtwork;
     private bool _nowPlayingCornerClock;
     private bool _nowPlayingTextBackdrop;
     private BackgroundMotion _backgroundMotion;
+    private bool _drawsOnCpu;
+
+    private void OnRenderInfoChanged()
+    {
+        if (RenderInfo.Gpu is not { } gpu) return;
+        if (_drawsOnCpu != !gpu)
+        {
+            _drawsOnCpu = !gpu;
+            SaveConfig();
+        }
+        _settingsWindow?.OnRenderInfoChanged();
+    }
 
     internal BackgroundMotion NowPlayingBackgroundMotion
     {
@@ -497,6 +525,17 @@ sealed partial class WiimController
         {
             if (_nowPlayingCornerClock == value) return;
             _nowPlayingCornerClock = value;
+            SaveConfig();
+        }
+    }
+
+    internal NixieArtPlace NixieArtwork
+    {
+        get => _nixieArtwork;
+        set
+        {
+            if (_nixieArtwork == value) return;
+            _nixieArtwork = value;
             SaveConfig();
         }
     }

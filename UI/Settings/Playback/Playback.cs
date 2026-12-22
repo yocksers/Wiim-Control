@@ -57,14 +57,14 @@ sealed partial class WiimController
         private async Task ToggleShuffleAsync(string ip)
         {
             if (!_statuses.TryGetValue(TargetOf(ip), out var status)) return;
-            var (shuffle, repeat) = ParseLoop(status.Loop);
+            var (shuffle, repeat) = ParseLoop(_owner.WithComputerPlayback(status).Loop);
             await ChangeLoopAsync(ip, LoopMode(!shuffle, repeat));
         }
 
         private async Task CycleRepeatAsync(string ip)
         {
             if (!_statuses.TryGetValue(TargetOf(ip), out var status)) return;
-            var (shuffle, repeat) = ParseLoop(status.Loop);
+            var (shuffle, repeat) = ParseLoop(_owner.WithComputerPlayback(status).Loop);
             await ChangeLoopAsync(ip, LoopMode(shuffle, repeat switch { 0 => 2, 2 => 1, _ => 0 }));
         }
 
@@ -87,7 +87,7 @@ sealed partial class WiimController
             bool network = IsNetworkSource(status);
             var (shuffle, repeat) = ParseLoop(status.Loop);
             bool radio = IsInternetRadio(status);
-            c.Shuffle.IsVisible = c.Repeat.IsVisible = network && !radio && status.Transport && _owner.AbilitiesOf(ip).ShuffleRepeat;
+            c.Shuffle.IsVisible = c.Repeat.IsVisible = network && !radio && status.Transport && _owner.AbilitiesOf(ip).ShuffleRepeat || status.LoopFromComputer;
             c.Previous.IsVisible = c.Next.IsVisible = !radio && status.Transport;
             c.PlayPause.IsVisible = status.Transport;
             SetActive(c.ShuffleIcon, shuffle);

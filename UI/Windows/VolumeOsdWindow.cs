@@ -33,7 +33,7 @@ sealed class VolumeOsdWindow : Window
 
     public VolumeOsdWindow()
     {
-        SystemDecorations = SystemDecorations.None;
+        WindowDecorations = WindowDecorations.None;
         Topmost = true;
         ShowActivated = false;
         ShowInTaskbar = false;

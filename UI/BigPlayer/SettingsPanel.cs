@@ -57,7 +57,13 @@ sealed partial class WiimController
                 await ResetNowPlayingSettingsAsync();
                 RefreshNowPlayingSettings();
             };
-            var footer = new Border { Padding = new Thickness(20, 10, 20, 14), BorderBrush = Palette.Input, BorderThickness = new Thickness(0, 1, 0, 0), Child = reset };
+            var gpu = new GpuIndicator();
+            Grid.SetColumn(gpu, 1);
+            var footer = new Border
+            {
+                Padding = new Thickness(20, 10, 20, 14), BorderBrush = Palette.Input, BorderThickness = new Thickness(0, 1, 0, 0),
+                Child = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { reset, gpu } }
+            };
 
             var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto") };
             layout.Children.Add(header);
@@ -225,6 +231,11 @@ sealed partial class WiimController
                 {
                     body.Add(SettingsLabel("Clock"));
                     body.Add(HoursSegments());
+                    var art = _owner.NixieArtwork;
+                    body.Add(SettingsLabel("Artwork"));
+                    body.Add(Segments(("Glow tube", art == NixieArtPlace.Tube, () => SetNixieArtwork(NixieArtPlace.Tube)),
+                        ("Corner", art == NixieArtPlace.Corner, () => SetNixieArtwork(NixieArtPlace.Corner)),
+                        ("Off", art == NixieArtPlace.Off, () => SetNixieArtwork(NixieArtPlace.Off))));
                 }
                 if (style == NowPlayingStyle.Polaroid) body.Add(SettingsSwitch("Artist photo", _owner.PolaroidArtistPhoto, SetPolaroidArtistPhoto));
                 if (IsSplit(style))
@@ -255,6 +266,14 @@ sealed partial class WiimController
                 ("Slow drift", motion == BackgroundMotion.Drift, () => Motion(BackgroundMotion.Drift)),
                 ("Underwater", motion == BackgroundMotion.Underwater, () => Motion(BackgroundMotion.Underwater))));
             if (IsAmbient(style)) body.Add(SettingsNote("The Ambient style always moves its background in its own way."));
+            else if (RenderInfo.OnCpu && motion != BackgroundMotion.Off)
+                body.Add(SettingsNote("Background motion is paused because this computer draws the big player with the processor instead of the graphics card."));
+
+            body.Add(SettingsSection("Performance"));
+            var performance = SettingsSwitch("Show performance", _npPerformanceOverlay, SetPerformanceOverlay);
+            ToolTip.SetTip(performance, "Shows the frame rate, how long each frame takes to draw, and which areas are redrawn. " +
+                                        "Use it to see whether animations drop frames.");
+            body.Add(performance);
         }
 
         private Task SetStyleChannels(bool stereo)
@@ -422,6 +441,7 @@ sealed partial class WiimController
             if (NextUpAllowed(style)) await SetNowPlayingNextUp(false);
             await SetCornerClock(false);
             if (style == NowPlayingStyle.Pixel) await SetPixelArtwork(true);
+            if (style == NowPlayingStyle.Nixie) await SetNixieArtwork(NixieArtPlace.Tube);
             if (style == NowPlayingStyle.Polaroid) await SetPolaroidArtistPhoto(true);
             if (IsSplit(style))
             {

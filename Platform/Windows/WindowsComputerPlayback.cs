@@ -1,4 +1,5 @@
 #if WINDOWS
+using Windows.Media;
 using Windows.Media.Control;
 using Windows.Storage.Streams;
 
@@ -56,7 +57,10 @@ sealed class WindowsComputerPlayback : IComputerPlayback
         bool updatedKnown = updated.Year >= 2000 && updated <= now;
         int duration = (int)Math.Max(0, (timeline.EndTime - timeline.StartTime).TotalMilliseconds);
         int position = duration > 0 ? (int)Math.Clamp((timeline.Position - timeline.StartTime).TotalMilliseconds, 0, duration) : 0;
-        return new ComputerTrack(key, properties.Title, artist, album, playing, position, duration, updatedKnown ? updated : now, string.Empty, _art);
+        var info = session.GetPlaybackInfo();
+        bool loop = info?.Controls is { IsShuffleEnabled: true, IsRepeatEnabled: true } && info.IsShuffleActive != null && info.AutoRepeatMode != null;
+        return new ComputerTrack(key, properties.Title, artist, album, playing, position, duration, updatedKnown ? updated : now, string.Empty, _art,
+            loop ? info!.IsShuffleActive : null, loop ? RepeatOf(info!.AutoRepeatMode!.Value) : null);
     }
 
     private static bool SoundsHere(GlobalSystemMediaTransportControlsSession session, bool playing) =>
@@ -78,6 +82,28 @@ sealed class WindowsComputerPlayback : IComputerPlayback
                 "prev" => await session.TrySkipPreviousAsync(),
                 _ => await session.TryTogglePlayPauseAsync()
             };
+        }
+        catch (Exception) { return false; }
+    }
+
+    private static int RepeatOf(MediaPlaybackAutoRepeatMode mode) => mode switch
+    {
+        MediaPlaybackAutoRepeatMode.Track => 1,
+        MediaPlaybackAutoRepeatMode.List => 2,
+        _ => 0
+    };
+
+    public async Task<bool> SetLoopAsync(bool shuffle, int repeat)
+    {
+        if (_shown is not { } session) return false;
+        try
+        {
+            var info = session.GetPlaybackInfo();
+            bool ok = true;
+            if (info.IsShuffleActive != shuffle) ok &= await session.TryChangeShuffleActiveAsync(shuffle);
+            var mode = repeat switch { 1 => MediaPlaybackAutoRepeatMode.Track, 2 => MediaPlaybackAutoRepeatMode.List, _ => MediaPlaybackAutoRepeatMode.None };
+            if (info.AutoRepeatMode != mode) ok &= await session.TryChangeAutoRepeatModeAsync(mode);
+            return ok;
         }
         catch (Exception) { return false; }
     }

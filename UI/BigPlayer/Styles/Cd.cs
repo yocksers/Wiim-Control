@@ -58,7 +58,7 @@ sealed partial class WiimController
             double hole = radius * 0.125, printStart = radius * 0.33, printEnd = radius * 0.975;
             _npCd.Children.Add(new Border
             {
-                CornerRadius = new CornerRadius(radius), BoxShadow = BoxShadows.Parse("0 10 34 0 #A0000000"), IsHitTestVisible = false
+                CornerRadius = new CornerRadius(radius), BoxShadow = BoxShadows.Parse("0 10 34 0 #A0000000"), IsHitTestVisible = false, CacheMode = new BitmapCache()
             });
             var disc = _npCdSpin.Target;
             disc.Children.Add(CdRing(radius * 0.29, hole, new SolidColorBrush(Color.FromArgb(70, 230, 236, 240))));

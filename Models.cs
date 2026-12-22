@@ -7,6 +7,8 @@ enum NowPlayingControlsStyle { Classic, Minimal, Glass, Inline }
 
 enum CoverFit { Fill, Whole, Stretch }
 
+enum NixieArtPlace { Tube, Corner, Off }
+
 enum NowPlayingStyle { Cover, Vinyl, BigVinyl, Cassette, Cd, Ambient, Split, Lyrics, Gatefold, Mascot, VuMeter, VuMeters, Analyzer, StereoAnalyzer, LedMatrix, Fire, Polaroid, Pixel, Nixie }
 
 readonly record struct EqBand(int Index, string ParamName, int Value);
@@ -64,6 +66,10 @@ sealed record DeviceStatus(DeviceVolume Volume, string PlayState, int Mode, stri
     public string InputLabel { get; init; } = "";
 
     public bool Transport { get; init; } = true;
+
+    public bool LoopFromComputer { get; init; }
+
+    public bool RadioSplit { get; init; }
 
     public bool? PowerOn { get; init; }
 

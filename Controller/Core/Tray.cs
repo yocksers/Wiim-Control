@@ -29,7 +29,7 @@ sealed partial class WiimController
 
     private static NativeMenuItem Check(string header, bool value, Action<bool> changed)
     {
-        var item = new NativeMenuItem(header) { ToggleType = NativeMenuItemToggleType.CheckBox, IsChecked = value };
+        var item = new NativeMenuItem(header) { ToggleType = MenuItemToggleType.CheckBox, IsChecked = value };
         item.Click += (_, _) =>
         {
             item.IsChecked = !item.IsChecked;
@@ -40,7 +40,7 @@ sealed partial class WiimController
 
     private static NativeMenuItem Radio(string header, bool value, Action clicked)
     {
-        var item = new NativeMenuItem(header) { ToggleType = NativeMenuItemToggleType.Radio, IsChecked = value };
+        var item = new NativeMenuItem(header) { ToggleType = MenuItemToggleType.Radio, IsChecked = value };
         item.Click += (_, _) => clicked();
         return item;
     }
@@ -169,7 +169,7 @@ sealed partial class WiimController
         }
         foreach (var (group, on) in _trayGroups)
         {
-            var item = new NativeMenuItem(group.Name) { ToggleType = NativeMenuItemToggleType.CheckBox, IsChecked = on };
+            var item = new NativeMenuItem(group.Name) { ToggleType = MenuItemToggleType.CheckBox, IsChecked = on };
             item.Click += async (_, _) =>
             {
                 bool ok = on ? await SwitchOffSavedGroupAsync(group) : await SwitchOnSavedGroupAsync(group);

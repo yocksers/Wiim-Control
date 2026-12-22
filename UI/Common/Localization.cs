@@ -30,6 +30,8 @@ static class Loc
     private static bool _applying;
     private static bool _hooked;
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _names = new(StringComparer.Ordinal);
+    private const int ContentLimit = 5000;
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _content = new(StringComparer.Ordinal);
 
     internal static Func<string, bool>? IsName { get; set; }
 
@@ -37,6 +39,16 @@ static class Loc
     {
         if (name.Length > 0) _names[name] = 0;
     }
+
+    internal static void NoteContent(string text)
+    {
+        if (text.Length == 0 || _content.ContainsKey(text)) return;
+        if (_content.Count >= ContentLimit) _content.Clear();
+        _content[text] = 0;
+        if (_exact.ContainsKey(text)) _cache.Clear();
+    }
+
+    internal static bool IsContent(string text) => _content.ContainsKey(text);
 
     private static bool IsKept(string text)
     {
@@ -107,13 +119,21 @@ static class Loc
 
     internal static string T(string text) => T(text, loose: false);
 
-    private static string T(string text, bool loose)
+    private static readonly HashSet<string> KindWords = new(StringComparer.Ordinal)
+    {
+        "Artist", "Album", "Playlist", "Mix", "Genre", "Track", "Song", "Radio", "Station", "Podcast", "Episode", "Folder", "Audiobook"
+    };
+
+    internal static string Detail(string text) =>
+        Current == English || string.IsNullOrEmpty(text) ? text : KindWords.Contains(text) ? T(text) : T(text, loose: false, whole: false);
+
+    private static string T(string text, bool loose, bool whole = true)
     {
         if (Current == English || string.IsNullOrEmpty(text)) return text;
-        if (IsKept(text)) return text;
-        if (_exact.TryGetValue(text, out var hit)) return hit;
+        if (whole && IsKept(text)) return text;
+        if (whole && _exact.TryGetValue(text, out var hit)) return hit;
         if (_templates.Count == 0 || !text.Any(char.IsLetter)) return text;
-        if (!loose && _cache.TryGetValue(text, out var cached)) return cached ?? text;
+        if (!loose && whole && _cache.TryGetValue(text, out var cached)) return cached ?? text;
         string? result = null;
         foreach (var (pattern, target, numbersOnly) in _templates)
         {
@@ -124,12 +144,12 @@ static class Loc
             {
                 var group = m.Groups["p" + p.Groups[1].Value];
                 if (!group.Success) return p.Value;
-                if (IsKept(group.Value)) return group.Value;
+                if (IsKept(group.Value) || IsContent(group.Value)) return group.Value;
                 return _exact.TryGetValue(group.Value, out var part) ? part : group.Value;
             });
             break;
         }
-        if (loose) return result ?? text;
+        if (loose || !whole) return result ?? text;
         if (_cache.Count >= CacheLimit) _cache.Clear();
         _cache[text] = result;
         return result ?? text;
@@ -144,14 +164,19 @@ static class Loc
         _hooked = true;
         TextBlock.TextProperty.Changed.AddClassHandler<TextBlock>((block, e) =>
         {
-            if (block is ScrollingText || block.GetValue(KeepProperty)) return;
+            if (block is ContentText) return;
+            if (block is ScrollingText || block.GetValue(KeepProperty))
+            {
+                if (e.NewValue is string kept) NoteContent(kept);
+                return;
+            }
             Apply(block, TextBlock.TextProperty, e.NewValue as string);
         });
         Window.TitleProperty.Changed.AddClassHandler<Window>((window, e) => Apply(window, Window.TitleProperty, e.NewValue as string));
         NativeMenuItem.HeaderProperty.Changed.AddClassHandler<NativeMenuItem>((item, e) => Apply(item, NativeMenuItem.HeaderProperty, e.NewValue as string));
         ToolTip.TipProperty.Changed.AddClassHandler<Control>((control, e) =>
         {
-            if (_applying || Current == English || e.NewValue is not string tip || tip.Length == 0) return;
+            if (_applying || Current == English || e.NewValue is not string tip || tip.Length == 0 || IsContent(tip)) return;
             string translated = T(tip, loose: true);
             if (translated == tip) return;
             _applying = true;

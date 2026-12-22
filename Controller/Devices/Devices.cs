@@ -2,9 +2,9 @@ namespace WiimControl;
 
 sealed partial class WiimController
 {
-    private static async Task<List<KnownDevice>> TryDiscoverDevicesAsync()
+    private static async Task<List<KnownDevice>> TryDiscoverDevicesAsync(bool includePairedSubs = false)
     {
-        try { return await WiimDiscovery.DiscoverAsync(TimeSpan.FromSeconds(3)); }
+        try { return await WiimDiscovery.DiscoverAsync(TimeSpan.FromSeconds(3), includePairedSubs); }
         catch (Exception) { return []; }
     }
 
@@ -40,7 +40,7 @@ sealed partial class WiimController
         if (uuid.Length == 0) _ = FillMissingDeviceIdsAsync();
     }
 
-    private static bool SameDeviceId(string a, string b) =>
+    internal static bool SameDeviceId(string a, string b) =>
         a.Length > 0 && b.Length > 0 && SameUuid(NormalizeUuid(a), NormalizeUuid(b));
 
     private static bool HasRealId(KnownDevice d) => d.Uuid.Length > 0 && d.Uuid != d.Ip;

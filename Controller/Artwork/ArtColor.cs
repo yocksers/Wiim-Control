@@ -31,7 +31,7 @@ sealed partial class WiimController
         {
             using var pixels = ReadPixels(bitmap);
             if (pixels == null) return null;
-            using var small = pixels.Resize(new SKImageInfo(ArtColorSamples, ArtColorSamples, SKColorType.Bgra8888, SKAlphaType.Premul), SKFilterQuality.Medium);
+            using var small = pixels.Resize(new SKImageInfo(ArtColorSamples, ArtColorSamples, SKColorType.Bgra8888, SKAlphaType.Premul), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
             return small == null ? null : DominantColor(small);
         }
         catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException or ArgumentException or NullReferenceException)

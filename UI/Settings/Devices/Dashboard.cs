@@ -46,7 +46,7 @@ sealed partial class WiimController
             if (_dashboard?.Key != key)
             {
                 ForgetDashboard();
-                _dashboard = new CachedCard(key, BuildDashboard(device), null);
+                _dashboard = new CachedCard(key, _owner.OrphanSubMaster(ip) is { } master ? CardSlot(ip, OrphanSubCard(device, master)) : BuildDashboard(device), null);
                 _dashboardIp = ip;
             }
             rows.Add(_dashboard.Slot);
@@ -323,15 +323,40 @@ sealed partial class WiimController
                 return null;
             }
             SetWaiting(card, null);
-            var tiles = state.Choices.Select(choice => (Control)DashboardTile(OutputIcon(choice.Mode), choice.Name, choice.Mode == state.ActiveMode,
+            bool wiredActive = !state.BluetoothOut && !state.CastOut;
+            async Task Refresh()
+            {
+                var updated = await _owner.GetOutputStateAsync(ip);
+                if (_dashboardIp == ip) ShowDashboardOutputs(ip, updated, grid, card);
+            }
+            var tiles = state.Choices.Select(choice => (Control)DashboardTile(OutputIcon(choice.Mode), choice.Name, wiredActive && choice.Mode == state.ActiveMode,
                 async () =>
                 {
-                    if (choice.Mode == state.ActiveMode) return;
+                    if (wiredActive && choice.Mode == state.ActiveMode) return;
                     if (!await _owner.SetOutputAsync(ip, choice))
                         await Dialogs.MessageAsync(this, "The device didn't switch the output. Check that it's switched on and reachable.", _scale);
-                    var updated = await _owner.GetOutputStateAsync(ip);
-                    if (_dashboardIp == ip) ShowDashboardOutputs(ip, updated, grid, card);
+                    await Refresh();
                 })).ToList();
+            Border? bluetooth = null;
+            bluetooth = DashboardTile(Icons.Bluetooth, state.BluetoothOut && state.BluetoothName.Length > 0 ? state.BluetoothName : Loc.T("Bluetooth"), state.BluetoothOut,
+                async () =>
+                {
+                    if (state.BluetoothOut) return;
+                    var paired = state.PairedSpeakers ?? [];
+                    async Task Connect(BluetoothSpeaker speaker)
+                    {
+                        if (!await _owner.ConnectBluetoothSpeakerAsync(ip, speaker.Address))
+                            await Dialogs.MessageAsync(this, $"The device couldn't connect to {speaker.Name}. Check that the speaker is switched on and nearby.", _scale);
+                        await Refresh();
+                    }
+                    if (paired.Count == 0)
+                        await Dialogs.MessageAsync(this, "No Bluetooth speakers or headphones are paired with this device yet. Pair one on the Output page.", _scale);
+                    else if (paired.Count == 1) await Connect(paired[0]);
+                    else if (bluetooth != null)
+                        ShowDropdown(bluetooth, paired.Select(speaker => DropdownName(speaker.Name, () => Connect(speaker))).ToList());
+                });
+            ToolTip.SetTip(bluetooth, state.BluetoothOut ? "Bluetooth output is on" : "Send the sound to a paired Bluetooth speaker or headphones");
+            tiles.Add(bluetooth);
             FillTileGrid(grid, tiles, DashboardTileColumns);
             return tiles;
         }
@@ -426,7 +451,7 @@ sealed partial class WiimController
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
             };
             var art = new Image { Stretch = Stretch.UniformToFill, IsVisible = false };
-            var nameText = new TextBlock { Text = preset.Name, Classes = { "small" }, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White,
+            var nameText = new ContentText { Text = preset.Name, Classes = { "small" }, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White,
                 TextTrimming = TextTrimming.CharacterEllipsis };
             var name = new Border
             {
@@ -477,11 +502,7 @@ sealed partial class WiimController
 
         private async Task LoadDashboardArtAsync(Image art, PathIcon placeholder, string url)
         {
-            var bitmap = await _owner.GetArtworkAsync(url);
-            if (bitmap == null) return;
-            art.Source = bitmap;
-            art.IsVisible = true;
-            placeholder.IsVisible = false;
+            if (await _owner.GetArtworkAsync(url) is { } bitmap) PresetPicture.Show(art, placeholder, bitmap);
         }
 
         private Control BuildDashboardDevice(KnownDevice device, bool locked)

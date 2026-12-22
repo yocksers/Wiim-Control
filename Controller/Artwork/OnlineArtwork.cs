@@ -172,7 +172,7 @@ sealed partial class WiimController
             }
             if (url.Length > 0) break;
         }
-        if (url.Length > 0 && !sameAlbum && !bothOrders && _onlineArtwork && Comparable(album).Length > 0)
+        if ((url.Length == 0 || !sameAlbum) && !bothOrders && _onlineArtwork && Comparable(album).Length > 0)
         {
             var albumArt = await FindAlbumArtworkAsync(album, artist).ConfigureAwait(false);
             if (albumArt.Url is { Length: > 0 } albumUrl) url = albumUrl;

@@ -21,7 +21,7 @@ sealed class LinuxShortcuts : IDisposable
     ];
 
     private readonly Action<string> _onCommand;
-    private Connection? _connection;
+    private DBusConnection? _connection;
     private IDisposable? _activatedMatch;
     private string? _sessionHandle;
 
@@ -43,13 +43,13 @@ sealed class LinuxShortcuts : IDisposable
         try
         {
             SetStatus("Waiting for the desktop to approve the shortcuts…");
-            var address = Address.Session;
+            var address = DBusAddress.Session;
             if (string.IsNullOrEmpty(address))
             {
                 SetStatus("Not available: no desktop session bus");
                 return false;
             }
-            _connection = new Connection(address);
+            _connection = new DBusConnection(address);
             await _connection.ConnectAsync();
 
             _activatedMatch = await _connection.AddMatchAsync(
@@ -59,13 +59,13 @@ sealed class LinuxShortcuts : IDisposable
                     var reader = m.GetBodyReader();
                     return (Session: reader.ReadObjectPathAsString(), Id: reader.ReadString());
                 },
-                (Exception? ex, (string Session, string Id) value, object? _, object? _) =>
+                (Notification<(string Session, string Id)> notification) =>
                 {
-                    if (ex != null || value.Session != _sessionHandle) return;
-                    var shortcut = Shortcuts.FirstOrDefault(s => s.Id == value.Id);
+                    if (!notification.HasValue || notification.Value.Session != _sessionHandle) return;
+                    var shortcut = Shortcuts.FirstOrDefault(s => s.Id == notification.Value.Id);
                     if (shortcut.Command != null) _onCommand(shortcut.Command);
                 },
-                null, null, false, ObserverFlags.None);
+                false, ObserverFlags.None, null);
 
             string sessionToken = $"wiimcontrol{Environment.ProcessId}";
             var session = await CallWithResponseAsync("CreateSession", "a{sv}", (ref MessageWriter w, string handleToken) =>
@@ -207,7 +207,7 @@ sealed class LinuxShortcuts : IDisposable
         }
     }
 
-    private static async Task<IDisposable> ListenForResponseAsync(Connection connection, string path,
+    private static async Task<IDisposable> ListenForResponseAsync(DBusConnection connection, string path,
         TaskCompletionSource<(uint Code, Dictionary<string, VariantValue> Results)> response) =>
         await connection.AddMatchAsync(
             new MatchRule { Type = MessageType.Signal, Interface = "org.freedesktop.portal.Request", Member = "Response", Path = path },
@@ -216,12 +216,12 @@ sealed class LinuxShortcuts : IDisposable
                 var reader = m.GetBodyReader();
                 return (Code: reader.ReadUInt32(), Results: reader.ReadDictionaryOfStringToVariantValue());
             },
-            (Exception? ex, (uint Code, Dictionary<string, VariantValue> Results) value, object? _, object? _) =>
+            (Notification<(uint Code, Dictionary<string, VariantValue> Results)> notification) =>
             {
-                if (ex != null) response.TrySetException(ex);
-                else response.TrySetResult(value);
+                if (notification.Exception != null) response.TrySetException(notification.Exception);
+                else if (notification.HasValue) response.TrySetResult(notification.Value);
             },
-            null, null, false, ObserverFlags.None);
+            false, ObserverFlags.None, null);
 
     public void Dispose() => Unregister(keepStatus: true);
 }

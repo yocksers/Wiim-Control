@@ -168,11 +168,11 @@ sealed partial class WiimController
             private List<Control> IpConfigRows(string ip, NetworkInfo net)
             {
                 if (net.IpConfig is not { } config) return [];
-                var addressBox = new TextBox { Width = FieldWidth, Text = config.Address, Watermark = "10.0.0.53" };
-                var maskBox = new TextBox { Width = FieldWidth, Text = MaskOfPrefix(config.Prefix), Watermark = "255.255.255.0" };
+                var addressBox = new TextBox { Width = FieldWidth, Text = config.Address, PlaceholderText = "10.0.0.53" };
+                var maskBox = new TextBox { Width = FieldWidth, Text = MaskOfPrefix(config.Prefix), PlaceholderText = "255.255.255.0" };
                 string router = config.Gateway.Length > 0 ? config.Gateway : GuessRouter(net.Ip, config.Prefix);
-                var routerBox = new TextBox { Width = FieldWidth, Text = router, Watermark = "10.0.0.1" };
-                var dnsBox = new TextBox { Width = FieldWidth, Text = config.Dns.Length > 0 ? config.Dns : DefaultDns, Watermark = DefaultDns };
+                var routerBox = new TextBox { Width = FieldWidth, Text = router, PlaceholderText = "10.0.0.1" };
+                var dnsBox = new TextBox { Width = FieldWidth, Text = config.Dns.Length > 0 ? config.Dns : DefaultDns, PlaceholderText = DefaultDns };
                 var save = Pill("Save", accent: true);
                 var manualRows = new StackPanel
                 {
@@ -229,7 +229,7 @@ sealed partial class WiimController
                 server.Items.Add(ComboItem(OtherDns, "Other"));
                 int known = Array.FindIndex(SuggestedDns, s => s.Address == preferred);
                 server.SelectedIndex = known >= 0 ? known : SuggestedDns.Length;
-                var otherBox = new TextBox { Width = FieldWidth, Text = known >= 0 ? string.Empty : preferred, Watermark = "1.1.1.1" };
+                var otherBox = new TextBox { Width = FieldWidth, Text = known >= 0 ? string.Empty : preferred, PlaceholderText = "1.1.1.1" };
                 var otherRow = LabeledRow("DNS server address", otherBox);
                 otherRow.IsVisible = known < 0;
                 server.SelectionChanged += (_, _) => otherRow.IsVisible = (server.SelectedItem as ComboBoxItem)?.Tag is OtherDns;
@@ -338,7 +338,7 @@ sealed partial class WiimController
                 if (net.AutomaticDns is bool automaticDns && net.PreferredDns is { } preferred) rows.AddRange(DnsRows(ip, automaticDns, preferred));
                 else if (net.PreferredDns is { } dns)
                 {
-                    var box = new TextBox { Width = 160, Text = dns, Watermark = "Automatic" };
+                    var box = new TextBox { Width = 160, Text = dns, PlaceholderText = "Automatic" };
                     var save = Pill("Set");
                     save.Click += async (_, _) =>
                     {
@@ -388,7 +388,7 @@ sealed partial class WiimController
                     var list = stations.ToList();
                     if (list.Count == 0) return;
                     choices.Add(DropdownHeading(header));
-                    choices.AddRange(list.Select(station => DropdownAction(station.Name, () =>
+                    choices.AddRange(list.Select(station => DropdownName(station.Name, () =>
                     {
                         chosen(station);
                         return Task.CompletedTask;
@@ -414,10 +414,10 @@ sealed partial class WiimController
                     Orientation = Orientation.Horizontal, Spacing = 10,
                     Children = { new TextBlock { Text = $"Alarm {alarm.Slot + 1}" }, new TextBlock { Text = status, Classes = { "muted" } } }
                 };
-                var time = new TextBox { Width = 80, Text = alarm.Enabled && daily && clock.Length > 0 ? clock : "07:00", Watermark = "07:00" };
+                var time = new TextBox { Width = 80, Text = alarm.Enabled && daily && clock.Length > 0 ? clock : "07:00", PlaceholderText = "07:00" };
                 var url = new TextBox
                 {
-                    Text = alarm.Enabled && daily ? alarm.Path : string.Empty, Watermark = "Stream address, for example https://…",
+                    Text = alarm.Enabled && daily ? alarm.Path : string.Empty, PlaceholderText = "Stream address, for example https://…",
                     Margin = new Thickness(8, 0)
                 };
                 var station = Pill("Station ▾");

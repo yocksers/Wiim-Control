@@ -195,6 +195,7 @@ sealed partial class WiimController
             BuildBackdropMotion();
             _npBackdropLayer.Children.Add(_npBackdropGroup);
             _npBackdropLayer.Children.Add(_npBackdropOld);
+            _npBackdropLayer.CacheMode = new BitmapCache { RenderAtScale = BackdropCacheScale };
             _npOverlay.RowDefinitions = new RowDefinitions("*,Auto");
             Grid.SetRowSpan(_npBackdropLayer, 2);
             Grid.SetRowSpan(_snowLayer, 2);
@@ -214,8 +215,10 @@ sealed partial class WiimController
             _npOverlay.Children.Add(_npPlayerBar);
             _npOverlay.Children.Add(BuildSettingsPanel());
             _npOverlay.Children.Add(BuildCursorShield());
+            _npOverlay.Children.Add(BuildRenderProbe());
 
             _npFadeTimer.Host = _npOverlay;
+            WatchNowPlayingHost();
             _npFadeTimer.Tick += (_, _) => StepArtFade();
             _npIdleTimer.Tick += (_, _) => HideNowPlayingControls();
             _npTopTimer.Tick += (_, _) => HideNowPlayingTopBar();

@@ -42,7 +42,7 @@ sealed partial class WiimController
             _npBigDisc.RenderTransform = _npBigDiscFlip;
             _npBigDisc.Children.Add(new Border
             {
-                CornerRadius = new CornerRadius(BigDiscSize / 2), BoxShadow = BoxShadows.Parse("0 16 60 0 #E0000000"),
+                CornerRadius = new CornerRadius(BigDiscSize / 2), BoxShadow = BoxShadows.Parse("0 16 60 0 #E0000000"), CacheMode = new BitmapCache(),
                 Background = new RadialGradientBrush
                 {
                     GradientStops =

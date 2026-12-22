@@ -29,7 +29,7 @@ sealed partial class WiimController
             private readonly Button _btnLibraryPlayAll = Pill("Play all", accent: true);
             private readonly Button _btnLibraryMore = Pill("Load more");
             private readonly ScrollViewer _libraryScroll = new() { Padding = new Thickness(0, 0, 12, 0) };
-            private readonly TextBox _txtLibrarySearch = new() { Watermark = "Search for an artist, album or track", MinWidth = 340 };
+            private readonly TextBox _txtLibrarySearch = new() { PlaceholderText = "Search for an artist, album or track", MinWidth = 340 };
             private readonly StackPanel _librarySearchRow = new() { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 0, 0, 12), IsVisible = false };
             private (string Key, Task<List<MediaEntry>?> Search)? _librarySearch;
             private int _librarySearchCheck;

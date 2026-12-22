@@ -56,6 +56,30 @@ sealed partial class WiimController
     internal async Task<List<(string Id, string Name, bool Active)>?> GetStreamServicesAsync(string ip) =>
         ParseStreamServices(await SendToDeviceAsync(ip, "streamServicesCapability").ConfigureAwait(false));
 
+    internal static readonly (string Service, string Source)[] StreamServiceConfigSources =
+        [("SpotifyConnect", "SpotifyConnect"), ("TidalConnect", "Tidal"), ("QobuzConnect", "Qobuz")];
+
+    internal static JsonObject? ParseStreamServiceConfig(string? json)
+    {
+        try { return JsonNode.Parse(json ?? string.Empty) is JsonObject root && root["payload"] is JsonObject payload && payload.Count > 0 ? payload : null; }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException) { return null; }
+    }
+
+    internal async Task<JsonObject?> GetStreamServiceConfigAsync(string ip, string source) =>
+        ParseStreamServiceConfig(await SendToDeviceAsync(ip, $"getStreamServiceConfig:{source}").ConfigureAwait(false));
+
+    internal async Task<bool> SetStreamServiceConfigAsync(string ip, string source, string key, JsonNode value)
+    {
+        var config = new JsonObject { ["source"] = source, ["payload"] = new JsonObject { [key] = value } };
+        return await SendToDeviceAsync(ip, $"setStreamServiceConfig:{config.ToJsonString()}").ConfigureAwait(false) != null;
+    }
+
+    internal async Task<bool?> GetStreamServiceFlagAsync(string ip, string source, string key) =>
+        (await GetStreamServiceConfigAsync(ip, source).ConfigureAwait(false))?[key] is JsonValue value && value.TryGetValue(out bool on) ? on : null;
+
+    internal async Task<string?> GetStreamServiceTextAsync(string ip, string source, string key) =>
+        (await GetStreamServiceConfigAsync(ip, source).ConfigureAwait(false))?[key] is JsonValue value && value.TryGetValue(out string? text) ? text : null;
+
     internal static bool? ParseGoogleCast(string? json) =>
         JsonField(json, "cast_registed") is { } value ? value == "1" : null;
 

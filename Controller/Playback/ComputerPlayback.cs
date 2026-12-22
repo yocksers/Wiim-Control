@@ -98,6 +98,7 @@ sealed partial class WiimController
         string artUrl = track == null ? string.Empty : ComputerArtUrlFor(track);
         bool changed = (old == null) != (track == null) || old != null && track != null &&
             (old.Key != track.Key || old.Playing != track.Playing || old.DurationMs != track.DurationMs || artUrl != _computerTrackArtUrl ||
+             old.Shuffle != track.Shuffle || old.Repeat != track.Repeat ||
              Math.Abs(track.PositionMs - ExpectedPosition(old, track.PositionAt)) > 2000);
         _computerTrack = track;
         _computerTrackArtUrl = artUrl;
@@ -189,6 +190,19 @@ sealed partial class WiimController
         return ok;
     }
 
+    private bool ControlsComputerLoop(string ip) => ControlsComputerPlayback(ip) && _computerTrack is { HasLoop: true } && !ShowsLocalTrack;
+
+    private async Task<bool> SetComputerLoopAsync(int mode)
+    {
+        if (_computerPlayback is not { } reader || _computerTrack is not { } track) return false;
+        var (shuffle, repeat) = ParseLoop(mode);
+        await Dispatcher.UIThread.InvokeAsync(() => SetComputerTrack(track with { Shuffle = shuffle, Repeat = repeat }));
+        bool ok = await Task.Run(() => reader.SetLoopAsync(shuffle, repeat)).ConfigureAwait(false);
+        await Task.Delay(400).ConfigureAwait(false);
+        await Dispatcher.UIThread.InvokeAsync(ReadComputerPlaybackAsync);
+        return ok;
+    }
+
     private ComputerTrack? ComputerTrackShownOn(DeviceStatus status)
     {
         if (!(status.StreamFromComputer || ShowsComputerPlayback(status.Mode)) || _computerTrack is not { } track) return null;
@@ -209,7 +223,8 @@ sealed partial class WiimController
         return status with
         {
             PlayState = track.Playing ? "play" : "pause", Title = track.Title, Artist = track.Artist, Album = track.Album,
-            ArtUrl = _computerTrackArtUrl, PositionMs = track.PositionMs, DurationMs = track.DurationMs, PositionAt = track.PositionAt
+            ArtUrl = _computerTrackArtUrl, PositionMs = track.PositionMs, DurationMs = track.DurationMs, PositionAt = track.PositionAt,
+            Loop = track.HasLoop ? LoopMode(track.Shuffle!.Value, track.Repeat!.Value) : status.Loop, LoopFromComputer = track.HasLoop
         };
     }
 

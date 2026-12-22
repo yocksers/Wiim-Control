@@ -830,6 +830,8 @@ sealed partial class WiimController
             UpdateTaskbar();
         }
 
+        internal void OnPairedSubsChanged() => Dispatcher.UIThread.Post(RebuildDeviceCards);
+
         internal void OnDevicesAdded()
         {
             ReloadSoon(refreshEq: false);

@@ -3,7 +3,7 @@ using Tmds.DBus.Protocol;
 
 namespace WiimControl;
 
-sealed class LinuxMediaSession : IMediaSession, IMethodHandler
+sealed class LinuxMediaSession : IMediaSession, IPathMethodHandler
 {
     private const string BusName = "org.mpris.MediaPlayer2.WiimControl";
     private const string ObjectPathName = "/org/mpris/MediaPlayer2";
@@ -62,7 +62,7 @@ sealed class LinuxMediaSession : IMediaSession, IMethodHandler
     private readonly Action _onRaise;
     private readonly Action<int> _onVolume;
     private readonly object _gate = new();
-    private Connection? _connection;
+    private DBusConnection? _connection;
     private bool _disposed;
     private DeviceStatus? _status;
     private DateTime _statusTime = DateTime.UtcNow;
@@ -81,7 +81,7 @@ sealed class LinuxMediaSession : IMediaSession, IMethodHandler
 
     public static LinuxMediaSession? Create(Action<string> onCommand, Action<int> onSeek, Action onRaise, Action<int> onVolume)
     {
-        if (string.IsNullOrEmpty(Address.Session)) return null;
+        if (string.IsNullOrEmpty(DBusAddress.Session)) return null;
         var session = new LinuxMediaSession(onCommand, onSeek, onRaise, onVolume);
         _ = session.StartAsync();
         return session;
@@ -89,7 +89,7 @@ sealed class LinuxMediaSession : IMediaSession, IMethodHandler
 
     private async Task StartAsync()
     {
-        var connection = new Connection(Address.Session!);
+        var connection = new DBusConnection(DBusAddress.Session!);
         try
         {
             await connection.ConnectAsync();
@@ -114,7 +114,7 @@ sealed class LinuxMediaSession : IMediaSession, IMethodHandler
         }
     }
 
-    private static MessageBuffer RequestNameMessage(Connection connection)
+    private static MessageBuffer RequestNameMessage(DBusConnection connection)
     {
         using var writer = connection.GetMessageWriter();
         writer.WriteMethodCallHeader("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "RequestName", "su",
@@ -216,7 +216,7 @@ sealed class LinuxMediaSession : IMediaSession, IMethodHandler
 
     private void SendPropertiesChanged()
     {
-        Connection? connection;
+        DBusConnection? connection;
         lock (_gate) connection = _connection;
         if (connection == null) return;
         try
@@ -241,7 +241,7 @@ sealed class LinuxMediaSession : IMediaSession, IMethodHandler
         }
     }
 
-    public bool RunMethodHandlerSynchronously(Message message) => true;
+    public bool HandlesChildPaths => false;
 
     public ValueTask HandleMethodAsync(MethodContext context)
     {
@@ -355,7 +355,7 @@ sealed class LinuxMediaSession : IMediaSession, IMethodHandler
 
     public void Dispose()
     {
-        Connection? connection;
+        DBusConnection? connection;
         lock (_gate)
         {
             _disposed = true;

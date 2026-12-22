@@ -41,6 +41,7 @@ sealed partial class WiimController
             bool holidays = _owner._mascotHolidays;
             _mascotChristmas = holidays && now is { Month: 12, Day: >= 1 and <= 30 };
             _mascotNewYearsEve = holidays && now is { Month: 12, Day: 31 };
+            _mascotTreeDay = holidays && IsTreeDay(now);
         }
 
         internal void OnMascotHolidaysChanged()
@@ -72,7 +73,8 @@ sealed partial class WiimController
             }
             figure.Children.Add(_matchFlame);
             _mascotGlyphs.Children.Add(_glyphNewYear);
-            _seasonProps = [_glyphNewYear, _matchFlame, .. _sparks, .. _rockets.Select(r => (Control)r.Rocket), .. _rockets.Select(r => (Control)r.Trail)];
+            BuildMascotTree(figure);
+            _seasonProps = [_glyphNewYear, _matchFlame, _propBauble, .. _sparks, .. _rockets.Select(r => (Control)r.Rocket), .. _rockets.Select(r => (Control)r.Trail)];
 
             _mascotAmbientTimer.Host = _npOverlay;
             _mascotAmbientTimer.Tick += (_, _) => StepMascotAmbient();
@@ -129,6 +131,7 @@ sealed partial class WiimController
         private void UpdateMascotAmbient(bool shown)
         {
             CheckMascotSeason();
+            ApplyMascotTree(shown);
             bool snowing = shown && _mascotChristmas;
             if (_snowLayer.IsVisible != snowing) _snowLayer.IsVisible = snowing;
             bool run = snowing;
@@ -147,9 +150,12 @@ sealed partial class WiimController
             _mascotAmbientLast = now;
             CheckMascotSeason();
             if (_snowLayer.IsVisible != _mascotChristmas) _snowLayer.IsVisible = _mascotChristmas;
+            ApplyMascotTree(_npOverlay.IsVisible && NpStyle == NowPlayingStyle.Mascot);
             if (_mascotChristmas)
             {
-                StepSnow(dt, (now - DateTime.UnixEpoch).TotalSeconds);
+                double t = (now - DateTime.UnixEpoch).TotalSeconds;
+                StepSnow(dt, t);
+                StepTreeLights(t);
             }
             if (!_mascotChristmas) _mascotAmbientTimer.Stop();
         }

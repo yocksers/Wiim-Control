@@ -41,7 +41,7 @@ sealed class TrackToastWindow : Window
 
     public TrackToastWindow()
     {
-        SystemDecorations = SystemDecorations.None;
+        WindowDecorations = WindowDecorations.None;
         Topmost = true;
         ShowActivated = false;
         ShowInTaskbar = false;

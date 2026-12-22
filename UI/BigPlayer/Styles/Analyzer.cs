@@ -58,9 +58,9 @@ sealed partial class WiimController
                 _owner.AnalyzerBackground = !_owner.AnalyzerBackground;
                 ShowAnalyzerBackground();
             };
-            _npAnalyzerBox.Child = _npAnalyzer;
-            _npStereoLeftBox.Child = _npStereoLeft;
-            _npStereoRightBox.Child = _npStereoRight;
+            SetBoxContent(_npAnalyzerBox, _npAnalyzer);
+            SetBoxContent(_npStereoLeftBox, _npStereoLeft);
+            SetBoxContent(_npStereoRightBox, _npStereoRight);
             _npStereoPanel.Children.Add(Place(_npStereoLeftBox, 0, StereoBoxesTop));
             _npStereoPanel.Children.Add(Place(_npStereoRightBox, StereoBoxWidth + StereoGap, StereoBoxesTop));
             _npStereoPanel.Children.Add(Place(new Border { Height = StereoCoverSize, Child = _npStereoInfo },
@@ -82,7 +82,7 @@ sealed partial class WiimController
                 NowPlayingStyle.Fire => _npFire,
                 _ => _npAnalyzer
             };
-            if (_npAnalyzerBox.Child != visual) _npAnalyzerBox.Child = visual;
+            SetBoxContent(_npAnalyzerBox, visual);
         }
 
         private void ApplyStereoAnalyzerStyle(bool on)
@@ -102,12 +102,12 @@ sealed partial class WiimController
             _npAnalyzer.ShowBackground = _npStereoLeft.ShowBackground = _npStereoRight.ShowBackground = on;
             _npFire.ShowBackground = _npLedMatrix.ShowBackground = on;
             SetActive(_npAnalyzerBoxToggle.Icon, on);
-            _npAnalyzerBox.BoxShadow = _npStereoLeftBox.BoxShadow = _npStereoRightBox.BoxShadow = on ? AnalyzerShadow : default;
+            foreach (var box in new[] { _npAnalyzerBox, _npStereoLeftBox, _npStereoRightBox }) ShowBoxShadow(box, on ? AnalyzerShadow : null);
         }
 
         private void UpdateAnalyzer()
         {
-            bool run = _npOverlay.IsVisible && IsAnalyzer(NpStyle);
+            bool run = NpShowing && IsAnalyzer(NpStyle);
             string? source = run && VuInputMode() is not null ? _owner.ComputerSoundSource ?? string.Empty : null;
             if (!run || source != _npAnalyzerSourceId)
             {

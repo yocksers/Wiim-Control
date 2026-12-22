@@ -19,6 +19,7 @@ sealed partial class WiimController
         private const double CassetteLeft = 520;
         private const double TapeSpeed = 12000;
         private const double SpeedChangeToRetime = 0.05;
+        private const double CacheScaleChange = 0.05;
 
         private static readonly IBrush TapeBrush = new SolidColorBrush(Color.Parse("#7A5638"));
 
@@ -32,7 +33,16 @@ sealed partial class WiimController
             private bool _running;
             private double _speed = degreesPerSecond;
 
-            public Panel Target { get; } = new() { Width = size, Height = size };
+            public Panel Target { get; } = new() { Width = size, Height = size, CacheMode = new BitmapCache() };
+
+            public double CacheScale
+            {
+                set
+                {
+                    if (Target.CacheMode is BitmapCache cache && value > 0 && Math.Abs(cache.RenderAtScale - value) > value * CacheScaleChange)
+                        cache.RenderAtScale = value;
+                }
+            }
 
             public double Speed
             {
@@ -132,6 +142,14 @@ sealed partial class WiimController
             {
                 foreach (var spinner in _spinners) spinner.Forget();
             }
+
+            public double CacheScale
+            {
+                set
+                {
+                    foreach (var spinner in _spinners) spinner.CacheScale = value;
+                }
+            }
         }
 
         private static StreamGeometry ReelGeometry(double size, double hole, Action<StreamGeometryContext, Point> extra)
@@ -182,7 +200,7 @@ sealed partial class WiimController
             {
                 Width = CassetteWidth, Height = CassetteHeight, CornerRadius = new CornerRadius(16),
                 BorderBrush = new SolidColorBrush(Color.FromArgb(48, 255, 255, 255)), BorderThickness = new Thickness(1),
-                BoxShadow = BoxShadows.Parse("0 12 40 0 #C0000000"),
+                BoxShadow = BoxShadows.Parse("0 12 40 0 #C0000000"), CacheMode = new BitmapCache(),
                 Background = new LinearGradientBrush
                 {
                     StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),

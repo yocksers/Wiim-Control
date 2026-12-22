@@ -148,7 +148,7 @@ static class ScreenAwake
         private const string PortalService = "org.freedesktop.portal.Desktop";
         private const string PortalPath = "/org/freedesktop/portal/desktop";
         private const uint PortalIdle = 8;
-        private static Connection? _connection;
+        private static DBusConnection? _connection;
         private static uint _cookie;
         private static string _portalRequest = string.Empty;
 
@@ -160,27 +160,27 @@ static class ScreenAwake
                 return;
             }
             if (_cookie != 0 || _portalRequest.Length > 0) return;
-            string address = Address.Session ?? string.Empty;
+            string address = DBusAddress.Session ?? string.Empty;
             if (address.Length == 0) throw new InvalidOperationException("No desktop session bus.");
             _connection ??= await Connect(address).ConfigureAwait(false);
             try
             {
                 _cookie = await ScreenSaverInhibitAsync(_connection).ConfigureAwait(false);
             }
-            catch (DBusException)
+            catch (DBusErrorReplyException)
             {
                 _portalRequest = await PortalInhibitAsync(_connection).ConfigureAwait(false);
             }
         }
 
-        private static async Task<Connection> Connect(string address)
+        private static async Task<DBusConnection> Connect(string address)
         {
-            var connection = new Connection(address);
+            var connection = new DBusConnection(address);
             await connection.ConnectAsync().ConfigureAwait(false);
             return connection;
         }
 
-        private static Task<uint> ScreenSaverInhibitAsync(Connection connection)
+        private static Task<uint> ScreenSaverInhibitAsync(DBusConnection connection)
         {
             MessageBuffer message;
             var writer = connection.GetMessageWriter();
@@ -198,7 +198,7 @@ static class ScreenAwake
             return connection.CallMethodAsync(message, (Message m, object? _) => m.GetBodyReader().ReadUInt32(), null);
         }
 
-        private static Task<string> PortalInhibitAsync(Connection connection)
+        private static Task<string> PortalInhibitAsync(DBusConnection connection)
         {
             MessageBuffer message;
             var writer = connection.GetMessageWriter();

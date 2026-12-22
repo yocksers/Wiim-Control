@@ -30,8 +30,8 @@ sealed partial class WiimController
             string leader = snapshot.LeaderOf.TryGetValue(chosen, out var current) ? current : chosen;
 
             var art = new ArtworkView { Width = LinkArtSize, Height = LinkArtSize, PlaceholderSize = 28, VerticalAlignment = VerticalAlignment.Center };
-            var title = new TextBlock { Classes = { "heading" }, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 300 };
-            var artist = new TextBlock { Classes = { "muted" }, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 300, Margin = new Thickness(0, 4, 0, 0) }.HideWhenEmpty();
+            var title = new ContentText { Classes = { "heading" }, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 300 };
+            var artist = new ContentText { Classes = { "muted" }, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 300, Margin = new Thickness(0, 4, 0, 0) }.HideWhenEmpty();
             if (_statuses.TryGetValue(leader, out var status))
             {
                 (title.Text, artist.Text, _) = _owner.NowPlayingTexts(status, leader, following: false);

@@ -200,7 +200,7 @@ sealed partial class WiimController
             var memberText = string.Join(",", members.Select(ip => $"{ip}:{MemberName(ip)}:{_owner.IsDeviceLocked(ip)}"));
             return $"{_owner.DeviceLayout}|{d.Name}|{_owner.ModelOf(d.Ip)}|{d.Ip == _owner._deviceIp}|{members.Contains(_owner._deviceIp)}|" +
                 $"{_owner.FirmwareUpdateFor(d.Ip)?.Summary}|{GroupDescription(d.Ip)?.Text}|{position == 0}|{position == count - 1}|{count > 1}|{memberText}|" +
-                $"{_owner.AbilitiesOf(d.Ip)}";
+                $"{_owner.AbilitiesOf(d.Ip)}|{_owner.OrphanSubMaster(d.Ip)}|{(_owner.OrphanSubMaster(d.Ip) is { } master ? _owner.DeviceNameOfId(master) : null)}";
         }
 
         private void RebuildDeviceCards()
@@ -226,7 +226,8 @@ sealed partial class WiimController
                 if (card?.Key != key)
                 {
                     var members = GroupMembers(d.Ip);
-                    var slot = CardSlot(d.Ip, _owner.CompactDevices ? CompactDeviceCard(d) : SlimRows ? SlimRowCard(d) : DeviceCard(d, position, _owner._knownDevices.Count));
+                    var slot = CardSlot(d.Ip, _owner.OrphanSubMaster(d.Ip) is { } master ? OrphanSubCard(d, master)
+                        : _owner.CompactDevices ? CompactDeviceCard(d) : SlimRows ? SlimRowCard(d) : DeviceCard(d, position, _owner._knownDevices.Count));
                     card = new CachedCard(key, slot, !_owner.CompactDevices && !SlimRows && members.Count > 1 ? BuildGroupMembersCard(members) : null);
                     if (card.Members != null && slot.Children.FirstOrDefault() is Border deviceCard)
                     {
@@ -422,6 +423,114 @@ sealed partial class WiimController
             MakeCardSelectable(card, d, active, locked);
             if (_nowPlayingControls.TryGetValue(d.Ip, out var shown)) TintCardFromArt(d.Ip, card, shown.Art);
             return card;
+        }
+
+        private Border OrphanSubCard(KnownDevice d, string masterUuid)
+        {
+            bool active = d.Ip == _owner._deviceIp;
+            bool locked = _owner.IsDeviceLocked(d.Ip);
+            string? masterName = _owner.DeviceNameOfId(masterUuid);
+
+            var title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
+            title.Children.Add(new TextBlock { Text = d.Name, Classes = { "device" } });
+            if (_owner.ModelOf(d.Ip) is { Length: > 0 } model)
+                title.Children.Add(new TextBlock { Text = model, Classes = { "muted" }, VerticalAlignment = VerticalAlignment.Center });
+            if (active)
+                title.Children.Add(new TextBlock { Text = "●  Active", Classes = { "accent" }, VerticalAlignment = VerticalAlignment.Center });
+            var message = new TextBlock
+            {
+                Text = masterName != null
+                    ? $"Unable to connect to {masterName}, the device this subwoofer is paired with. Make sure it's switched on and connected."
+                    : "Unable to connect to the paired device. Make sure it's switched on and connected.",
+                TextWrapping = TextWrapping.Wrap, Classes = { "muted" }, Margin = new Thickness(0, 6, 0, 0)
+            };
+            var pair = Pill(masterName != null ? "Pair again" : "Pair now", accent: true);
+            ToolTip.SetTip(pair, "Pair this subwoofer with one of your devices that's switched on");
+            pair.HorizontalAlignment = HorizontalAlignment.Left;
+            pair.Margin = new Thickness(0, 10, 0, 0);
+            pair.IsEnabled = !locked;
+            pair.Click += async (_, _) => await PairOrphanSubAsync(d, masterName, pair);
+
+            var (more, _) = IconPill(Icons.More, "More for this device");
+            more.Classes.Add("flat");
+            more.VerticalAlignment = VerticalAlignment.Top;
+            more.Click += (_, _) => ShowDropdown(more, DeviceMenu(d, active, locked));
+
+            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+            grid.Children.Add(new StackPanel { Children = { title, message, pair } });
+            Grid.SetColumn(more, 1);
+            grid.Children.Add(more);
+            var card = new Border { Child = grid };
+            card.Classes.Add("card");
+            if (_owner.CompactDevices && _owner.DeviceLayout != DeviceLayout.Dashboard)
+            {
+                card.Margin = new Thickness(0, 0, CompactGap, CompactGap);
+                card.Padding = new Thickness(16, 12);
+            }
+            if (active) card.Classes.Add("active");
+            MakeCardSelectable(card, d, active, locked);
+            return card;
+        }
+
+        private async Task PairOrphanSubAsync(KnownDevice sub, string? masterName, Button button)
+        {
+            button.IsEnabled = false;
+            try
+            {
+                var hosts = await _owner.FindSubHostsAsync(sub.Ip);
+                if (hosts.Count == 0)
+                {
+                    await Dialogs.MessageAsync(this, masterName != null
+                        ? $"None of your devices that can use a WiiM Sub answer right now. Switch {masterName} on, then try again."
+                        : "None of your devices that can use a WiiM Sub answer right now. Switch on the device the subwoofer was paired with, then try again.",
+                        _scale);
+                    return;
+                }
+                var combo = new ComboBox { Width = 360 };
+                foreach (var host in hosts) combo.Items.Add(ComboItem(host, host.Device.Name));
+                combo.SelectedIndex = Math.Max(0, hosts.FindIndex(h => h.Device.Name == masterName));
+                var wired = new RadioButton
+                {
+                    GroupName = "OrphanSubConnection",
+                    Content = new TextBlock { Text = "Wired (recommended): connect an RCA cable from this device's SUB OUT to the Sub Pro", TextWrapping = TextWrapping.Wrap, MaxWidth = 330 }
+                };
+                var wireless = new RadioButton
+                {
+                    GroupName = "OrphanSubConnection",
+                    Content = new TextBlock { Text = "Wireless over Wi-Fi", TextWrapping = TextWrapping.Wrap, MaxWidth = 330 }
+                };
+                void ShowConnection()
+                {
+                    bool canWire = (combo.SelectedItem as ComboBoxItem)?.Tag is SubHost { Wired: true };
+                    wired.IsVisible = canWire;
+                    wired.IsChecked = canWire;
+                    wireless.IsChecked = !canWire;
+                }
+                combo.SelectionChanged += (_, _) => ShowConnection();
+                ShowConnection();
+                var content = new StackPanel
+                {
+                    Spacing = 10,
+                    Children =
+                    {
+                        new TextBlock { Text = "WiiM subwoofer", Classes = { "heading" } },
+                        new TextBlock { Text = $"Choose the device to connect {sub.Name} to.", TextWrapping = TextWrapping.Wrap, MaxWidth = 360, Classes = { "muted" } },
+                        ShareField("Device", combo),
+                        ShareField("Connection", new StackPanel { Spacing = 6, Children = { wired, wireless } })
+                    }
+                };
+                if (!await Dialogs.ChooseAsync(this, content, "Connect", _scale)) return;
+                if ((combo.SelectedItem as ComboBoxItem)?.Tag is not SubHost chosen) return;
+                bool useWire = wired.IsChecked == true && chosen.Wired;
+                object? label = button.Content;
+                button.Content = "Pairing…";
+                bool ok = await _owner.PairOrphanSubAsync(sub, chosen.Device.Ip, useWire);
+                button.Content = label;
+                await Dialogs.MessageAsync(this, ok
+                    ? $"{sub.Name} is connected to {chosen.Device.Name}." + (useWire ? " Make sure the RCA cable goes from the SUB OUT to the Sub Pro." : string.Empty)
+                    : $"Couldn't connect {sub.Name} to {chosen.Device.Name}. Restart both devices, then try again.", _scale);
+            }
+            finally { button.IsEnabled = true; }
         }
 
         private List<DropdownChoice> DeviceMenu(KnownDevice d, bool active, bool locked)
@@ -668,8 +777,8 @@ sealed partial class WiimController
         {
             var art = new ArtworkView { VerticalAlignment = VerticalAlignment.Center };
             HookCoverOpen(art, ip);
-            var title = new TextBlock { Classes = { "heading" }, TextTrimming = TextTrimming.CharacterEllipsis };
-            var artist = new TextBlock { Classes = { "muted" }, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0) }.HideWhenEmpty();
+            var title = new ContentText { Classes = { "heading" }, TextTrimming = TextTrimming.CharacterEllipsis };
+            var artist = new ContentText { Classes = { "muted" }, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0) }.HideWhenEmpty();
             var detail = new TextBlock { Classes = { "dim", "small" }, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
             var playing = new PlayingIndicator { Foreground = Palette.AccentText, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
             var detailRow = new DockPanel { Margin = new Thickness(0, 4, 0, 0), Children = { playing, detail } };

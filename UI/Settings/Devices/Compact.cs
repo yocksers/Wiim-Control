@@ -159,12 +159,12 @@ sealed partial class WiimController
 
             var art = new ArtworkView { Width = CompactArtSize, Height = CompactArtSize, PlaceholderSize = 22, VerticalAlignment = VerticalAlignment.Center };
             HookCoverOpen(art, d.Ip);
-            var title = new TextBlock
+            var title = new ContentText
             {
                 FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(0, 0, CompactLinkRoom, 0)
             };
-            var artist = new TextBlock { Classes = { "muted", "small" }, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 3, 0, 0) }.HideWhenEmpty();
+            var artist = new ContentText { Classes = { "muted", "small" }, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 3, 0, 0) }.HideWhenEmpty();
             var detail = new TextBlock();
             var playing = new PlayingIndicator { Foreground = Palette.AccentText, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
             DockPanel.SetDock(playing, Dock.Left);

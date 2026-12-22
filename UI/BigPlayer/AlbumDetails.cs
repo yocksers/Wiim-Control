@@ -150,7 +150,7 @@ sealed partial class WiimController
                     {
                         Text = credit.Role, FontSize = AlbumDetailsFontSize, Foreground = AlbumDetailsRole, Margin = new Thickness(0, 0, 18, 6)
                     };
-                    var names = new TextBlock
+                    var names = new ContentText
                     {
                         Text = credit.Names, FontSize = AlbumDetailsFontSize, Foreground = AlbumDetailsNames,
                         TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 0, 6), HorizontalAlignment = HorizontalAlignment.Left
