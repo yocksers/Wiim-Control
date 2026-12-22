@@ -53,7 +53,7 @@ sealed partial class WiimController
                     if (_npBorderless && _npRestoreState == null) window.BeginMoveDrag(e);
                     return;
                 }
-                if (!_owner.BorderlessWindow || WindowState == WindowState.FullScreen) return;
+                if (!_owner.UsesOwnTitleBar || WindowState == WindowState.FullScreen) return;
                 if (e.ClickCount == 2) ToggleMaximized();
                 else BeginMoveDrag(e);
             };
@@ -64,7 +64,7 @@ sealed partial class WiimController
         private void ApplyBorderlessButton()
         {
             if (_npBorderlessToggle.Button == null) return;
-            _npBorderlessToggle.Button.IsVisible = _npWindow != null;
+            _npBorderlessToggle.Button.IsVisible = _npWindow != null && !TitleBarForced;
             _npBorderlessToggle.Icon.Data = _npBorderless ? Icons.WindowFrame : Icons.Borderless;
             ToolTip.SetTip(_npBorderlessToggle.Button, _npBorderless ? "Show the window frame" : "Borderless window: move it by dragging the top bar, resize it at the edges");
         }
@@ -127,6 +127,7 @@ sealed partial class WiimController
             home.Children.Remove(_npOverlay);
             UpdateLayout();
             _npWindowScaler = new ScaledContent { Scale = _scale, Child = _npOverlay };
+            if (TitleBarForced) _npBorderless = true;
             var window = new Window
             {
                 Title = "Wiim Control", Icon = Icon, Background = new SolidColorBrush(Color.Parse("#0E0E0E")),

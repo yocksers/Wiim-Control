@@ -58,8 +58,8 @@ sealed class FireVisual : Control
         float levelAt(float x) {
             float pos = clamp(x, 0.0, 1.0) * 63.0;
             float i = floor(pos);
-            float a = sample(u_levels, float2(i + 0.5, 0.5)).r;
-            float b = sample(u_levels, float2(min(i + 1.0, 63.0) + 0.5, 0.5)).r;
+            float a = u_levels.eval(float2(i + 0.5, 0.5)).r;
+            float b = u_levels.eval(float2(min(i + 1.0, 63.0) + 0.5, 0.5)).r;
             return mix(a, b, pos - i);
         }
 

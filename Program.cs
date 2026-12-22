@@ -50,11 +50,14 @@ static class Program
         Console.SetError(new StreamWriter(Console.OpenStandardError()) { AutoFlush = true });
     }
 
-    public static AppBuilder BuildAvaloniaApp() =>
-        AppBuilder.Configure<App>()
-            .UsePlatformDetect()
+    public static AppBuilder BuildAvaloniaApp()
+    {
+        var builder = AppBuilder.Configure<App>().UsePlatformDetect();
+        if (LinuxSession.NativeWayland) builder = builder.UseWayland();
+        return builder
             .WithInterFont()
             .With(new FontManagerOptions { DefaultFamilyName = "fonts:Inter#Inter" })
             .With(new Avalonia.Rendering.Composition.CompositionOptions { UseRegionDirtyRectClipping = WiimController.DrewOnCpuLastTime() ? true : null })
             .LogToTrace();
+    }
 }

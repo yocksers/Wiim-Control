@@ -76,7 +76,7 @@ sealed partial class WiimController
                     UpdateScreenAwake();
                 };
             }
-            bool on = _owner.BorderlessWindow;
+            bool on = _owner.UsesOwnTitleBar;
             WindowDecorations = on ? WindowDecorations.None : WindowDecorations.Full;
             bool fullScreen = WindowState == WindowState.FullScreen;
             if (_titleStrip != null) _titleStrip.IsVisible = on && !fullScreen;

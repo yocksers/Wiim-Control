@@ -560,6 +560,7 @@
  "From {0} to {1} ms": "{0}〜{1} ms",
  "Front device": "フロントデバイス",
  "Full screen (F11)": "全画面（F11）",
+ "GNOME doesn't draw title bars for Wayland apps, so Wiim Control draws its own here.": "GNOME は Wayland アプリのタイトルバーを描画しないため、ここでは Wiim Control が独自のタイトルバーを描画します。",
  "GStreamer couldn't play it": "GStreamer で再生できませんでした",
  "GStreamer couldn't start.": "GStreamer を起動できませんでした。",
  "GStreamer's playbin isn't installed.": "GStreamer の playbin がインストールされていません。",

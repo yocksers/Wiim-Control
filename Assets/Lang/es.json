@@ -556,6 +556,7 @@
  "From {0} to {1} ms": "De {0} a {1} ms",
  "Front device": "Dispositivo frontal",
  "Full screen (F11)": "Pantalla completa (F11)",
+ "GNOME doesn't draw title bars for Wayland apps, so Wiim Control draws its own here.": "GNOME no dibuja barras de título para las aplicaciones Wayland, así que Wiim Control dibuja la suya aquí.",
  "GStreamer couldn't play it": "GStreamer no pudo reproducirlo",
  "GStreamer couldn't start.": "GStreamer no pudo iniciarse.",
  "GStreamer's playbin isn't installed.": "El playbin de GStreamer no está instalado.",

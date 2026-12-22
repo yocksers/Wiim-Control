@@ -186,7 +186,8 @@ sealed partial class WiimController
                 }
                 rows.Add(actions);
                 cards.Add(Card(Loc.F("Edit {0}", Loc.T(current.Name)), rows.ToArray()));
-                var borderless = new ToggleSwitch { IsChecked = window._owner.BorderlessWindow };
+                var borderless = new ToggleSwitch { IsChecked = window._owner.UsesOwnTitleBar, IsEnabled = !TitleBarForced };
+                if (TitleBarForced) ToolTip.SetTip(borderless, "GNOME doesn't draw title bars for Wayland apps, so Wiim Control draws its own here.");
                 borderless.IsCheckedChanged += (_, _) =>
                 {
                     window._owner.BorderlessWindow = borderless.IsChecked == true;

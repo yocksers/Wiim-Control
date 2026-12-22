@@ -573,6 +573,10 @@ sealed partial class WiimController
         }
     }
 
+    internal static bool TitleBarForced => LinuxSession.OwnTitleBar;
+
+    internal bool UsesOwnTitleBar => _borderlessWindow || TitleBarForced;
+
     internal bool BorderlessWindow
     {
         get => _borderlessWindow;
