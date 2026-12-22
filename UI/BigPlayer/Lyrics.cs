@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Rendering.Composition;
 using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Controls;
@@ -48,11 +49,12 @@ sealed partial class WiimController
         private readonly StackPanel _npLyricsLines = new()
         {
             VerticalAlignment = VerticalAlignment.Top,
-            RenderTransform = new TranslateTransform
-            {
-                Transitions = [new DoubleTransition { Property = TranslateTransform.YProperty, Duration = TimeSpan.FromMilliseconds(450), Easing = new CubicEaseOut() }]
-            }
+            RenderTransform = new TranslateTransform()
         };
+        private static readonly TimeSpan LyricsSlide = TimeSpan.FromMilliseconds(450);
+        private static readonly CubicEaseOut LyricsSlideEasing = new();
+        private double _npLyricsSlideFrom;
+        private DateTime _npLyricsSlideStart = DateTime.MinValue;
         private readonly ScrollViewer _npLyricsPlain = new() { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, IsVisible = false };
         private readonly TextBlock _npLyricsNote = new()
         {
@@ -408,9 +410,26 @@ sealed partial class WiimController
         {
             if (_npLyricsLines.RenderTransform is not TranslateTransform shift) return;
             double anchor = _npLyricsSynced.Bounds.Height * 0.38;
-            shift.Y = _npLyricIndex >= 0 && _npLyricIndex < _npLyricsLines.Children.Count
+            double target = _npLyricIndex >= 0 && _npLyricIndex < _npLyricsLines.Children.Count
                 ? anchor - (_npLyricsLines.Children[_npLyricIndex].Bounds.Y + _npLyricsLines.Children[_npLyricIndex].Bounds.Height / 2)
                 : anchor - 20;
+            if (Math.Abs(target - shift.Y) < 0.5) return;
+            double progress = Math.Clamp((DateTime.UtcNow - _npLyricsSlideStart) / LyricsSlide, 0, 1);
+            double shown = shift.Y + _npLyricsSlideFrom * (1 - LyricsSlideEasing.Ease(progress));
+            shift.Y = target;
+            if (ElementComposition.GetElementVisual(_npLyricsLines) is not { } visual || !_npLyricsLines.IsEffectivelyVisible)
+            {
+                _npLyricsSlideFrom = 0;
+                return;
+            }
+            _npLyricsSlideFrom = shown - target;
+            _npLyricsSlideStart = DateTime.UtcNow;
+            visual.StopAnimation("Translation");
+            var slide = visual.Compositor.CreateVector3DKeyFrameAnimation();
+            slide.InsertKeyFrame(0, new Vector3D(0, _npLyricsSlideFrom, 0), new LinearEasing());
+            slide.InsertKeyFrame(1, default, LyricsSlideEasing);
+            slide.Duration = LyricsSlide;
+            visual.StartAnimation("Translation", slide);
         }
 
         private void ClearLyrics()

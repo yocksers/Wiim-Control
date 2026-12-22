@@ -267,6 +267,9 @@ sealed partial class WiimController
         private RenderTargetBitmap? _jigsawSnapshot;
         private const double JigsawSharpness = 2;
 
+        private double SnapshotSharpness() =>
+            Math.Clamp(Math.Ceiling(StageScale() * (TopLevel.GetTopLevel(_npStageBox)?.RenderScaling ?? 1) * 4) / 4, 1, JigsawSharpness);
+
         private Bitmap? SnapshotNewCover()
         {
             var size = _npCoverContent.Bounds.Size;
@@ -275,8 +278,9 @@ sealed partial class WiimController
             _npCoverOld.Opacity = 0;
             try
             {
-                var snapshot = new RenderTargetBitmap(new PixelSize((int)Math.Ceiling(size.Width * JigsawSharpness), (int)Math.Ceiling(size.Height * JigsawSharpness)),
-                    new Vector(96 * JigsawSharpness, 96 * JigsawSharpness));
+                double sharpness = SnapshotSharpness();
+                var snapshot = new RenderTargetBitmap(new PixelSize((int)Math.Ceiling(size.Width * sharpness), (int)Math.Ceiling(size.Height * sharpness)),
+                    new Vector(96 * sharpness, 96 * sharpness));
                 WithHeldTextShown(() =>
                 {
                     snapshot.Render(_npCoverContent);

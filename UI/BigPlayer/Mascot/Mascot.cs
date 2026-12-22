@@ -276,6 +276,7 @@ sealed partial class WiimController
             }
             _mascotState = state;
             _mascotStart = DateTime.UtcNow;
+            Avalonia.Threading.Dispatcher.UIThread.Post(UpdateStageFadeNeed, Avalonia.Threading.DispatcherPriority.Background);
             if (state == MascotState.Gone)
             {
                 _mascotDone = false;
@@ -369,6 +370,7 @@ sealed partial class WiimController
 
         private void StepMascot()
         {
+            UpdateStageFadeNeed();
             double s = (DateTime.UtcNow - _mascotStart).TotalSeconds;
             double top = MascotOffsetTop();
             _mascotSpeed.Opacity = 0;

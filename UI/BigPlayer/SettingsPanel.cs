@@ -268,12 +268,6 @@ sealed partial class WiimController
             if (IsAmbient(style)) body.Add(SettingsNote("The Ambient style always moves its background in its own way."));
             else if (RenderInfo.OnCpu && motion != BackgroundMotion.Off)
                 body.Add(SettingsNote("Background motion is paused because this computer draws the big player with the processor instead of the graphics card."));
-
-            body.Add(SettingsSection("Performance"));
-            var performance = SettingsSwitch("Show performance", _npPerformanceOverlay, SetPerformanceOverlay);
-            ToolTip.SetTip(performance, "Shows the frame rate, how long each frame takes to draw, and which areas are redrawn. " +
-                                        "Use it to see whether animations drop frames.");
-            body.Add(performance);
         }
 
         private Task SetStyleChannels(bool stereo)

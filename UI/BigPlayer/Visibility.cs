@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
-using Avalonia.Rendering;
 using Avalonia.Threading;
 
 namespace WiimControl;
@@ -10,12 +9,7 @@ sealed partial class WiimController
 {
     private sealed partial class SettingsWindow
     {
-        private const RendererDebugOverlays PerformanceOverlays =
-            RendererDebugOverlays.Fps | RendererDebugOverlays.RenderTimeGraph | RendererDebugOverlays.DirtyRects;
-
         private readonly HashSet<Window> _npWatchedHosts = [];
-        private bool _npPerformanceOverlay;
-        private TopLevel? _npOverlayDiagnosticsHost;
 
         private bool NpShowing =>
             _npOverlay.IsVisible && TopLevel.GetTopLevel(_npOverlay) is Window { IsVisible: true } host && host.WindowState != WindowState.Minimized;
@@ -34,12 +28,6 @@ sealed partial class WiimController
                     };
                     host.Closed += (_, _) => _npWatchedHosts.Remove(host);
                 }
-                ApplyPerformanceOverlay();
-            };
-            _npOverlay.DetachedFromVisualTree += (_, _) => ApplyPerformanceOverlay();
-            _npOverlay.PropertyChanged += (_, e) =>
-            {
-                if (e.Property == IsVisibleProperty) ApplyPerformanceOverlay();
             };
         }
 
@@ -48,21 +36,5 @@ sealed partial class WiimController
             UpdateStageMotion();
             if (_npSettings.IsVisible) QueueSettingsRefresh();
         });
-
-        private Task SetPerformanceOverlay(bool on)
-        {
-            _npPerformanceOverlay = on;
-            ApplyPerformanceOverlay();
-            return Task.CompletedTask;
-        }
-
-        private void ApplyPerformanceOverlay()
-        {
-            var host = _npOverlay.IsVisible ? TopLevel.GetTopLevel(_npOverlay) : null;
-            if (_npOverlayDiagnosticsHost != null && _npOverlayDiagnosticsHost != host)
-                _npOverlayDiagnosticsHost.RendererDiagnostics.DebugOverlays = RendererDebugOverlays.None;
-            _npOverlayDiagnosticsHost = host;
-            if (host != null) host.RendererDiagnostics.DebugOverlays = _npPerformanceOverlay ? PerformanceOverlays : RendererDebugOverlays.None;
-        }
     }
 }

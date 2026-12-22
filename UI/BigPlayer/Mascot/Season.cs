@@ -21,7 +21,8 @@ sealed partial class WiimController
         private const double PartyHatHeight = 92;
         private readonly Canvas _partyHat = PartyHat();
         private readonly SnowLayer _snowLayer = new(SnowFlakesMost) { IsVisible = false };
-        private readonly FrameTimer _mascotAmbientTimer = new();
+        private static readonly TimeSpan MascotAmbientInterval = TimeSpan.FromMilliseconds(33);
+        private readonly Avalonia.Threading.DispatcherTimer _mascotAmbientTimer = new() { Interval = MascotAmbientInterval };
         private DateTime _mascotAmbientLast = DateTime.UtcNow;
         private DateTime _mascotSeasonCheckedAt = DateTime.MinValue;
         private bool _mascotChristmas;
@@ -76,7 +77,6 @@ sealed partial class WiimController
             BuildMascotTree(figure);
             _seasonProps = [_glyphNewYear, _matchFlame, _propBauble, .. _sparks, .. _rockets.Select(r => (Control)r.Rocket), .. _rockets.Select(r => (Control)r.Trail)];
 
-            _mascotAmbientTimer.Host = _npOverlay;
             _mascotAmbientTimer.Tick += (_, _) => StepMascotAmbient();
             CheckMascotSeason(force: true);
         }
@@ -166,6 +166,7 @@ sealed partial class WiimController
             if (width <= 0 || height <= 0) return;
             double scale = StageScale();
             int active = (int)Math.Clamp(Math.Round(SnowFlakes * (width / scale / SnowAreaWidth) * (height / scale / SnowAreaHeight)), SnowFlakes, SnowFlakesMost);
+            if (RenderInfo.OnCpu) active = Math.Max(SnowFlakes / 2, active / 3);
             _snowLayer.Step(dt, t, scale, active);
         }
 

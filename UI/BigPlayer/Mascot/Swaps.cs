@@ -149,8 +149,9 @@ sealed partial class WiimController
             if (size.Width < 1 || size.Height < 1) return null;
             try
             {
-                var snapshot = new RenderTargetBitmap(new PixelSize((int)Math.Ceiling(size.Width * JigsawSharpness), (int)Math.Ceiling(size.Height * JigsawSharpness)),
-                    new Vector(96 * JigsawSharpness, 96 * JigsawSharpness));
+                double sharpness = SnapshotSharpness();
+                var snapshot = new RenderTargetBitmap(new PixelSize((int)Math.Ceiling(size.Width * sharpness), (int)Math.Ceiling(size.Height * sharpness)),
+                    new Vector(96 * sharpness, 96 * sharpness));
                 snapshot.Render(_npCoverContent);
                 return snapshot;
             }
