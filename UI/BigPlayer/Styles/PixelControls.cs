@@ -156,7 +156,7 @@ sealed partial class WiimController
             _npPixelSeeking = !done;
             int lit = (int)Math.Round(PixelBlocks * fraction);
             for (int i = 0; i < PixelBlocks; i++) _npPixelBlocks[i].Fill = i < lit ? _npPixelAccent : PixelBlockOff;
-            _npPixelElapsed.Text = FormatTime(seconds);
+            _npPixelElapsed.Text = _owner.ElapsedText(seconds, c.Position.Maximum);
             if (!done) return;
             c.Position.Value = seconds;
             _ = SeekAsync(ip, seconds);

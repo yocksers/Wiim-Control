@@ -187,7 +187,7 @@ sealed partial class WiimController
 
         private Control BuildLibraryBar(string ip, Action openQueue, bool coverOpensBigPlayer, out NowPlayingControls controls, out VolumeControls volume)
         {
-            var bar = new PlayerBar(seconds => SeekAsync(ip, seconds));
+            var bar = new PlayerBar(_owner, seconds => SeekAsync(ip, seconds));
             bar.Shuffle.IsVisible = bar.Repeat.IsVisible = false;
             bar.Shuffle.Click += async (_, _) => await ToggleShuffleAsync(ip);
             bar.Repeat.Click += async (_, _) => await CycleRepeatAsync(ip);

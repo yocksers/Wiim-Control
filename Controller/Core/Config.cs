@@ -104,6 +104,7 @@ sealed partial class WiimController
         Flag("pixelArtwork", () => _pixelArtwork, value => _pixelArtwork = value),
         Choice("nixieArtwork", () => _nixieArtwork, value => _nixieArtwork = value),
         Flag("nowPlayingCornerClock", () => _nowPlayingCornerClock, value => _nowPlayingCornerClock = value),
+        Flag("timeRemaining", () => _timeRemaining, value => _timeRemaining = value),
         Choice("nowPlayingClockCorner", () => _nowPlayingClockCorner, value => _nowPlayingClockCorner = value),
         Flag("nowPlayingTextBackdrop", () => _nowPlayingTextBackdrop, value => _nowPlayingTextBackdrop = value),
         Number("backgroundMotion", () => (int)_backgroundMotion, value => _backgroundMotion = Enum.IsDefined((BackgroundMotion)value) ? (BackgroundMotion)value : BackgroundMotion.Off),

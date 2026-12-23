@@ -213,7 +213,7 @@ sealed partial class WiimController
         private void ShowBarRemaining()
         {
             if (_barControls is not { } c || !c.PositionRow.IsVisible) return;
-            c.Total.Text = "-" + FormatTime(Math.Max(0, c.Position.Maximum - c.Position.Value));
+            c.Total.Text = _owner.TimeRemaining ? FormatTime(c.Position.Maximum) : "-" + FormatTime(Math.Max(0, c.Position.Maximum - c.Position.Value));
         }
 
         private GroupVolume? BarGroup =>

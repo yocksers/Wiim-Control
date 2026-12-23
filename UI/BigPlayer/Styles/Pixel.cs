@@ -58,6 +58,7 @@ sealed partial class WiimController
 
         private void BuildPixel()
         {
+            _owner.MakeTimeToggle(_npPixelElapsed, UpdatePixelProgress);
             RenderOptions.SetBitmapInterpolationMode(_npPixelCover, BitmapInterpolationMode.None);
             _npCover.PropertyChanged += (_, e) =>
             {
@@ -202,7 +203,7 @@ sealed partial class WiimController
                 var fill = i < lit ? _npPixelAccent : PixelBlockOff;
                 if (!ReferenceEquals(_npPixelBlocks[i].Fill, fill)) _npPixelBlocks[i].Fill = fill;
             }
-            _npPixelElapsed.Text = FormatTime((int)value);
+            _npPixelElapsed.Text = _owner.ElapsedText(value, maximum);
             _npPixelTotal.Text = FormatTime((int)maximum);
         }
 

@@ -255,6 +255,7 @@
  "Click a theme to use it.": "Cliquez sur un thème pour l'utiliser.",
  "Click a track to play it. Roon doesn't let other apps reorder or remove tracks, so change the queue in Roon.": "Cliquez sur un titre pour le lire. Roon ne permet pas aux autres apps de réordonner ou supprimer des titres, modifiez donc la file dans Roon.",
  "Click a track to play it. Use the arrows to change the order, or ✕ to remove a track.": "Cliquez sur un titre pour le lire. Utilisez les flèches pour changer l'ordre, ou ✕ pour supprimer un titre.",
+ "Click to switch between time played and time remaining": "Cliquez pour basculer entre le temps écoulé et le temps restant",
  "Clock": "Horloge",
  "Clock colour": "Couleur de l'horloge",
  "Clock style": "Style d'horloge",

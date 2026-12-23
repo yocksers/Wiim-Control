@@ -53,15 +53,18 @@ sealed partial class WiimController
             public StackPanel Volumes { get; } = new() { Orientation = Orientation.Horizontal, Spacing = 12 };
             public Control Root { get; }
 
-            public PlayerBar(Func<int, Task> seek)
+            private readonly WiimController _owner;
+
+            public PlayerBar(WiimController owner, Func<int, Task> seek)
             {
+                _owner = owner;
                 (Shuffle, ShuffleIcon) = BarButton(Icons.Shuffle, "Shuffle");
                 (Previous, _) = BarButton(Icons.Previous, "Previous");
                 (PlayPause, PlayPauseIcon) = BarPlayButton();
                 (Next, _) = BarButton(Icons.Next, "Next");
                 (Repeat, RepeatIcon) = BarButton(Icons.Repeat, "Repeat");
                 (Queue, _) = BarButton(Icons.Queue, "Up next");
-                PositionRow = BuildPositionRow(seek, out var position, out var elapsed, out var total);
+                PositionRow = BuildPositionRow(owner, seek, out var position, out var elapsed, out var total);
                 Position = position;
                 Elapsed = elapsed;
                 Total = total;
@@ -108,7 +111,7 @@ sealed partial class WiimController
                 if (Position.IsDragging) return;
                 int seconds = Math.Clamp(positionMs / 1000, 0, max);
                 Position.Value = seconds;
-                Elapsed.Text = FormatTime(seconds);
+                Elapsed.Text = _owner.ElapsedText(seconds, max);
             }
         }
     }

@@ -96,6 +96,7 @@ sealed partial class WiimController
 
         private void BuildNixie()
         {
+            _owner.MakeTimeToggle(_npNixieTimes, UpdateNixieProgress);
             _npNixieClockTimer.Tick += (_, _) => UpdateNixieClock();
             _npNixiePlate.Width = NixieBarWidth;
             _npNixiePlate.Height = 92;
@@ -407,7 +408,7 @@ sealed partial class WiimController
             if (!timed) return;
             if (!_npNixieSeeking)
             {
-                _npNixieTimes.Text = $"{FormatTime((int)value)}/{FormatTime((int)maximum)}";
+                _npNixieTimes.Text = $"{_owner.ElapsedText(value, maximum)}/{FormatTime((int)maximum)}";
                 ShowNixieSeek(Math.Clamp(value / maximum, 0, 1));
             }
         }
@@ -425,7 +426,7 @@ sealed partial class WiimController
             int seconds = (int)Math.Round(fraction * c.Position.Maximum);
             _npNixieSeeking = !done;
             ShowNixieSeek(fraction);
-            _npNixieTimes.Text = $"{FormatTime(seconds)}/{FormatTime((int)c.Position.Maximum)}";
+            _npNixieTimes.Text = $"{_owner.ElapsedText(seconds, c.Position.Maximum)}/{FormatTime((int)c.Position.Maximum)}";
             if (!done) return;
             c.Position.Value = seconds;
             _ = SeekAsync(ip, seconds);

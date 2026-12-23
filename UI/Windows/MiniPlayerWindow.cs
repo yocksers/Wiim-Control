@@ -192,7 +192,11 @@ sealed partial class WiimController
             ToolTip.SetTip(_next, "Next");
             Content = BuildLayout();
 
-            _position.ValueChanged += (_, _) => { if (_position.IsDragging) _elapsed.Text = FormatTime(_position.Value); };
+            _position.ValueChanged += (_, _) => { if (_position.IsDragging) _elapsed.Text = _owner.ElapsedText(_position.Value, _position.Maximum); };
+            _owner.MakeTimeToggle(_elapsed, () =>
+            {
+                if (!string.IsNullOrEmpty(_elapsed.Text)) _elapsed.Text = _owner.ElapsedText(_position.Value, _position.Maximum);
+            });
             _position.ValueCommitted += async (_, _) => await SeekAsync(_position.Value);
             _shuffle.Click += async (_, _) => await ToggleShuffleAsync();
             _repeat.Click += async (_, _) => await CycleRepeatAsync();
@@ -780,7 +784,7 @@ sealed partial class WiimController
             if (_position.IsDragging) return;
             int seconds = Math.Clamp(positionMs / 1000, 0, _position.Maximum);
             _position.Value = seconds;
-            _elapsed.Text = FormatTime(seconds);
+            _elapsed.Text = _owner.ElapsedText(seconds, _position.Maximum);
             _progressDone.Width = new GridLength(seconds, GridUnitType.Star);
             _progressLeft.Width = new GridLength(Math.Max(0, _position.Maximum - seconds), GridUnitType.Star);
         }

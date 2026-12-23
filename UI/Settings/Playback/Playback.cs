@@ -19,9 +19,9 @@ sealed partial class WiimController
         private static bool IsNetworkSource(DeviceStatus status) => IsNetworkMode(status.Mode);
 
         private Grid BuildPositionRow(string ip, out LevelSlider slider, out TextBlock elapsed, out TextBlock total) =>
-            BuildPositionRow(seconds => SeekAsync(ip, seconds), out slider, out elapsed, out total);
+            BuildPositionRow(_owner, seconds => SeekAsync(ip, seconds), out slider, out elapsed, out total);
 
-        private static Grid BuildPositionRow(Func<int, Task> seek, out LevelSlider slider, out TextBlock elapsed, out TextBlock total)
+        private static Grid BuildPositionRow(WiimController owner, Func<int, Task> seek, out LevelSlider slider, out TextBlock elapsed, out TextBlock total)
         {
             var position = new LevelSlider { Margin = new Thickness(8, 0), VerticalAlignment = VerticalAlignment.Center, WheelChangesValue = false };
             var elapsedText = new TextBlock { Classes = { "dim", "small" }, MinWidth = 34, VerticalAlignment = VerticalAlignment.Center };
@@ -29,7 +29,11 @@ sealed partial class WiimController
             {
                 Classes = { "dim", "small" }, MinWidth = 34, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center
             };
-            position.ValueChanged += (_, _) => { if (position.IsDragging) elapsedText.Text = FormatTime(position.Value); };
+            position.ValueChanged += (_, _) => { if (position.IsDragging) elapsedText.Text = owner.ElapsedText(position.Value, position.Maximum); };
+            owner.MakeTimeToggle(elapsedText, () =>
+            {
+                if (!string.IsNullOrEmpty(elapsedText.Text)) elapsedText.Text = owner.ElapsedText(position.Value, position.Maximum);
+            });
             position.ValueCommitted += async (_, _) => await seek(position.Value);
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(0, 6, 0, 0), IsVisible = false };
             row.Children.Add(elapsedText);
@@ -123,12 +127,19 @@ sealed partial class WiimController
             else icon.ClearValue(PathIcon.ForegroundProperty);
         }
 
-        private static void ShowPosition(NowPlayingControls c, int positionMs)
+        private void ShowPosition(NowPlayingControls c, int positionMs)
         {
             if (c.Position.IsDragging) return;
             int seconds = Math.Clamp(positionMs / 1000, 0, c.Position.Maximum);
             c.Position.Value = seconds;
-            c.Elapsed.Text = FormatTime(seconds);
+            c.Elapsed.Text = _owner.ElapsedText(seconds, c.Position.Maximum);
+        }
+
+        private void OnTimeDisplayChanged()
+        {
+            ShowBarRemaining();
+            UpdateNixieProgress();
+            UpdatePixelProgress();
         }
 
         private void AdvancePositions()

@@ -62,7 +62,7 @@ sealed partial class WiimController
             private Control BuildPlayerBar()
             {
                 _playerTimer.Tick += async (_, _) => await RefreshPlayerAsync();
-                var bar = new PlayerBar(SeekBarAsync);
+                var bar = new PlayerBar(window._owner, SeekBarAsync);
                 _bar = bar;
                 bar.Art.PlaceholderIcon = Icons.Spotify;
                 bar.Shuffle.Click += async (_, _) => await ToggleShuffleAsync();

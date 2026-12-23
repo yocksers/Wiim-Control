@@ -44,7 +44,7 @@ sealed partial class WiimController
 
         private Control BuildLocalPlayer()
         {
-            var bar = new PlayerBar(seconds =>
+            var bar = new PlayerBar(_owner, seconds =>
             {
                 _owner.LocalSeek(seconds);
                 return Task.CompletedTask;

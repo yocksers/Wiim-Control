@@ -95,6 +95,7 @@ sealed class NixieReadout : Control
     {
         ':' => ColonWidth,
         '/' => SlashWidth,
+        '-' => SlashWidth,
         _ => TubeWidth + TubeGap * 2
     };
 
@@ -120,6 +121,9 @@ sealed class NixieReadout : Control
                     break;
                 case '/':
                     context.DrawLine(SlashPen, new Point(x + SlashWidth * 0.62, TubeHeight * 0.3), new Point(x + SlashWidth * 0.38, TubeHeight * 0.75));
+                    break;
+                case '-':
+                    context.DrawLine(SlashPen, new Point(x + SlashWidth * 0.25, TubeHeight * 0.52), new Point(x + SlashWidth * 0.75, TubeHeight * 0.52));
                     break;
                 default:
                     double t = Math.Clamp((now - _changedAt[i]) / FadeMs, 0, 1);

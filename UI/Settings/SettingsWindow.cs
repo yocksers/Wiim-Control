@@ -183,8 +183,10 @@ sealed partial class WiimController
                 _closeFlushed = true;
                 Close();
             };
+            _owner.TimeDisplayChanged += OnTimeDisplayChanged;
             Closed += (_, _) =>
             {
+                _owner.TimeDisplayChanged -= OnTimeDisplayChanged;
                 CloseNowPlayingWindow();
                 _volumeSendTimer.Stop();
                 _volumePollTimer.Stop();

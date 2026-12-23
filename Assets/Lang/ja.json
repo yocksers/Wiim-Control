@@ -259,6 +259,7 @@
  "Click a theme to use it.": "テーマをクリックすると使用します。",
  "Click a track to play it. Roon doesn't let other apps reorder or remove tracks, so change the queue in Roon.": "曲をクリックすると再生します。Roon では他のアプリから曲の並べ替えや削除ができないため、キューは Roon で変更してください。",
  "Click a track to play it. Use the arrows to change the order, or ✕ to remove a track.": "曲をクリックすると再生します。矢印で順番を変え、✕ で曲を削除します。",
+ "Click to switch between time played and time remaining": "クリックすると再生時間と残り時間を切り替えます",
  "Clock": "時計",
  "Clock colour": "時計の色",
  "Clock style": "時計のスタイル",
