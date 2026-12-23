@@ -29,7 +29,8 @@ sealed partial class WiimController
                 {
                     string Field(string name) => p.TryGetProperty(name, out var v) ? v.ToString() : string.Empty;
                     if (!int.TryParse(Field("number"), out int number) || number < 1) continue;
-                    presets.Add(new PresetInfo(number, Clean(Field("name")) ?? $"Preset {number}", Clean(Field("source")) ?? string.Empty,
+                    presets.Add(new PresetInfo(number, PresetShownName(Clean(Field("name")) ?? $"Preset {number}", KeyRoutineName(keysTask.Result, number, routinesTask.Result)),
+                        Clean(Field("source")) ?? string.Empty,
                         Clean(Field("picurl")) ?? string.Empty, Url: Clean(Field("url")) ?? KeyUrl(keysTask.Result, number)));
                 }
         }
@@ -49,12 +50,16 @@ sealed partial class WiimController
             int number = int.Parse(m.Groups[1].Value);
             string? content = KeyContent(keyList, number);
             if (number < 1 || !IsMusicKey(content) || presets.Any(p => p.Number == number)) continue;
-            presets.Add(new PresetInfo(number, Clean(KeyValue(content, "Name")) ?? $"Preset {number}", Clean(KeyValue(content, "Source")) ?? string.Empty,
+            presets.Add(new PresetInfo(number, PresetShownName(Clean(KeyValue(content, "Name")) ?? $"Preset {number}", KeyRoutineName(keyList, number, routinesTask.Result)),
+                Clean(KeyValue(content, "Source")) ?? string.Empty,
                 Clean(KeyValue(content, "PicUrl")) ?? string.Empty, Url: Clean(KeyValue(content, "Url")) ?? string.Empty));
         }
         presets.Sort((a, b) => a.Number.CompareTo(b.Number));
         return new PresetList(Math.Max(slots, presets.Count == 0 ? 0 : presets.Max(p => p.Number)), presets);
     }
+
+    private static string? KeyRoutineName(string keyList, int number, Dictionary<string, (string? Name, string? Summary)> routines) =>
+        KeyValue(KeyContent(keyList, number), "RoutineId")?.Trim() is { Length: > 0 } id && routines.TryGetValue(id, out var routine) ? routine.Name : null;
 
     private static string KeyUrl(string keyList, int number) => Clean(KeyValue(KeyContent(keyList, number), "Url")) ?? string.Empty;
 

@@ -18,7 +18,7 @@ sealed partial class WiimController
         private void ShowDropdown(Control anchor, IReadOnlyList<DropdownChoice> choices)
         {
             var flyout = new Flyout { Placement = PlacementMode.BottomEdgeAlignedRight, FlyoutPresenterClasses = { "dropdown" } };
-            var list = new ListBox { MinWidth = Math.Max(200, anchor.Bounds.Width), Background = Brushes.Transparent };
+            var list = new ListBox { MinWidth = Math.Max(200, anchor.Bounds.Width), Background = Brushes.Transparent, ItemsPanel = ScaledContent.PlainItems };
             if (choices.Count(c => c.Selected) > 1) list.SelectionMode = SelectionMode.Multiple;
             foreach (var choice in choices)
             {

@@ -86,8 +86,9 @@ sealed partial class WiimController
         string title = Clean(meta.GetValueOrDefault("title")) ?? Clean(HexText(JsonField(status, "Title"))) ?? string.Empty;
         string artist = Clean(meta.GetValueOrDefault("artist")) ?? Clean(HexText(JsonField(status, "Artist"))) ?? string.Empty;
         string album = Clean(meta.GetValueOrDefault("album")) ?? Clean(HexText(JsonField(status, "Album"))) ?? string.Empty;
-        (title, artist, album, bool radioSplit, bool staleArt) = RadioSongShown(ip, mode, duration, Clean(JsonField(status, "vendor")) ?? string.Empty, station,
-            title, artist, album);
+        string vendor = Clean(JsonField(status, "vendor")) ?? string.Empty;
+        (title, artist, album, bool radioSplit, bool staleArt) = RadioSongShown(ip, mode, duration, vendor, station, title, artist, album);
+        string queueLogo = duration <= 0 && IsNetworkMode(mode) && IsRadioVendor(vendor) ? await RadioQueueLogoAsync(ip, vendor, station).ConfigureAwait(false) : string.Empty;
         return WithPcAudioTitle(ip, await ApplyRoonAsync(ip, new DeviceStatus(
             deviceVolume,
             JsonField(status, "status") ?? string.Empty,
@@ -104,7 +105,7 @@ sealed partial class WiimController
             Math.Max(0, bitRate),
             bluetooth,
             sleepTask.Result,
-            Vendor: Clean(JsonField(status, "vendor")) ?? string.Empty) { PositionAt = positionAt, AudioFormat = audioFormat, ServiceQuality = serviceQuality, FileFormat = fileFormat, StationName = station, RadioSplit = radioSplit }).ConfigureAwait(false));
+            Vendor: Clean(JsonField(status, "vendor")) ?? string.Empty) { PositionAt = positionAt, AudioFormat = audioFormat, ServiceQuality = serviceQuality, FileFormat = fileFormat, StationName = station, RadioSplit = radioSplit, QueueLogo = queueLogo }).ConfigureAwait(false));
     }
 
     private static readonly TimeSpan TransportTimesTimeout = TimeSpan.FromSeconds(3);

@@ -23,7 +23,7 @@ sealed partial class WiimController
             foreach (var d in devices) device.Items.Add(ComboItem(d.Ip, d.Name));
             string start = devices.Any(d => d.Ip == preferredIp) ? preferredIp! : devices.Any(d => d.Ip == _owner._deviceIp) ? _owner._deviceIp : devices[0].Ip;
             device.SelectedIndex = devices.FindIndex(d => d.Ip == start);
-            var slots = new ListBox { Width = 380, Height = 280, Margin = new Thickness(0, 10, 0, 0), Background = Palette.Input };
+            var slots = new ListBox { Width = 380, Height = 280, Margin = new Thickness(0, 10, 0, 0), Background = Palette.Input, ItemsPanel = ScaledContent.PlainItems };
             var loading = new TextBlock { Classes = { "muted", "small" }, Margin = new Thickness(0, 8, 0, 0) };
             var content = new StackPanel
             {

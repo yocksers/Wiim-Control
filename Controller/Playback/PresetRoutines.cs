@@ -11,7 +11,7 @@ sealed record RoutineOutput(string Mode, string HexName, string Title);
 sealed record RoutineEq(string Name, string PluginUri, string Title);
 
 sealed record PresetRoutineEditor(RoutineContext Context, int Number, JsonObject? Routine, bool MusicKey, string KeyName,
-    List<string> Inputs, List<RoutineOutput> Outputs, List<RoutineEq> Eqs, int? ScreenDisable);
+    List<string> Inputs, List<RoutineOutput> Outputs, List<RoutineEq> Eqs, int? ScreenDisable, bool CanRepeat = false, bool CanShuffle = false);
 
 sealed partial class WiimController
 {
@@ -86,9 +86,51 @@ sealed partial class WiimController
         bool hasScreen = version >= PresetTypeVersion && ScreenRoutineProjects.Any(p => ctx.Project.StartsWith(p, StringComparison.OrdinalIgnoreCase));
         int? screenDisable = hasScreen && int.TryParse(JsonField(screen.Result, "disable"), out int disable) ? disable : null;
         var inputModes = (inputs.Result ?? []).Where(m => !m.Contains("usb", StringComparison.OrdinalIgnoreCase)).ToList();
-        return new PresetRoutineEditor(ctx, number, routine, IsMusicKey(content), Clean(KeyValue(content, "Name")) ?? string.Empty,
-            inputModes, ParseRoutineOutputs(cards.Result), eqs, screenDisable);
+        var (canRepeat, canShuffle) = KeyPlayModes(content);
+        return new PresetRoutineEditor(ctx, number, routine, IsContentKey(content), PresetQueueBase(Clean(KeyValue(content, "Name")) ?? string.Empty),
+            inputModes, ParseRoutineOutputs(cards.Result), eqs, screenDisable, canRepeat, canShuffle);
     }
+
+    internal static bool IsContentKey(string? content) => IsMusicKey(content) || Clean(KeyValue(content, "Name")) is { Length: > 0 };
+
+    internal static (bool Repeat, bool Shuffle) KeyPlayModes(string? content)
+    {
+        if (!IsContentKey(content) || IsMusicKey(content) ||
+            (KeyValue(content, "Source") ?? string.Empty).Contains("tunein", StringComparison.OrdinalIgnoreCase)) return (false, false);
+        return (KeyValue(content, "Loop")?.Trim() == "1", KeyValue(content, "Shuffle")?.Trim() == "1");
+    }
+
+    internal static int PresetLoopMode(int saved, bool canRepeat, bool repeat, bool canShuffle, bool shuffle) =>
+        canRepeat || canShuffle
+            ? LoopModeOf(canRepeat ? repeat : saved is 0 or 1 or 2 or 5, canShuffle ? shuffle : saved is 2 or 3 or 5)
+            : saved;
+
+    internal async Task<bool> RenamePresetAsync(string ip, int number, string name)
+    {
+        if (await GetKeyListAsync(ip).ConfigureAwait(false) is not { } list || KeyContent(list, number) is not { } content || !IsContentKey(content)) return false;
+        bool linkKey = IsMusicKey(content);
+        if (linkKey && !await UpdateKeyAsync(ip, number, c => IsMusicKey(c) ? RenameKey(c, name) : null, saved => KeyValue(saved, "Name") == name)
+                .ConfigureAwait(false)) return false;
+
+        string? routineId = KeyValue(content, "RoutineId")?.Trim();
+        bool hasRoutine = routineId is { Length: > 0 } && !routineId.Equals("Empty", StringComparison.OrdinalIgnoreCase);
+        if (linkKey && !hasRoutine) return true;
+        if (await GetRoutineVersionAsync(ip).ConfigureAwait(false) is not { } version) return linkKey;
+        if (await GetPresetRoutineObjectsAsync(ip, version).ConfigureAwait(false) is not { } routines) return linkKey;
+        var routine = hasRoutine ? routines.FirstOrDefault(r => r["id"]?.ToString() == routineId) : null;
+        if (linkKey && routine == null) return true;
+
+        var steps = routine?["steps"] is JsonArray saved
+            ? saved.OfType<JsonObject>().Select(s => (s["type"]?.ToString() ?? string.Empty, s["payload"] as JsonObject ?? new JsonObject()))
+                .Where(s => s.Item1.Length > 0).ToList()
+            : [("loopMode", new JsonObject { ["mode"] = 4 })];
+        var context = new RoutineContext(version, [], string.Empty, string.Empty, false, 100, 0, null, [], string.Empty);
+        var editor = new PresetRoutineEditor(context, number, routine, true, name, [], [], [], null);
+        return await SavePresetRoutineAsync(ip, editor, name, steps).ConfigureAwait(false);
+    }
+
+    internal static string PresetShownName(string keyName, string? routineName) =>
+        routineName is { Length: > 0 } && PresetQueueBase(routineName) is { Length: > 0 } named ? named : keyName;
 
     internal static int LoopModeOf(bool repeat, bool shuffle) => (shuffle, repeat) switch
     {

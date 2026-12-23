@@ -135,11 +135,8 @@ sealed partial class WiimController
                 int savedLoop = NodeInt(SceneStep(routine, "loopMode")?["mode"]) ?? 4;
                 var repeat = new ToggleSwitch { IsChecked = savedLoop is 0 or 1 or 2 or 5 };
                 var shuffle = new ToggleSwitch { IsChecked = savedLoop is 2 or 3 or 5 };
-                if (editor.MusicKey)
-                {
-                    content.Children.Add(ToggleRow("Repeat", repeat));
-                    content.Children.Add(ToggleRow("Shuffle", shuffle));
-                }
+                if (editor.CanRepeat) content.Children.Add(ToggleRow("Repeat", repeat));
+                if (editor.CanShuffle) content.Children.Add(ToggleRow("Shuffle", shuffle));
 
                 if (!await window.ShowRoutineEditorAsync(content, () =>
                         editor.MusicKey || nameBox.Text?.Trim() is { Length: > 0 } ? null : "Give the preset a name.")) return;
@@ -160,7 +157,7 @@ sealed partial class WiimController
                 }
                 steps.Add(("loopMode", new JsonObject
                 {
-                    ["mode"] = editor.MusicKey ? LoopModeOf(repeat.IsChecked == true, shuffle.IsChecked == true) : savedLoop
+                    ["mode"] = PresetLoopMode(savedLoop, editor.CanRepeat, repeat.IsChecked == true, editor.CanShuffle, shuffle.IsChecked == true)
                 }));
                 int? seconds = (duration.SelectedItem as ComboBoxItem)?.Tag switch
                 {

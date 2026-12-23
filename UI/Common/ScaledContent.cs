@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Media;
 
 namespace WiimControl;
@@ -7,6 +8,8 @@ namespace WiimControl;
 sealed class ScaledContent : Decorator
 {
     private double _scale = 1;
+
+    internal static readonly FuncTemplate<Panel?> PlainItems = new(() => new StackPanel());
 
     public double Scale
     {

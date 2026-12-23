@@ -81,9 +81,6 @@ sealed partial class WiimController
     internal Task<bool> SavePresetAsync(string ip, int number, PlayingItem item, string name) =>
         UpdateKeyAsync(ip, number, _ => MusicKey(item, name), saved => KeyValue(saved, "Url") == item.Url);
 
-    internal Task<bool> RenamePresetAsync(string ip, int number, string name) =>
-        UpdateKeyAsync(ip, number, content => IsMusicKey(content) ? RenameKey(content, name) : null, saved => KeyValue(saved, "Name") == name);
-
     internal Task<bool> ClearPresetAsync(string ip, int number) =>
         UpdateKeyAsync(ip, number, _ => EmptyKey, cleared => !IsMusicKey(cleared) && KeyValue(cleared, "RoutineId") is null or "Empty");
 }

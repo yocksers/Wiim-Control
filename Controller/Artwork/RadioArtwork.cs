@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
+using System.Xml;
+using System.Xml.Linq;
 using Avalonia.Threading;
 
 namespace WiimControl;
@@ -51,6 +53,31 @@ sealed partial class WiimController
     private readonly ConcurrentDictionary<string, (DateTime At, int Mode, string Vendor, string Title, string Artist, string Album, bool Split)> _radioLastSong = new();
     private static readonly TimeSpan StationCoverHold = TimeSpan.FromMinutes(30);
     private readonly ConcurrentDictionary<string, (string Cover, DateTime At)> _stationLastCover = new();
+    private static readonly TimeSpan QueueLogoHold = TimeSpan.FromMinutes(1);
+    private readonly ConcurrentDictionary<string, (string Key, DateTime At, string Logo)> _queueLogos = new();
+
+    internal static string QueueLogoOf(string queueContext, string vendor)
+    {
+        try
+        {
+            var info = XDocument.Parse(queueContext).Root?.Element("ListInfo");
+            if (info?.Element("SourceName")?.Value.Trim().Equals(vendor.Trim(), StringComparison.OrdinalIgnoreCase) != true) return string.Empty;
+            string logo = info.Element("PicUrl")?.Value.Trim() ?? string.Empty;
+            return logo.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || logo.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+                ? logo : string.Empty;
+        }
+        catch (XmlException) { return string.Empty; }
+    }
+
+    private async Task<string> RadioQueueLogoAsync(string ip, string vendor, string station)
+    {
+        string key = $"{vendor}|{station}";
+        if (_queueLogos.TryGetValue(ip, out var known) && known.Key == key && DateTime.UtcNow - known.At < QueueLogoHold) return known.Logo;
+        var response = await QueueCallAsync(ip, "BrowseQueue", ("QueueName", CurrentQueue)).ConfigureAwait(false);
+        string logo = QueueLogoOf(Child(response, "QueueContext"), vendor);
+        _queueLogos[ip] = (key, DateTime.UtcNow, logo);
+        return logo;
+    }
 
     internal static bool IsStationBlurb(string title, string artist) =>
         title.Contains('\n') || title.Length > BlurbTitleLength || artist.Contains('\n') || artist.Length > BlurbArtistLength;
@@ -64,7 +91,8 @@ sealed partial class WiimController
         var parts = (spaced ? TitleDash.Split(plain) : UnspacedHyphen.Split(plain)).Select(p => p.Trim()).ToList();
         if (parts.Count < 2 || parts.Any(p => !p.Any(char.IsLetterOrDigit))) return null;
         string first = Comparable(parts[0]), named = Comparable(artist);
-        bool missing = named.Length == 0 || named == Comparable(station) || artist.Trim().Equals(InternetRadioAlbum, StringComparison.OrdinalIgnoreCase);
+        bool missing = named.Length == 0 || named == Comparable(station) || artist.Trim().Equals(InternetRadioAlbum, StringComparison.OrdinalIgnoreCase) ||
+            (station.Trim().Length == 0 && album.Trim().Equals(InternetRadioAlbum, StringComparison.OrdinalIgnoreCase));
         bool inTitle = !missing && (first.Contains(named, StringComparison.Ordinal) || named.Contains(first, StringComparison.Ordinal));
         bool songLike = !missing && !inTitle && named != Comparable(title) && LooksLikeSong(artist);
         bool stale = !missing && !inTitle && (parts.Count >= 3 || songLike);
@@ -155,14 +183,14 @@ sealed partial class WiimController
         _radioLookups.Add(OnlineArtworkKey(track));
         string? found = OnlineArtworkFor(track, bothOrders: !status.RadioSplit);
         bool stationPicture = link.Length > 0 && !link.StartsWith(ComputerArtPrefix, StringComparison.Ordinal);
+        string logo = status.QueueLogo.Length > 0 ? status.QueueLogo : stationPicture ? link : string.Empty;
         if (found is { Length: > 0 } cover)
         {
-            if (!stationPicture) return status with { ArtUrl = cover };
-            _stationLastCover[link] = (cover, DateTime.UtcNow);
-            return status with { ArtUrl = cover, StationLogo = link };
+            if (stationPicture) _stationLastCover[link] = (cover, DateTime.UtcNow);
+            return status with { ArtUrl = cover, StationLogo = logo == cover ? string.Empty : logo };
         }
         if (found != null && stationPicture && _stationLastCover.TryGetValue(link, out var last) && DateTime.UtcNow - last.At < StationCoverHold)
-            return status with { ArtUrl = last.Cover, StationLogo = link };
+            return status with { ArtUrl = last.Cover, StationLogo = logo == last.Cover ? string.Empty : logo };
         if (found is { Length: 0 } && stationPicture) return status with { ArtUrl = string.Empty };
         return status;
     }
