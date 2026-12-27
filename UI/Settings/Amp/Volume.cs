@@ -8,7 +8,7 @@ sealed partial class WiimController
     {
         private sealed partial class AudioSettingsPage(SettingsWindow window)
         {
-            private readonly ComboBox _cboVolumeAmp = new() { Width = 240 };
+            private readonly ComboBox _cboVolumeAmp = new FitComboBox();
             private readonly StackPanel _ampVolumeRows = new();
             private readonly SemaphoreSlim _ampVolumeGate = new(1, 1);
             private int _ampVolumeVersion;

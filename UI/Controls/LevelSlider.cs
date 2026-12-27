@@ -13,7 +13,7 @@ sealed class LevelSlider : Control, IRangeSlider
     private int _min, _max = 100, _value;
     private double _knobSize = 14, _trackThickness = 4;
     private bool _dragging, _muted;
-    private IBrush? _trackBrush;
+    private IBrush? _trackBrush, _fillBrush;
 
     public event EventHandler? ValueChanged;
     public event EventHandler? ValueCommitted;
@@ -33,6 +33,8 @@ sealed class LevelSlider : Control, IRangeSlider
     public double TrackThickness { get => _trackThickness; set { _trackThickness = value; InvalidateVisual(); } }
     public bool WheelChangesValue { get; set; } = true;
     public IBrush? TrackBrush { get => _trackBrush; set { _trackBrush = value; InvalidateVisual(); } }
+
+    public IBrush? FillBrush { get => _fillBrush; set { _fillBrush = value; InvalidateVisual(); } }
 
     int IRangeSlider.SmallStep => 1;
 
@@ -81,7 +83,7 @@ sealed class LevelSlider : Control, IRangeSlider
         double x = XOf(_value);
         double start = FillFromCenter ? XOf((_min + _max) / 2) : TrackLeft;
         if (Math.Abs(x - start) > 0.5)
-            context.DrawRectangle(!IsEffectivelyEnabled || _muted ? Palette.TextDim : Palette.Accent, null,
+            context.DrawRectangle(!IsEffectivelyEnabled || _muted ? Palette.TextDim : _fillBrush ?? Palette.Accent, null,
                 new Rect(Math.Min(start, x), cy - th / 2, Math.Abs(x - start), th), th / 2, th / 2);
 
         var knobCenter = new Point(x, cy);

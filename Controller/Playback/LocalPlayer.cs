@@ -255,12 +255,45 @@ sealed partial class WiimController
         return true;
     }
 
-    internal bool PlayLocally(IReadOnlyList<QueueTrack> tracks, int start) => StartLocalQueue(tracks, start, null);
+    private MediaServer? _localServer;
+    private static readonly TimeSpan MoveStartWait = TimeSpan.FromSeconds(6);
+    private const int MoveSeekFromSeconds = 3;
+
+    internal bool PlayLocally(IReadOnlyList<QueueTrack> tracks, int start, MediaServer? server = null)
+    {
+        if (!StartLocalQueue(tracks, start, null)) return false;
+        _localServer = server;
+        return true;
+    }
+
+    internal async Task<bool> MoveLocalPlaybackAsync(string ip)
+    {
+        if (!LocalPlayerActive || IsDeviceLocked(ip)) return false;
+        bool playing = LocalPlaying;
+        if (LocalRadio && _localStation is { } station)
+        {
+            if (!await PlayStationAsync(ip, station)) return false;
+            LocalStop();
+            return true;
+        }
+        var tracks = _localQueue.ToList();
+        int index = _localIndex, seconds = LocalPositionMs / 1000;
+        var server = _localServer ?? new MediaServer(LocalName, string.Empty, string.Empty, string.Empty);
+        if (!await PlayTracksAsync(ip, tracks, index, server)) return false;
+        LocalStop();
+        if (seconds < MoveSeekFromSeconds && playing) return true;
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        while (waited.Elapsed < MoveStartWait && JsonField(await SendToDeviceAsync(ip, "getPlayerStatus"), "status") != "play") await Task.Delay(400);
+        if (seconds >= MoveSeekFromSeconds) await SendToDeviceAsync(ip, $"setPlayerCmd:seek:{seconds}");
+        if (!playing) await SendToDeviceAsync(ip, "setPlayerCmd:pause");
+        return true;
+    }
 
     private bool StartLocalQueue(IReadOnlyList<QueueTrack> tracks, int start, RadioStation? station)
     {
         if (LocalPlayer == null || tracks.Count == 0) return false;
         StopLocalRelay();
+        _localServer = null;
         _localStation = station;
         _localRadioTitle = string.Empty;
         _localRadioPaused = false;

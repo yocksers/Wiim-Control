@@ -15,7 +15,7 @@ sealed partial class WiimController
         {
             if (context.PicksSavedGroup)
             {
-                var playOn = new ComboBox { Width = FieldWidth };
+                var playOn = new FitComboBox();
                 playOn.Items.Add(ComboItem(OnlyPlayOnChoice, $"{context.DeviceName} only"));
                 playOn.Items.Add(ComboItem(CurrentPlayOnChoice, "Current group (if available)"));
                 foreach (var saved in context.Groups) playOn.Items.Add(ComboItem(saved, saved.Name));
@@ -88,7 +88,7 @@ sealed partial class WiimController
         private static Func<int?> AddSubOutput(Panel content, RoutineContext context, int? existingSub)
         {
             if (context.SubwooferOn is not bool on) return () => existingSub;
-            var combo = new ComboBox { Width = FieldWidth };
+            var combo = new FitComboBox();
             combo.Items.Add(ComboItem(-1, on ? "Current (On)" : "Current (Off)"));
             combo.Items.Add(ComboItem(1, "On"));
             combo.Items.Add(ComboItem(0, "Off"));

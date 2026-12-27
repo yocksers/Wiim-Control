@@ -28,7 +28,7 @@ sealed partial class WiimController
             private Control? _geqEditor;
             private Control? _peqEditor;
             private readonly PeqGraph _peqGraph = new() { MinHeight = 130 };
-            private readonly ComboBox _cboPeqChannels = new() { Width = 240 };
+            private readonly ComboBox _cboPeqChannels = new FitComboBox();
             private readonly Button _btnPeqLeft = Pill("Left");
             private readonly Button _btnPeqRight = Pill("Right");
             private readonly StackPanel _peqChannelButtons = new()

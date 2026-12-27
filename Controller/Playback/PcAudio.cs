@@ -107,6 +107,11 @@ sealed partial class WiimController
 
     internal void OnInputChosen(string ip)
     {
+        if (_pinkIp == ip)
+        {
+            StopPinkNoise();
+            _ = RestoreEffectsAsync();
+        }
         if (_pcAudioIp != ip) return;
         StopPcAudio();
         SyncPcAudioUi();
@@ -154,7 +159,10 @@ sealed partial class WiimController
     }
 
     private DeviceStatus WithPcAudioTitle(string ip, DeviceStatus status) =>
-        _pcAudioIp == ip && IsNetworkMode(status.Mode) &&
+        _pinkIp == ip && IsNetworkMode(status.Mode) &&
+        (status.Title.Length == 0 || status.Title.Contains(PcAudioServer.StreamPath.TrimStart('/'), StringComparison.OrdinalIgnoreCase))
+            ? status with { Title = PinkNoiseTitle, Artist = "Wiim Control", Album = string.Empty, BitDepth = PcAudioServer.StreamBits }
+            : _pcAudioIp == ip && IsNetworkMode(status.Mode) &&
         (status.Title.Length == 0 || status.Title.Contains(PcAudioServer.StreamPath.TrimStart('/'), StringComparison.OrdinalIgnoreCase))
             ? status with
             {

@@ -56,7 +56,7 @@ sealed partial class WiimController
 
         private bool QueueShown => _owner.NowPlayingQueue && !LyricsShown && QueueAllowed;
 
-        private bool QueueWanted => QueueShown || NextUpShown;
+        private bool QueueWanted => QueueShown || NextUpShown || NpStyle is NowPlayingStyle.Coverflow or NowPlayingStyle.Glance;
 
         private Control BuildQueuePanel()
         {
@@ -138,6 +138,8 @@ sealed partial class WiimController
             _npQueueCheckedTitle = string.Empty;
             ForgetQueueArt();
             ClearNextUp();
+            ShowGlanceNext(null);
+            ClearCoverflow();
         }
 
         private void ForgetQueueArt() => KeepQueueArtFor(new HashSet<string>());
@@ -318,6 +320,8 @@ sealed partial class WiimController
                 _npQueueListShown = false;
                 _npQueueMisses = 0;
                 SetNextUp(null, reason);
+                ShowGlanceNext(null);
+                ShowCoverflowQueue([], -1);
             }
             if (!QueueShown || key == _npQueueShownKey) return;
             _npQueueShownKey = key;
@@ -337,6 +341,8 @@ sealed partial class WiimController
             _npQueueListShown = true;
             _npQueueMisses = 0;
             SetNextUp(list.Current + 1 >= 0 && list.Current + 1 < count ? list.Entries[list.Current + 1] : null);
+            ShowGlanceNext(list.Current + 1 >= 0 && list.Current + 1 < count ? list.Entries[list.Current + 1] : null);
+            ShowCoverflowQueue(list.Entries, list.Current);
             if (!QueueShown) return;
             string signature = string.Join("\n", list.Entries.Select(e => e.Title + "\t" + e.Artist));
             string key = $"{ip}|{list.Source?.Kind}|{list.Name}|{list.Current}|{signature}";

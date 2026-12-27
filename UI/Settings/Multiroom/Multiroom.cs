@@ -106,7 +106,7 @@ sealed partial class WiimController
 
         private Border BuildLeaderChoiceCard(List<KnownDevice> devices)
         {
-            var combo = new ComboBox { Width = 320 };
+            var combo = new FitComboBox();
             combo.Items.Add(ComboItem(string.Empty, $"Controlled device ({DeviceName(_owner._deviceIp)})"));
             foreach (var d in devices) combo.Items.Add(ComboItem(d.Ip, d.Name));
             int index = devices.FindIndex(d => d.Ip == _owner._groupLeaderIp);

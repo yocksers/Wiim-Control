@@ -37,9 +37,12 @@ sealed partial class WiimController
             return Task.CompletedTask;
         }
 
+        private OsdCorner ShownClockCorner =>
+            IsGallery(NpStyle) && _owner.NowPlayingClockCorner == OsdCorner.BottomLeft ? OsdCorner.BottomRight : _owner.NowPlayingClockCorner;
+
         private void PlaceCornerClock()
         {
-            var corner = _owner.NowPlayingClockCorner;
+            var corner = ShownClockCorner;
             bool right = corner is OsdCorner.TopRight or OsdCorner.BottomRight;
             bool bottom = corner is OsdCorner.BottomLeft or OsdCorner.BottomRight;
             _npCornerClock.HorizontalAlignment = right ? HorizontalAlignment.Right : HorizontalAlignment.Left;
@@ -56,7 +59,7 @@ sealed partial class WiimController
 
         private void ApplyCornerClock()
         {
-            bool on = _owner.NowPlayingCornerClock && _npOverlay.IsVisible;
+            bool on = _owner.NowPlayingCornerClock && _npOverlay.IsVisible && NpStyle != NowPlayingStyle.Glance;
             var style = NpStyle;
             _npCornerClock.FontFamily = style switch
             {
@@ -75,12 +78,12 @@ sealed partial class WiimController
             else _npCornerClockTimer.Stop();
         }
 
+        private bool ClockFullDay => _owner.NowPlayingClockHours == TwentyFourHourClock || _owner.NowPlayingClockHours == SystemClock && FlipClock.SystemTwentyFourHour;
+
         private void UpdateCornerClock()
         {
             var now = DateTime.Now;
-            bool fullDay = _owner.NowPlayingClockHours == TwentyFourHourClock ||
-                           (_owner.NowPlayingClockHours == SystemClock && FlipClock.SystemTwentyFourHour);
-            string text = fullDay
+            string text = ClockFullDay
                 ? now.ToString("HH:mm", CultureInfo.InvariantCulture)
                 : now.ToString("h:mm", CultureInfo.InvariantCulture) + (now.Hour < 12 ? " AM" : " PM");
             if (_npCornerClock.Text != text) _npCornerClock.Text = text;

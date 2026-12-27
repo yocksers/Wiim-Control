@@ -107,14 +107,14 @@ sealed partial class WiimController
         {
             UpdateNowPlayingCards();
             if (_npParts is not { } p) return;
-            var layout = NpStyle is NowPlayingStyle.BigVinyl or NowPlayingStyle.VuMeters or NowPlayingStyle.StereoAnalyzer or NowPlayingStyle.Split
+            var layout = NpStyle is NowPlayingStyle.BigVinyl or NowPlayingStyle.VuMeters or NowPlayingStyle.StereoAnalyzer or NowPlayingStyle.Split or NowPlayingStyle.Coverflow
                 ? NpStyle : NowPlayingStyle.Cover;
             var controls = _owner.NowPlayingControlsStyle;
             bool under = _owner.NowPlayingControlsUnder && CanPlaceControlsUnder(NpStyle);
             bool text = _owner.NowPlayingTextShown && !OwnText(NpStyle);
             bool textUnder = _owner.NowPlayingTextUnder && CanPlaceControlsUnder(NpStyle);
             bool bar = _owner.NowPlayingPlayerBar;
-            bool backdrop = _owner.NowPlayingTextBackdrop;
+            bool backdrop = _owner.NowPlayingTextBackdrop && !TextOnPanel(NpStyle);
             if (layout == _npPartsLayout && controls == _npPartsControls && under == _npPartsUnder && text == _npPartsText && textUnder == _npPartsTextUnder &&
                 bar == _npPartsBar && backdrop == _npPartsTextBackdrop) return;
             _npPartsTextBackdrop = backdrop;
@@ -128,7 +128,7 @@ sealed partial class WiimController
             foreach (var part in new Control[] { p.Title, p.Artist, p.DetailRow, p.PositionRow, p.ButtonBar, p.Shuffle, p.Previous, p.PlayPause, p.Next, p.Repeat, p.VolumeRow, _npVuButtons, _npVuSpacer, _npTextBox, _npInlineRow })
                 Detach(part);
             _npInlineRow.Children.Clear();
-            bool centred = layout == NowPlayingStyle.BigVinyl;
+            bool centred = layout is NowPlayingStyle.BigVinyl or NowPlayingStyle.Coverflow;
             if (backdrop && info.Length > 0)
             {
                 _npTextBoxPanel.Children.AddRange(info);

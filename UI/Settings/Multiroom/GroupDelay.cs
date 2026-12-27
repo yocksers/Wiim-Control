@@ -57,7 +57,7 @@ sealed partial class WiimController
 
             private Grid LegacyGroupDelayRow(string ip, int current)
             {
-                var combo = new ComboBox { Width = FieldWidth };
+                var combo = new FitComboBox();
                 foreach (int ms in LegacyGroupDelays.Append(current).Distinct().OrderByDescending(ms => ms)) combo.Items.Add(ComboItem(ms, $"{ms} ms"));
                 combo.SelectedItem = combo.Items.OfType<ComboBoxItem>().First(i => i.Tag is int ms && ms == current);
                 combo.SelectionChanged += async (_, _) =>
@@ -134,7 +134,7 @@ sealed partial class WiimController
                 foreach (var delay in shown)
                 {
                     string input = delay.Input;
-                    var combo = new ComboBox { Width = FieldWidth };
+                    var combo = new FitComboBox();
                     foreach (int ms in levels.Select(l => l.Milliseconds).Append(delay.Milliseconds).Distinct().OrderByDescending(ms => ms))
                         combo.Items.Add(ComboItem(ms, GroupDelayName(ms, levels)));
                     combo.SelectedItem = combo.Items.OfType<ComboBoxItem>().First(i => i.Tag is int ms && ms == delay.Milliseconds);

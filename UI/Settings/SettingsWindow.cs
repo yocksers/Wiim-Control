@@ -17,6 +17,8 @@ sealed partial class WiimController
         private double _scale;
         private readonly ScaledContent _scaler;
         private Size _normalSize;
+        private PixelPoint? _normalPosition;
+        private const int VisibleTitle = 48;
 
         private readonly TextBlock _lblDeviceName = new() { Classes = { "device" }, Margin = new Thickness(4, 0), TextTrimming = TextTrimming.CharacterEllipsis };
         private readonly TextBlock _lblDeviceIp = new() { Classes = { "muted" }, Margin = new Thickness(4, 2, 4, 0) };
@@ -69,7 +71,7 @@ sealed partial class WiimController
 
         private readonly Dictionary<string, DeviceStatus> _statuses = new();
         private readonly Dictionary<string, NowPlayingControls> _nowPlayingControls = new();
-        private readonly ComboBox _cboAmp = new() { Width = DevicePickerWidth };
+        private readonly ComboBox _cboAmp = new FitComboBox();
         private readonly StackPanel _ampList = new();
         private readonly TextBlock _lblAmpStatus = Subtitle();
         private readonly SemaphoreSlim _ampGate = new(1, 1);
@@ -148,6 +150,8 @@ sealed partial class WiimController
                 else await RefreshVolumesAsync();
             };
             SizeChanged += (_, _) => { if (WindowState == WindowState.Normal) _normalSize = new Size(Width, Height); };
+            PositionChanged += (_, _) => { if (WindowState == WindowState.Normal && IsVisible) _normalPosition = Position; };
+            RestorePosition(owner._windowPosition);
             FitToScreen(center: false);
             if (owner._windowMaximized) WindowState = WindowState.Maximized;
             Opened += async (_, _) =>
@@ -177,7 +181,7 @@ sealed partial class WiimController
                 _closeFlushing = true;
                 var savedState = _npWindow == null ? _npRestoreState ?? WindowState : WindowState;
                 if (savedState == WindowState.FullScreen && _appRestoreState is { } beforeFullScreen) savedState = beforeFullScreen;
-                _owner.SaveWindowState(_normalSize, savedState == WindowState.Maximized);
+                _owner.SaveWindowState(_normalSize, savedState == WindowState.Maximized, _normalPosition);
                 var flush = FlushBeforeCloseAsync();
                 await Task.WhenAny(flush, Task.Delay(TimeSpan.FromSeconds(3)));
                 _closeFlushed = true;
@@ -208,6 +212,18 @@ sealed partial class WiimController
             Width = Math.Max(Width * ratio, MinWidth);
             Height = Math.Max(Height * ratio, MinHeight);
             FitToScreen();
+        }
+
+        private void RestorePosition(PixelPoint? saved)
+        {
+            if (saved is not { } at) return;
+            var screen = Screens.All.FirstOrDefault(s => s.WorkingArea.Intersects(new PixelRect(at.X, at.Y, VisibleTitle * 4, VisibleTitle)));
+            if (screen == null) return;
+            var area = screen.WorkingArea;
+            int width = (int)Math.Min(Width * screen.Scaling, area.Width), height = (int)Math.Min(Height * screen.Scaling, area.Height);
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            Position = new PixelPoint(Math.Clamp(at.X, area.X, area.Right - width), Math.Clamp(at.Y, area.Y, area.Bottom - height));
+            _normalPosition = Position;
         }
 
         private void FitToScreen(bool center = true)
@@ -261,7 +277,7 @@ sealed partial class WiimController
 
         private static ComboBox ChoiceCombo(IEnumerable<ComboBoxItem> items)
         {
-            var combo = new ComboBox { Width = FieldWidth };
+            var combo = new FitComboBox();
             foreach (var item in items) combo.Items.Add(item);
             return combo;
         }

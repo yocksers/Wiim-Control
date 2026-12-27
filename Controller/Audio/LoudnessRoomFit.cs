@@ -17,13 +17,14 @@ sealed partial class WiimController
 
     private static PeqBand FlatRoomFitBand(int index) => new(PeqFilter.Off, index == RoomFitBandCount - 1 ? 20000 : 18000, 0.25, 0);
 
-    private static (int Bass, int Treble) RoomFitBandsOf(LoudnessSettings settings) =>
-        (Math.Clamp(settings.RoomFitBass, 1, RoomFitUsableBands) - 1, Math.Clamp(settings.RoomFitTreble, 1, RoomFitUsableBands) - 1);
+    private static (int Bass, int Treble, int Deep) RoomFitBandsOf(LoudnessSettings settings) =>
+        (Math.Clamp(settings.RoomFitBass, 1, RoomFitUsableBands) - 1, Math.Clamp(settings.RoomFitTreble, 1, RoomFitUsableBands) - 1,
+            settings.DeepBass ? Math.Clamp(settings.RoomFitDeep, 1, RoomFitUsableBands) - 1 : -1);
 
     private static LoudnessSettings RoomFitAsPeq(LoudnessSettings settings)
     {
-        var (bass, treble) = RoomFitBandsOf(settings);
-        return settings with { BassBand = bass + 1, TrebleBand = treble + 1 };
+        var (bass, treble, deep) = RoomFitBandsOf(settings);
+        return settings with { BassBand = bass + 1, TrebleBand = treble + 1, DeepBand = deep >= 0 ? deep + 1 : settings.DeepBand };
     }
 
     private static PeqState RoomFitPeq(RoomFitLive live) =>
@@ -61,7 +62,7 @@ sealed partial class WiimController
 
     private async Task<LoudnessTarget?> RoomFitLoudnessTargetAsync(string ip, LoudnessSettings settings)
     {
-        var (bass, treble) = RoomFitBandsOf(settings);
+        var (bass, treble, deep) = RoomFitBandsOf(settings);
         if (await RoomFitLiveAsync(ip).ConfigureAwait(false) is not { } live) return null;
         if (!live.Enabled)
         {
@@ -76,31 +77,33 @@ sealed partial class WiimController
             foreach (int channel in live.Split ? new[] { 1, 2 } : [0])
                 ok &= await SetRoomFitBandsAsync(ip, live.Split, channel, flat).ConfigureAwait(false);
             if (!ok) return null;
-            return new LoudnessTarget(LoudnessRoomFitSource, live.Split, FlatRoomFitBand(bass), FlatRoomFitBand(treble));
+            return new LoudnessTarget(LoudnessRoomFitSource, live.Split, FlatRoomFitBand(bass), FlatRoomFitBand(treble), deep >= 0 ? FlatRoomFitBand(deep) : null);
         }
         if (live.Name.Length > 0 && !RoomFitWasOff(ip)) _loudnessRoomFitProfile[ip] = live.Name;
         if (RememberPeq(ip, LoudnessRoomFitSource, RoomFitPeq(live), RoomFitMode(true), RoomFitAsPeq(settings))) await SaveConfigNowAsync().ConfigureAwait(false);
         var bands = live.Split ? live.Left! : live.Stereo;
-        return new LoudnessTarget(LoudnessRoomFitSource, live.Split, bands[bass], bands[treble]);
+        return new LoudnessTarget(LoudnessRoomFitSource, live.Split, bands[bass], bands[treble], deep >= 0 ? bands[deep] : null);
     }
 
     private string? RoomFitKeepName(string ip) => RoomFitWasOff(ip) ? null : _loudnessRoomFitProfile.GetValueOrDefault(ip);
 
-    private async Task<bool> WriteRoomFitLoudnessAsync(string ip, bool split, LoudnessSettings settings, PeqBand low, PeqBand high)
+    private async Task<bool> WriteRoomFitLoudnessAsync(string ip, bool split, LoudnessSettings settings, LoudnessBandSet set)
     {
-        var (bass, treble) = RoomFitBandsOf(settings);
+        var (bass, treble, deep) = RoomFitBandsOf(settings);
         string? profile = RoomFitKeepName(ip);
+        var writes = LoudnessWrites(bass, treble, deep, set);
         bool ok = true;
         foreach (int channel in split ? new[] { 1, 2 } : [0])
-            ok &= await SetRoomFitBandsAsync(ip, split, channel, [(bass, low), (treble, high)], profile).ConfigureAwait(false);
+            ok &= await SetRoomFitBandsAsync(ip, split, channel, writes, profile).ConfigureAwait(false);
         return ok;
     }
 
     private async Task RestoreRoomFitAsync(string ip, LoudnessSettings settings, bool bandsOnly = false)
     {
-        var (bass, treble) = RoomFitBandsOf(settings);
+        var (bass, treble, deep) = RoomFitBandsOf(settings);
+        int[] bands = deep >= 0 ? [bass, treble, deep] : [bass, treble];
         if (HasSavedPeq(ip, LoudnessRoomFitSource))
-            await RestoreSavedPeqAsync(ip, LoudnessRoomFitSource, bandsOnly ? [bass, treble] : null).ConfigureAwait(false);
+            await RestoreSavedPeqAsync(ip, LoudnessRoomFitSource, bandsOnly ? bands : null).ConfigureAwait(false);
         if (!bandsOnly) _loudnessRoomFitProfile.Remove(ip);
     }
 }

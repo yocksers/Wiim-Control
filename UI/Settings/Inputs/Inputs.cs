@@ -10,7 +10,7 @@ sealed partial class WiimController
     {
         private sealed partial class InputsPage(SettingsWindow window)
         {
-            private readonly ComboBox _cboInputsAmp = new() { Width = DevicePickerWidth };
+            private readonly ComboBox _cboInputsAmp = new FitComboBox();
             private readonly TextBlock _lblInputsStatus = Subtitle();
             private readonly StackPanel _inputsRows = new();
             private readonly SemaphoreSlim _inputsGate = new(1, 1);

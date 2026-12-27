@@ -34,6 +34,7 @@ sealed partial class WiimController : IDisposable
     private string           _groupLeaderIp = string.Empty;
     private Avalonia.Size?   _windowSize;
     private bool             _windowMaximized;
+    private Avalonia.PixelPoint? _windowPosition;
     private bool             _sidebarHidden;
     private int              _uiScalePercent = 100;
     private bool             _linuxPortalShortcuts;
@@ -150,6 +151,7 @@ sealed partial class WiimController : IDisposable
         _ = FillMissingDeviceIdsAsync();
         if (_roonTokens.Count > 0) _ = GetRoonAsync();
         if (_startFullScreen || (!_startMinimized && _lifetime.Args?.Contains(AutoStart.MinimizedArgument) != true)) ShowSettingsWindow();
+        if (OperatingSystem.IsLinux()) _ = CheckLinuxSetupAsync();
     }
 
     private void UpdateVolumeKeyRegistration()
@@ -201,6 +203,7 @@ sealed partial class WiimController : IDisposable
         _settingsWindow?.Close();
         CloseMiniPlayers();
         StopPcAudio();
+        FinishMeasureForExit();
         FinishLoudnessForExit();
         try { StopInstantUpdatesAsync().Wait(TimeSpan.FromSeconds(2)); }
         catch (AggregateException) { }

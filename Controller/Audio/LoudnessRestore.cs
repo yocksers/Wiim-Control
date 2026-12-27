@@ -42,7 +42,7 @@ sealed partial class WiimController
             saved.Bands.Clear();
             changed = true;
         }
-        foreach (int index in new[] { settings.BassBand - 1, settings.TrebleBand - 1 })
+        foreach (int index in LoudnessBandIndices(settings))
         {
             var current = ChannelBands(peq, index);
             bool ownedByUser = !saved.Bands.ContainsKey(index) ||
@@ -73,14 +73,12 @@ sealed partial class WiimController
         return ok ? peq with { Stereo = flat, Left = flat, Right = flat } : null;
     }
 
-    private void NoteLoudnessWritten(string ip, string source, LoudnessSettings settings, PeqBand low, PeqBand high)
+    private void NoteLoudnessWritten(string ip, string source, LoudnessSettings settings, LoudnessBandSet set)
     {
         string key = SavedPeqKey(ip, source);
         lock (_loudnessSavedLock)
-        {
-            _loudnessWritten[$"{key}\n{settings.BassBand - 1}"] = low;
-            _loudnessWritten[$"{key}\n{settings.TrebleBand - 1}"] = high;
-        }
+            foreach (var (index, band) in LoudnessWrites(settings.BassBand - 1, settings.TrebleBand - 1, settings.DeepBass ? settings.DeepBand - 1 : -1, set))
+                _loudnessWritten[$"{key}\n{index}"] = band;
     }
 
     private bool HasSavedPeq(string ip, string source)

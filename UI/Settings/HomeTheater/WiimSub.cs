@@ -57,7 +57,7 @@ sealed partial class WiimController
                 string thisName = devices.FirstOrDefault(d => d.Ip == ip)?.Name ?? "this device";
                 DeviceIdentity? Master(SubCandidate s) => devices.FirstOrDefault(d => d.Uuid.Equals(s.PairedTo, StringComparison.OrdinalIgnoreCase));
 
-                var combo = new ComboBox { Width = 360 };
+                var combo = new FitComboBox();
                 foreach (var s in subs)
                 {
                     string note = s.PairedTo.Length == 0 || s.PairedTo.Equals(thisUuid, StringComparison.OrdinalIgnoreCase) ? string.Empty

@@ -86,7 +86,7 @@ sealed partial class WiimController
 
                 if (s.BluetoothLatency is int btLatency && (inputs == null || inputs.Any(i => i.Mode == "bluetooth")))
                 {
-                    var latency = new ComboBox { Width = FieldWidth };
+                    var latency = new FitComboBox();
                     string[] names = ["Low", "Medium", "High"];
                     for (int i = 0; i < BluetoothLatencies.Length; i++)
                         latency.Items.Add(ComboItem(BluetoothLatencies[i], $"{names[i]} ({BluetoothLatencies[i]} ms)"));
@@ -138,7 +138,7 @@ sealed partial class WiimController
                     if (s.StandbySource is { } current && !sources.Contains(current)) sources.Insert(0, current);
                     if (sources.Count > 0)
                     {
-                        var combo = new ComboBox { Width = 260 };
+                        var combo = new FitComboBox();
                         combo.Items.Add(ComboItem(string.Empty, "Keep current (default)"));
                         foreach (var source in sources) combo.Items.Add(ComboItem(source, window._owner.InputName(ip, source)));
                         combo.SelectedIndex = standbyOn && s.StandbySource is { } active ? sources.IndexOf(active) + 1 : 0;

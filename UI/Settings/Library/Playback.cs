@@ -135,7 +135,7 @@ sealed partial class WiimController
                 if (tracks.Count == 0 || !await ComputerCanPlayAsync(source.Server)) return false;
                 var queue = tracks.Take(MaxQueueTracks).Select(ToLocalTrack).ToList();
                 start = Math.Clamp(start, 0, queue.Count - 1);
-                if (!window._owner.PlayLocally(queue, start))
+                if (!window._owner.PlayLocally(queue, start, source.Server))
                 {
                     ResetStatus(status);
                     await Dialogs.MessageAsync(window, "Windows couldn't start the player on this computer.", window._scale);

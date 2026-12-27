@@ -101,6 +101,9 @@ sealed partial class WiimController
             BuildVuMeters();
             BuildAnalyzer();
             BuildAmbient();
+            BuildGallery();
+            BuildGlance();
+            BuildCoverflow();
             BuildSplit();
             BuildGatefold();
             BuildEasterEggs();
@@ -195,6 +198,7 @@ sealed partial class WiimController
             BuildBackdropMotion();
             _npBackdropLayer.Children.Add(_npBackdropGroup);
             _npBackdropLayer.Children.Add(_npBackdropOld);
+            _npBackdropLayer.ClipToBounds = true;
             _npBackdropLayer.CacheMode = new BitmapCache { RenderAtScale = BackdropCacheScale };
             _npOverlay.RowDefinitions = new RowDefinitions("*,Auto");
             Grid.SetRowSpan(_npBackdropLayer, 2);
@@ -203,8 +207,16 @@ sealed partial class WiimController
             _npOverlay.Children.Add(_npPixelScanlines);
             _npOverlay.Children.Add(_npNixieShade);
             _npStageFade.Children.Add(_npStageBox);
+            Grid.SetRowSpan(_npGallery, 2);
+            _npOverlay.Children.Add(_npGallery);
+            _npOverlay.Children.Add(_npGlance);
+            _npOverlay.Children.Add(_npCoverflow);
+            Grid.SetRowSpan(_seasonUnder, 2);
+            _npOverlay.Children.Add(_seasonUnder);
             _npOverlay.Children.Add(_npStageFade);
             _npOverlay.Children.Add(_snowLayer);
+            Grid.SetRowSpan(_seasonOverlay, 2);
+            _npOverlay.Children.Add(_seasonOverlay);
             _npOverlay.Children.Add(_npAmbient);
             _npOverlay.Children.Add(_npSplit);
             _npOverlay.Children.Add(BuildLyricsPanel());

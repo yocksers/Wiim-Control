@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
 
@@ -75,6 +76,27 @@ static class Dialogs
         return ShowAsync(window, owner, () => true);
     }
 
+    public static Task GuideAsync(Window? owner, string title, IReadOnlyList<string> steps, double scale = 1)
+    {
+        var ok = DialogButton("OK", accent: true);
+        ok.IsDefault = true;
+        ok.IsCancel = true;
+        var list = new StackPanel { Spacing = 10, MaxWidth = 460 };
+        list.Children.Add(new TextBlock { Text = title, FontWeight = FontWeight.SemiBold, FontSize = 16, TextWrapping = TextWrapping.Wrap, MaxWidth = 460, Margin = new Thickness(0, 0, 0, 4) });
+        for (int i = 0; i < steps.Count; i++)
+        {
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
+            row.Children.Add(new TextBlock { Text = (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture) + ".", FontWeight = FontWeight.SemiBold, Width = 22 });
+            var text = new TextBlock { Text = steps[i], TextWrapping = TextWrapping.Wrap };
+            Grid.SetColumn(text, 1);
+            row.Children.Add(text);
+            list.Children.Add(row);
+        }
+        var window = NewDialog(scale, new StackPanel { Children = { list, ButtonRow(ok) } });
+        ok.Click += (_, _) => window.Close();
+        return ShowAsync(window, owner, () => true);
+    }
+
     public static Task<int> ButtonsAsync(Window? owner, string message, double scale, params string[] buttons)
     {
         int answer = -1;
@@ -114,6 +136,50 @@ static class Dialogs
         yes.Click += (_, _) => { answer = true; window.Close(); };
         no.Click += (_, _) => window.Close();
         return ShowAsync(window, owner, () => answer);
+    }
+
+    public static Task<bool> LinuxSetupAsync(Window? owner, IReadOnlyList<LinuxProblem> problems, double scale = 1)
+    {
+        bool dismiss = false;
+        var ok = DialogButton("OK", accent: true);
+        var never = DialogButton("Don't show again");
+        ok.IsDefault = true;
+        ok.IsCancel = true;
+        var list = new StackPanel { Spacing = 16, MaxWidth = 520 };
+        list.Children.Add(new TextBlock { Text = "Some parts of Wiim Control need a little setup on this computer.", TextWrapping = TextWrapping.Wrap, MaxWidth = 520 });
+        Window? window = null;
+        foreach (var problem in problems)
+        {
+            var part = new StackPanel { Spacing = 6 };
+            part.Children.Add(new TextBlock { Text = problem.Title, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, MaxWidth = 520 });
+            part.Children.Add(new TextBlock { Text = problem.Detail, TextWrapping = TextWrapping.Wrap, MaxWidth = 520, Classes = { "muted" } });
+            if (problem.Command.Length > 0)
+            {
+                var command = new TextBox
+                {
+                    Text = problem.Command, IsReadOnly = true, FontFamily = new FontFamily("DejaVu Sans Mono, Liberation Mono, Cascadia Mono, Consolas, monospace"),
+                    TextWrapping = TextWrapping.Wrap, VerticalContentAlignment = VerticalAlignment.Center
+                };
+                var copy = DialogButton("Copy command");
+                copy.Margin = new Thickness(8, 0, 0, 0);
+                copy.Click += async (_, _) =>
+                {
+                    if (window == null || TopLevel.GetTopLevel(window)?.Clipboard is not { } clipboard) return;
+                    await clipboard.SetTextAsync(problem.Command);
+                    copy.Content = "Copied";
+                };
+                var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+                Grid.SetColumn(copy, 1);
+                row.Children.Add(command);
+                row.Children.Add(copy);
+                part.Children.Add(row);
+            }
+            list.Children.Add(part);
+        }
+        window = NewDialog(scale, new StackPanel { Children = { list, ButtonRow(never, ok) } });
+        ok.Click += (_, _) => window.Close();
+        never.Click += (_, _) => { dismiss = true; window.Close(); };
+        return ShowAsync(window, owner, () => dismiss);
     }
 
     public static Task<string?> PromptAsync(Window? owner, string message, string initialText = "", double scale = 1)

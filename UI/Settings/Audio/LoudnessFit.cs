@@ -12,8 +12,8 @@ sealed partial class WiimController
     {
         private sealed partial class LoudnessPage
         {
-            private const int FitBands = 8;
             private const int FitSlots = 10;
+            private readonly TextBlock _fitLegend = new() { Classes = { "muted" }, TextWrapping = TextWrapping.Wrap };
 
             private sealed record FitPlan(string Ip, bool RoomFit, string Source, string Profile, bool Split, Dictionary<int, PeqBand[]> Channels);
 
@@ -27,24 +27,60 @@ sealed partial class WiimController
             private readonly TextBlock _fitTable = new() { FontFamily = new FontFamily("Consolas, Menlo, monospace"), TextWrapping = TextWrapping.Wrap };
             private FitPlan? _fitPlan;
 
-            private Border BuildFitCard()
+            private Control BuildFitPanel()
+            {
+                var body = new StackPanel { IsVisible = false, Margin = new Thickness(0, 4, 0, 0) };
+                var chevron = new PathIcon { Data = Icons.ChevronDown, Width = 12, Height = 12, VerticalAlignment = VerticalAlignment.Center };
+                var header = new Button
+                {
+                    Padding = new Thickness(0, 6), Background = Brushes.Transparent, BorderThickness = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Left,
+                    Content = new StackPanel
+                    {
+                        Orientation = Orientation.Horizontal, Spacing = 8,
+                        Children = { new TextBlock { Text = "Free bands for Dynamic-EQ", FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center }, chevron }
+                    }
+                };
+                header.Click += (_, _) =>
+                {
+                    body.IsVisible = !body.IsVisible;
+                    chevron.Data = body.IsVisible ? Icons.ChevronUp : Icons.ChevronDown;
+                };
+                body.Children.Add(BuildFitContent());
+                return new StackPanel { Margin = new Thickness(0, 10, 0, 0), Children = { header, body } };
+            }
+
+            private Control BuildFitContent()
             {
                 _fitCalculate.Click += async (_, _) => await CalculateFitAsync();
                 _fitApply.Click += async (_, _) => await ApplyFitAsync();
                 _fitDiscard.Click += (_, _) => ClearFit("Discarded. Nothing was changed on the device.");
-                ToolTip.SetTip(_fitCalculate, "Calculate an 8-band version of the EQ chosen above and show it before anything changes");
-                ToolTip.SetTip(_fitApply, "Write the 8-band version to the device");
+                ShowFitTexts(deep: false);
                 _fitPreview.Children.Add(_fitGraph);
-                _fitPreview.Children.Add(Muted("Dashed: your current EQ. Solid: the 8-band version."));
+                _fitPreview.Children.Add(_fitLegend);
                 _fitPreview.Children.Add(_fitSummary);
                 _fitPreview.Children.Add(_fitTable);
                 _fitPreview.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _fitApply, _fitDiscard } });
-                return Card("Free two bands for Dynamic-EQ",
-                    Muted("Calculates a version of the EQ chosen above (PEQ for the input that's playing, or RoomFit) that uses 8 bands instead of 9 or 10, " +
-                          "so the two bands Dynamic-EQ uses are free and none of your correction is lost while Dynamic-EQ is on. You see a preview first; " +
-                          "nothing changes on the device until you press Apply."),
-                    new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0), Children = { _fitCalculate } },
-                    _fitStatus, _fitPreview);
+                return new StackPanel
+                {
+                    Children =
+                    {
+                        Muted("Calculates a version of the EQ chosen above (PEQ for the input that's playing, or RoomFit) with fewer bands, " +
+                              "so the bands Dynamic-EQ uses are free and none of your correction is lost while Dynamic-EQ is on. You see a preview first; " +
+                              "nothing changes on the device until you press Apply."),
+                        new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0), Children = { _fitCalculate } },
+                        _fitStatus, _fitPreview
+                    }
+                };
+            }
+
+            private static int FitBandsFor(bool deep) => FitSlots - (deep ? 3 : 2);
+
+            private void ShowFitTexts(bool deep)
+            {
+                int bands = FitBandsFor(deep);
+                ToolTip.SetTip(_fitCalculate, $"Calculate a {bands}-band version of the EQ chosen above and show it before anything changes");
+                ToolTip.SetTip(_fitApply, $"Write the {bands}-band version to the device");
+                _fitLegend.Text = $"Dashed: your current EQ. Solid: the {bands}-band version.";
             }
 
             private void ClearFit(string status = "")
@@ -84,7 +120,11 @@ sealed partial class WiimController
                     return;
                 }
                 bool roomFit = settings.UseRoomFit;
-                int[] free = [(roomFit ? settings.RoomFitBass : settings.BassBand) - 1, (roomFit ? settings.RoomFitTreble : settings.TrebleBand) - 1];
+                int[] free = settings.DeepBass
+                    ? [(roomFit ? settings.RoomFitBass : settings.BassBand) - 1, (roomFit ? settings.RoomFitTreble : settings.TrebleBand) - 1,
+                        (roomFit ? settings.RoomFitDeep : settings.DeepBand) - 1]
+                    : [(roomFit ? settings.RoomFitBass : settings.BassBand) - 1, (roomFit ? settings.RoomFitTreble : settings.TrebleBand) - 1];
+                int fitBands = FitBandsFor(settings.DeepBass);
                 ClearFit("Reading the EQ…");
                 _fitCalculate.IsEnabled = false;
                 try
@@ -132,12 +172,12 @@ sealed partial class WiimController
                         ClearFit("The device sent fewer bands than expected.");
                         return;
                     }
-                    _fitStatus.Text = $"Calculating an 8-band version of {what}…";
-                    var fits = await Task.Run(() => channels.ToDictionary(c => c.Key, c => PeqCompress.Fit(c.Value, FitBands)));
+                    _fitStatus.Text = $"Calculating a {fitBands}-band version of {what}…";
+                    var fits = await Task.Run(() => channels.ToDictionary(c => c.Key, c => PeqCompress.Fit(c.Value, fitBands)));
                     if (Ip != ip) return;
                     if (fits.Values.Any(f => f == null))
                     {
-                        ClearFit("These filters can't be combined into 8 bands. Only peak filters can be merged.");
+                        ClearFit($"These filters can't be combined into {fitBands} bands. Only peak filters can be merged.");
                         return;
                     }
                     var placed = channels.ToDictionary(c => c.Key, c => PlaceFit(c.Value, fits[c.Key]!, free));
@@ -148,9 +188,12 @@ sealed partial class WiimController
                     _fitGraph.ResetZoom();
                     string Errors(PeqFit fit) => string.Create(CultureInfo.InvariantCulture,
                         $"largest difference {fit.MaxError:0.0#} dB (at {FormatHz(fit.MaxErrorAt)}), average {fit.AverageError:0.0#} dB");
+                    string freed = free.Length == 3
+                        ? $"Bands {free[0] + 1}, {free[1] + 1} and {free[2] + 1} become free."
+                        : $"Bands {free[0] + 1} and {free[1] + 1} become free.";
                     _fitSummary.Text = split
-                        ? $"{what}: left {Errors(fits[1]!)}; right {Errors(fits[2]!)}. Bands {free[0] + 1} and {free[1] + 1} become free."
-                        : $"{what}: {Errors(fits[0]!)}. Bands {free[0] + 1} and {free[1] + 1} become free.";
+                        ? $"{what}: left {Errors(fits[1]!)}; right {Errors(fits[2]!)}. {freed}"
+                        : $"{what}: {Errors(fits[0]!)}. {freed}";
                     _fitTable.Text = string.Join("\n", placed.Select(c =>
                         (split ? (c.Key == 1 ? "Left\n" : "Right\n") : string.Empty) +
                         string.Join("\n", c.Value.Select((band, i) => FitLine(i + 1, band)))));

@@ -21,8 +21,8 @@ sealed partial class WiimController
             private readonly Dictionary<int, LibraryPlace> _libraryPlaces = new();
             private readonly Dictionary<string, Border> _libraryRowsById = new();
 
-            private readonly ComboBox _cboLibraryServer = new() { Width = 220, PlaceholderText = "No music server" };
-            private readonly ComboBox _cboLibraryAmp = new() { Width = 200 };
+            private readonly ComboBox _cboLibraryServer = new FitComboBox { PlaceholderText = "No music server" };
+            private readonly ComboBox _cboLibraryAmp = new FitComboBox();
             private readonly TextBlock _lblLibraryStatus = Subtitle();
             private readonly WrapPanel _libraryCrumbs = new() { VerticalAlignment = VerticalAlignment.Center };
             private readonly StackPanel _libraryRows = new();
@@ -34,7 +34,7 @@ sealed partial class WiimController
             private (string Key, Task<List<MediaEntry>?> Search)? _librarySearch;
             private int _librarySearchCheck;
             private readonly List<(string Id, string Title)> _libraryPath = [];
-            private readonly List<Bitmap> _libraryBitmaps = [];
+            private readonly List<string> _libraryThumbnails = [];
             private readonly Dictionary<string, Task<Bitmap?>> _libraryArt = new();
             private List<MediaEntry> _libraryEntries = [];
             private int _libraryTotal;
@@ -122,7 +122,7 @@ sealed partial class WiimController
                 var actions = new StackPanel
                 {
                     Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center,
-                    Children = { _cboLibraryView, _cboLibrarySort, _btnLibraryPlayAll, refresh }
+                    Children = { _cboLibraryView, _cboLibrarySort, _btnLibraryPlayAll, BuildLibraryPinButton(), refresh }
                 };
                 Grid.SetColumn(actions, 1);
                 top.Children.Add(actions);
@@ -137,13 +137,16 @@ sealed partial class WiimController
                 };
                 _librarySearchRow.Children.Add(_txtLibrarySearch);
                 _librarySearchRow.Children.Add(btnSearch);
-                var body = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto") };
+                var body = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,Auto,*,Auto") };
                 body.Children.Add(_librarySearchRow);
-                Grid.SetRow(top, 1);
+                Grid.SetRow(_libraryPinRow, 1);
+                body.Children.Add(_libraryPinRow);
+                Grid.SetRow(top, 2);
                 body.Children.Add(top);
-                Grid.SetRow(_libraryScroll, 2);
+                Grid.SetRow(_libraryScroll, 3);
                 body.Children.Add(_libraryScroll);
-                window.HostLibraryPlayer(body, 3);
+                window.HostLibraryPlayer(body, 4);
+                UpdateLibraryPins();
 
                 HookRoonStatus();
                 var page = window.Page("Browse", _lblLibraryStatus, [window.AppFullScreenButton(), window.IdleBigPlayerButton(), btnFind, btnAddShare, _btnRemoveShare, _btnUsbDrive], body,
@@ -151,7 +154,7 @@ sealed partial class WiimController
                 page.PropertyChanged += async (_, e) =>
                 {
                     if (e.Property != IsVisibleProperty || !page.IsVisible) return;
-                    window.HostLibraryPlayer(body, 3);
+                    window.HostLibraryPlayer(body, 4);
                     window.ShowLibraryPlayer(AmpOf(_cboLibraryAmp), OnComputer);
                     _ = window.RefreshDeviceStatusesAsync();
                     if (!_librarySearched) await FindLibraryServersAsync(force: false);
@@ -227,7 +230,9 @@ sealed partial class WiimController
                 await OpenLibraryRootAsync(server);
             }
 
-            private async Task OpenLibraryRootAsync(MediaServer server)
+            private Task OpenLibraryRootAsync(MediaServer server) => OpenLibraryPathAsync(server, [("0", server.Name)]);
+
+            private async Task OpenLibraryPathAsync(MediaServer server, List<(string Id, string Title)> path)
             {
                 if (server.UsbPending)
                 {
@@ -240,7 +245,7 @@ sealed partial class WiimController
                 _librarySorted.Clear();
                 _libraryPath.Clear();
                 _libraryPlaces.Clear();
-                _libraryPath.Add(("0", server.Name));
+                _libraryPath.AddRange(path);
                 await LoadLibraryFolderAsync();
             }
 

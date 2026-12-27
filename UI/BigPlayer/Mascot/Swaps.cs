@@ -129,15 +129,17 @@ sealed partial class WiimController
 
             BuildRival();
             BuildMini();
+            Control[] added = [.. BuildCarriers(), .. BuildBlast(), _glyphMiniLaugh, .. PeelProps(), .. BuildBand(), .. BuildPrank(), .. BuildEggHunt()];
 
             _mascotFxBack.Children.Add(_slotsFrame);
             foreach (var (reel, _) in _reels) _mascotFx.Children.Add(reel);
             foreach (var prop in new Control[] { _shutter, _shutterBox, _shutterCord, _paperBall, _bin, _slotsSign, _slotsLever, _slotsKnob, _rival, _mini, _stampede, _glyphCurseMain, _glyphCurseRival })
                 _mascotFx.Children.Add(prop);
+            foreach (var prop in added) _mascotFx.Children.Add(prop);
             _swapProps =
             [
                 _shutter, _shutterBox, _shutterCord, _paperBall, _bin, _slotsFrame, _slotsSign, _slotsLever, _slotsKnob, _rival, _mini, _stampede, _glyphCurseMain, _glyphCurseRival,
-                .. _reels.Select(r => (Control)r.Reel)
+                .. _reels.Select(r => (Control)r.Reel), .. added, _prankMark
             ];
         }
 

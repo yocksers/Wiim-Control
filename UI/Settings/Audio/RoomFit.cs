@@ -13,8 +13,8 @@ sealed partial class WiimController
         {
             private readonly Button _btnRoomFitDelete = Pill("Delete");
             private readonly ToggleSwitch _chkRoomFit = new() { VerticalAlignment = VerticalAlignment.Center };
-            private readonly ComboBox _cboRoomFit = new() { Width = 240, PlaceholderText = "No profile selected" };
-            private readonly ComboBox _cboRoomFitAmp = new() { Width = DevicePickerWidth };
+            private readonly ComboBox _cboRoomFit = new FitComboBox { PlaceholderText = "No profile selected" };
+            private readonly ComboBox _cboRoomFitAmp = new FitComboBox();
             private readonly TextBlock _lblRoomFitStatus = Subtitle();
             private readonly Border _roomFitCard = new() { IsVisible = false };
             private readonly Border _roomFitMissing = new() { IsVisible = false };

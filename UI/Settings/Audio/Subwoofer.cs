@@ -8,7 +8,7 @@ sealed partial class WiimController
     {
         private sealed partial class SubwooferPage(SettingsWindow window)
         {
-            private readonly ComboBox _cboSubAmp = new() { Width = DevicePickerWidth };
+            private readonly ComboBox _cboSubAmp = new FitComboBox();
             private readonly TextBlock _lblSubStatus = Subtitle();
             private readonly StackPanel _subRows = new();
             private readonly SemaphoreSlim _subGate = new(1, 1);
@@ -206,7 +206,7 @@ sealed partial class WiimController
                 var toggle = SubToggle("High-pass filter", filter.Enabled, on => window._owner.SetHighPassEnabledAsync(ip, on));
                 const int Custom = -1;
                 bool preset = HighPassFrequencies.Contains(filter.Frequency);
-                var frequency = new ComboBox { Width = FieldWidth };
+                var frequency = new FitComboBox();
                 foreach (int hz in HighPassFrequencies) frequency.Items.Add(ComboItem(hz, $"{hz} Hz"));
                 frequency.Items.Add(ComboItem(Custom, "Custom"));
                 frequency.SelectedItem = frequency.Items.OfType<ComboBoxItem>().First(i => i.Tag is int hz && hz == (preset ? filter.Frequency : Custom));

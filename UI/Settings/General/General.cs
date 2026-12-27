@@ -171,7 +171,7 @@ sealed partial class WiimController
                         CommandList()));
                 }
 
-                var scale = new ComboBox { Width = FieldWidth };
+                var scale = new FitComboBox();
                 foreach (int percent in new[] { 80, 90, 100, 110, 125, 150, 175, 200 }) scale.Items.Add(ComboItem(percent, $"{percent}%"));
                 var current = scale.Items.OfType<ComboBoxItem>().FirstOrDefault(i => i.Tag is int p && p == window._owner._uiScalePercent);
                 if (current == null)

@@ -14,7 +14,7 @@ sealed partial class WiimController
     {
         private sealed partial class RecentPage(SettingsWindow window)
         {
-            private readonly ComboBox _cboRecentAmp = new() { Width = 200 };
+            private readonly ComboBox _cboRecentAmp = new FitComboBox();
             private readonly TextBlock _lblRecentStatus = Subtitle();
             private readonly StackPanel _recentRows = new();
             private readonly List<Bitmap> _recentBitmaps = [];

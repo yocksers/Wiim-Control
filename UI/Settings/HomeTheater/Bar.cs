@@ -10,7 +10,7 @@ sealed partial class WiimController
     {
         private sealed class BarHomeTheaterPage(SettingsWindow window)
         {
-            private readonly ComboBox _cboBar = new() { Width = 240 };
+            private readonly ComboBox _cboBar = new FitComboBox();
             private readonly TextBlock _status = new() { Classes = { "muted" } };
             private readonly StackPanel _body = new();
             private bool _busy;
@@ -126,7 +126,7 @@ sealed partial class WiimController
                 string? heightBoth = Member(HeightBothChannel);
                 ComboBox Picker(string? selected)
                 {
-                    var combo = new ComboBox { Width = FieldWidth };
+                    var combo = new FitComboBox();
                     combo.Items.Add(ComboItem(string.Empty, "None"));
                     foreach (var d in others) combo.Items.Add(ComboItem(d.Uuid, d.Name));
                     int index = others.FindIndex(d => SameUuid(d.Uuid, selected ?? string.Empty));
@@ -152,7 +152,7 @@ sealed partial class WiimController
 
                 if (state.NetworkType is { } networkType && state.Members.Count > 0)
                 {
-                    var connection = new ComboBox { Width = FieldWidth };
+                    var connection = new FitComboBox();
                     connection.Items.Add(ComboItem(0, "Through your router"));
                     connection.Items.Add(ComboItem(1, "Directly to WiiM Bar"));
                     connection.SelectedIndex = networkType == 1 ? 1 : 0;

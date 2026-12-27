@@ -25,7 +25,7 @@ sealed partial class WiimController
                 [("all", "All"), ("track", "Tracks"), ("artist", "Artists"), ("album", "Albums"), ("playlist", "Playlists")];
 
             private readonly TextBlock _status = Subtitle();
-            private readonly ComboBox _cboAmp = new() { Width = 200 };
+            private readonly ComboBox _cboAmp = new FitComboBox();
             private readonly TextBox _clientId = new() { PlaceholderText = "Paste your Client ID here", Width = 340 };
             private readonly Button _link = Pill("Link TIDAL account", accent: true);
             private readonly StackPanel _steps = new();

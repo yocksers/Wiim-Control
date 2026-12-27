@@ -52,7 +52,7 @@ for ARCH in arm64 x64; do
 
   if command -v codesign >/dev/null 2>&1; then
     if [ -n "${MACOS_SIGNING_IDENTITY:-}" ]; then
-      codesign --force --deep --options runtime --timestamp --sign "$MACOS_SIGNING_IDENTITY" "$APP"
+      codesign --force --deep --options runtime --timestamp --entitlements "$SRC/installer/macos/entitlements.plist" --sign "$MACOS_SIGNING_IDENTITY" "$APP"
     else
       codesign --force --deep --sign - "$APP"
     fi

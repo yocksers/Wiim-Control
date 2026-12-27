@@ -27,6 +27,8 @@ sealed partial class WiimController
 
         private static bool OwnText(NowPlayingStyle style) => style is NowPlayingStyle.Polaroid or NowPlayingStyle.Pixel or NowPlayingStyle.Nixie;
 
+        private static bool TextOnPanel(NowPlayingStyle style) => style is NowPlayingStyle.Gallery or NowPlayingStyle.Glance;
+
         private static string ControlsStyleName(NowPlayingControlsStyle style) => $"Style {(int)style + 1}";
 
         private Task SetControlsUnder(bool under)
@@ -79,6 +81,7 @@ sealed partial class WiimController
             ApplyNixieControls();
             bool controlsUnder = movable && _owner.NowPlayingControlsUnder, textUnder = movable && _owner.NowPlayingTextUnder;
             _npUnder.IsVisible = controls && controlsUnder || text && textUnder;
+            _npGalleryCard.IsVisible = _npGlanceControls.IsVisible = controls || text;
             if (_npControlCard != null)
                 _npControlCard.IsVisible = style is not (NowPlayingStyle.StereoAnalyzer or NowPlayingStyle.VuMeters)
                     && (controls && !controlsUnder || text && !textUnder);
@@ -107,9 +110,13 @@ sealed partial class WiimController
             bool shown = NpControlsShown;
             ApplyNowPlayingPlayerBar();
             _npBigButtonBar.IsVisible = _npBigPrevious.IsVisible = _npBigNext.IsVisible = shown;
-            if (_npParts is { } parts) parts.ButtonBar.IsVisible = parts.VolumeRow.IsVisible = shown;
+            if (_npParts is { } parts) (parts.ButtonBar.IsVisible, parts.VolumeRow.IsVisible) = (shown, shown && _owner.NowPlayingVolumeBar);
             UpdateNowPlayingCards();
-            if (_npIp is { } ip && _npControls is { } controls && _statuses.ContainsKey(ip)) ApplyNowPlayingTo(ip, controls);
+            ApplyControlsTransparency();
+            ApplyBarColors();
+            if (_npIp is not { } ip || !_statuses.ContainsKey(ip)) return;
+            if (_npControls is { } controls) ApplyNowPlayingTo(ip, controls);
+            if (_npBarControls is { } bar) ApplyNowPlayingTo(ip, bar);
         }
 
         private readonly Grid _npInlineRow = new() { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
@@ -184,7 +191,6 @@ sealed partial class WiimController
                 slider.KnobSize = slim ? 10 : 14;
             }
 
-            if (_npControls is { } c) LayoutPositionRow(c.PositionRow, c.Position, c.Elapsed, c.Total, inline);
             Detach(_npInlineLoud);
             if (p.VolumeRow is Grid volumeRow && _npVolume is { } volume)
             {
@@ -206,18 +212,6 @@ sealed partial class WiimController
             bool inline = InlineControls;
             if (inline && icon.Data == Icons.Volume) icon.Data = Icons.VolumeLow;
             else if (!inline && icon.Data == Icons.VolumeLow) icon.Data = Icons.Volume;
-        }
-
-        private static void LayoutPositionRow(Grid row, Control slider, Control elapsed, Control total, bool inline)
-        {
-            row.RowDefinitions = new RowDefinitions(inline ? "Auto,Auto" : "Auto");
-            Grid.SetRow(slider, 0);
-            Grid.SetColumn(slider, inline ? 0 : 1);
-            Grid.SetColumnSpan(slider, inline ? 3 : 1);
-            Grid.SetRow(elapsed, inline ? 1 : 0);
-            Grid.SetRow(total, inline ? 1 : 0);
-            slider.Margin = inline ? new Thickness(0) : new Thickness(8, 0);
-            elapsed.Margin = total.Margin = inline ? new Thickness(0, 4, 0, 0) : new Thickness(0);
         }
     }
 }

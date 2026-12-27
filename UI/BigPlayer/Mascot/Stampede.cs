@@ -139,6 +139,7 @@ sealed partial class WiimController
         private void StartMascotStampede()
         {
             BuildStampedeCrowd();
+            _straggler.IsVisible = true;
             _mascotFromRight = false;
             _mascotRunFrom = MascotEnterStart;
             Canvas.SetLeft(_mascot, MascotEnterStart);

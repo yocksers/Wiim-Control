@@ -19,8 +19,8 @@ sealed partial class WiimController
             private static readonly TimeSpan TypingPause = TimeSpan.FromMilliseconds(450);
 
             private readonly TextBlock _status = Subtitle();
-            private readonly ComboBox _cboAmp = new() { Width = 200 };
-            private readonly ComboBox _cboServer = new() { Width = 200, IsVisible = false };
+            private readonly ComboBox _cboAmp = new FitComboBox();
+            private readonly ComboBox _cboServer = new FitComboBox { IsVisible = false };
             private readonly Button _btnAdd = Pill(string.Empty);
             private readonly Button _btnRemove = Pill(string.Empty);
             private readonly Button _btnSignIn = Pill(string.Empty, accent: true);
@@ -39,7 +39,7 @@ sealed partial class WiimController
             private readonly ScrollViewer _scroll = new() { Padding = new Thickness(12, 0, 12, 0), Margin = new Thickness(-12, 0, 0, 0) };
             private readonly DispatcherTimer _typing = new() { Interval = TypingPause };
             private readonly Stack<MusicItem?> _history = new();
-            private readonly List<Bitmap> _bitmaps = [];
+            private readonly List<string> _thumbnails = [];
             private Control? _page;
             private string _query = string.Empty;
             private List<MusicShelf>? _lastResults;
@@ -222,8 +222,8 @@ sealed partial class WiimController
             {
                 _version++;
                 _results.Children.Clear();
-                foreach (var bitmap in _bitmaps) bitmap.Dispose();
-                _bitmaps.Clear();
+                foreach (var key in _thumbnails) window._owner.LibraryThumbnails.Release(key);
+                _thumbnails.Clear();
                 _scroll.Offset = default;
             }
 

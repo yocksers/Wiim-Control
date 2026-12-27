@@ -29,10 +29,15 @@ sealed partial class WiimController
             NowPlayingStyle.Polaroid => "Polaroid board",
             NowPlayingStyle.Pixel => "Pixel art",
             NowPlayingStyle.Nixie => "Nixie tubes",
+            NowPlayingStyle.Gallery => "Gallery",
+            NowPlayingStyle.Glance => "Glance",
+            NowPlayingStyle.Coverflow => "Coverflow",
             _ => "Cover only"
         };
 
         private static bool IsAmbient(NowPlayingStyle style) => style == NowPlayingStyle.Ambient;
+
+        private static bool IsFullLayout(NowPlayingStyle style) => style is NowPlayingStyle.Gallery or NowPlayingStyle.Glance or NowPlayingStyle.Coverflow;
 
         private void ApplyNowPlayingStyle()
         {
@@ -49,8 +54,13 @@ sealed partial class WiimController
             bool split = IsSplit(style);
             _npAmbient.IsVisible = ambient;
             _npSplit.IsVisible = split;
-            _npStageBox.IsVisible = !ambient && !lyricsOnly && !split;
-            _npCoverCard.IsVisible = !ambient && !split && style != NowPlayingStyle.BigVinyl;
+            bool full = IsFullLayout(style);
+            _npGallery.IsVisible = IsGallery(style);
+            _npGlance.IsVisible = IsGlance(style);
+            _npCoverflow.IsVisible = IsCoverflow(style);
+            if (IsCoverflow(style)) ShowFlowCovers();
+            _npStageBox.IsVisible = !ambient && !lyricsOnly && !split && !full;
+            _npCoverCard.IsVisible = !ambient && !split && !full && style != NowPlayingStyle.BigVinyl;
             (_npStage.Width, _npStage.Height) = style switch
             {
                 NowPlayingStyle.Vinyl => (DiscLeft + DiscSize, StageCover),
@@ -93,6 +103,8 @@ sealed partial class WiimController
             ApplyPolaroidStyle(style);
             ApplyPixelStyle(style);
             ApplyNixieStyle(style);
+            ApplyGlance(IsGlance(style));
+            ApplyQueueState();
             ApplyCornerClock();
             QueueSettingsRefresh();
             ApplyNowPlayingControls();
@@ -157,7 +169,14 @@ sealed partial class WiimController
             if (_npControlPanel is not { } panel || _npControlCard is not { } card) return;
             var style = NpStyle;
             bool under = _owner.NowPlayingControlsUnder && CanPlaceControlsUnder(style);
-            Decorator host = style == NowPlayingStyle.Ambient ? _npAmbientControls : card;
+            Decorator host = style switch
+            {
+                NowPlayingStyle.Ambient => _npAmbientControls,
+                NowPlayingStyle.Gallery => _npGalleryCard,
+                NowPlayingStyle.Glance => _npGlanceControls,
+                NowPlayingStyle.Coverflow => _npCoverflowControls,
+                _ => card
+            };
             UpdateNowPlayingCards();
             PlaceUnderControls();
             if (panel.Parent == host) return;
@@ -213,7 +232,9 @@ sealed partial class WiimController
             _npCassetteReels?.Run(playing && style == NowPlayingStyle.Cassette && !_npSwap);
             _npCdSpin.Run(playing && style == NowPlayingStyle.Cd && !_npSwap);
             UpdateAmbientDrift(showing && IsAmbient(style));
-            UpdateBackdropMotion(showing && !IsAmbient(style) && !RenderInfo.OnCpu ? _owner.NowPlayingBackgroundMotion : BackgroundMotion.Off);
+            UpdateGalleryDrift(showing && IsGallery(style) && !RenderInfo.OnCpu && _owner.NowPlayingBackgroundMotion != BackgroundMotion.Off);
+            UpdateBackdropMotion(showing && !IsAmbient(style) && !IsGallery(style) && !RenderInfo.OnCpu ? _owner.NowPlayingBackgroundMotion : BackgroundMotion.Off);
+            UpdateFlowFlips(playing && IsCoverflow(style));
             UpdateMascotTimer();
             UpdateVuMeters();
             UpdateAnalyzer();
@@ -222,7 +243,7 @@ sealed partial class WiimController
 
         private void UpdateTapePacks()
         {
-            double progress = _npControls is { PositionRow.IsVisible: true } c ? (double)c.Position.Value / Math.Max(1, c.Position.Maximum) : 0.5;
+            double progress = NpTimed && _npControls is { } c ? (double)c.Position.Value / Math.Max(1, c.Position.Maximum) : 0.5;
             _npCassetteReels?.Wind(progress);
             UpdatePixelProgress();
             UpdateNixieProgress();

@@ -196,7 +196,7 @@ sealed partial class WiimController
         {
             if (!_npPixel.IsVisible || _npControls is not { } c || _npPixelSeeking) return;
             double maximum = c.Position.Maximum, value = c.Position.Value;
-            _npPixelProgress.IsVisible = NpControlsShown && c.PositionRow.IsVisible && maximum > 0;
+            _npPixelProgress.IsVisible = NpTimed && _owner.NowPlayingSeekBar && maximum > 0;
             int lit = maximum > 0 ? (int)Math.Round(PixelBlocks * Math.Clamp(value / maximum, 0, 1)) : 0;
             for (int i = 0; i < PixelBlocks; i++)
             {

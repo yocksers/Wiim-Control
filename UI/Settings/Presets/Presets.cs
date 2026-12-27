@@ -14,7 +14,7 @@ sealed partial class WiimController
     {
         private sealed partial class PresetsPage(SettingsWindow window)
         {
-            private readonly ComboBox _cboPresetAmp = new() { Width = DevicePickerWidth };
+            private readonly ComboBox _cboPresetAmp = new FitComboBox();
             private readonly TextBlock _lblPresetStatus = Subtitle();
             private readonly WrapPanel _presetTiles = new();
             private readonly List<Image> _presetImages = [];

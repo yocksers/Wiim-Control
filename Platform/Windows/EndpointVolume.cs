@@ -19,6 +19,11 @@ interface IAudioEndpointVolume
     [PreserveSig] int GetChannelVolumeLevelScalar(uint channel, out float level);
     [PreserveSig] int SetMute([MarshalAs(UnmanagedType.Bool)] bool mute, ref Guid eventContext);
     [PreserveSig] int GetMute([MarshalAs(UnmanagedType.Bool)] out bool mute);
+    [PreserveSig] int GetVolumeStepInfo(out uint step, out uint stepCount);
+    [PreserveSig] int VolumeStepUp(ref Guid eventContext);
+    [PreserveSig] int VolumeStepDown(ref Guid eventContext);
+    [PreserveSig] int QueryHardwareSupport(out uint mask);
+    [PreserveSig] int GetVolumeRange(out float minDb, out float maxDb, out float incrementDb);
 }
 
 [SupportedOSPlatform("windows")]
@@ -47,7 +52,11 @@ static class EndpointVolume
         return v.SetMute(muted, ref context) == 0;
     });
 
-    private static T? Use<T>(Func<IAudioEndpointVolume, T> action)
+    internal static double? InputBelowMaximum(string? deviceId) => Use<double?>(v =>
+        v.GetVolumeRange(out _, out float max, out _) == 0 && v.GetMasterVolumeLevel(out float level) == 0 ? Math.Max(0, max - level) : null,
+        deviceId, input: true);
+
+    private static T? Use<T>(Func<IAudioEndpointVolume, T> action, string? deviceId = null, bool input = false)
     {
         IMMDeviceEnumerator? enumerator = null;
         IMMDevice? device = null;
@@ -55,9 +64,11 @@ static class EndpointVolume
         try
         {
             enumerator = (IMMDeviceEnumerator)Activator.CreateInstance(Type.GetTypeFromCLSID(MMDeviceEnumeratorClass)!)!;
-            if (enumerator.GetDefaultAudioEndpoint(Render, Multimedia, out device) != 0 || device == null) return default;
+            bool found = deviceId is { Length: > 0 } wanted && enumerator.GetDevice(wanted, out device) == 0 && device != null;
+            if (!found && ((input ? enumerator.GetDefaultAudioEndpoint(1, 0, out device) : enumerator.GetDefaultAudioEndpoint(Render, Multimedia, out device)) != 0 ||
+                           device == null)) return default;
             var id = EndpointVolumeId;
-            if (device.Activate(ref id, ClassContextAll, IntPtr.Zero, out var volumeObject) != 0) return default;
+            if (device == null || device.Activate(ref id, ClassContextAll, IntPtr.Zero, out var volumeObject) != 0) return default;
             volume = (IAudioEndpointVolume)volumeObject;
             return action(volume);
         }

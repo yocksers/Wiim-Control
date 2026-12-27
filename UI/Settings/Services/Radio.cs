@@ -18,7 +18,7 @@ sealed partial class WiimController
             private const string RadioFavorites = "favorites", RadioLocal = "local", RadioPopular = "popular",
                 RadioParadise = "paradise", RadioCountries = "countries", RadioSearch = "search";
 
-            private readonly ComboBox _cboRadioAmp = new() { Width = 200 };
+            private readonly ComboBox _cboRadioAmp = new FitComboBox();
             private readonly TextBlock _lblRadioStatus = Subtitle();
             private readonly TextBlock _lblRadioResults = new() { Classes = { "heading" }, Margin = new Thickness(0, 0, 0, 8) };
             private readonly StackPanel _radioResults = new();

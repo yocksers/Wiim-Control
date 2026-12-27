@@ -56,7 +56,7 @@ static class ComputerOutputs
         return null;
     }
 
-    private static string? Pactl(params string[] arguments)
+    internal static string? Pactl(params string[] arguments)
     {
         var start = new ProcessStartInfo("pactl")
         {

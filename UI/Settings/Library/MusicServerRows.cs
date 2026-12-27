@@ -55,14 +55,14 @@ sealed partial class WiimController
 
             private async Task LoadArtAsync(string url, int width, Image image, PathIcon placeholder, int version)
             {
-                var bitmap = await window._owner.LoadThumbnailAsync(url, width, () => version == _version);
+                var (bitmap, key) = await window._owner.RentLibraryThumbnailAsync(url, width, () => version == _version);
                 if (bitmap == null) return;
                 if (version != _version)
                 {
-                    bitmap.Dispose();
+                    window._owner.LibraryThumbnails.Release(key);
                     return;
                 }
-                _bitmaps.Add(bitmap);
+                _thumbnails.Add(key);
                 image.Source = bitmap;
                 image.IsVisible = true;
                 placeholder.IsVisible = false;

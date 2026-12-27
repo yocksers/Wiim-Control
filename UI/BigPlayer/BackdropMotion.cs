@@ -13,7 +13,7 @@ sealed partial class WiimController
     {
         private const double FlowShare = 0.45;
         private const double BackdropCacheScale = 0.25;
-        private const int MotionPathPoints = 12;
+        private const int MotionPathPoints = 72;
         private readonly Image _npBackdropFlow = new() { Stretch = Stretch.UniformToFill, IsVisible = false, IsHitTestVisible = false };
         private readonly Panel _npBackdropGroup = new();
         private BackgroundMotion _npMotion;

@@ -22,7 +22,7 @@ sealed partial class WiimController
                 [("all", "All"), ("track", "Tracks"), ("artist", "Artists"), ("album", "Albums"), ("playlist", "Playlists")];
 
             private readonly TextBlock _status = Subtitle();
-            private readonly ComboBox _cboAmp = new() { Width = 200 };
+            private readonly ComboBox _cboAmp = new FitComboBox();
             private readonly Border _off = Card(null, Muted("Deezer is switched off. Switch it on in Services, under Wiim Control - Deezer."));
             private readonly Grid _browser = new() { RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto"), Margin = new Thickness(0, 16, 0, 0) };
             private readonly TextBox _search = new()

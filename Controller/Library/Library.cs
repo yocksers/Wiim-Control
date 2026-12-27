@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Xml.Linq;
 using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 
 namespace WiimControl;
 
@@ -56,7 +57,7 @@ sealed partial class WiimController
     }
 
     private string LibrarySourceName(MediaServer server) =>
-        server.IsShare ? ShareSourceName : server.IsEmbyJellyfin ? EmbyProductOf(server.Udn) : server.IsPlex ? "Plex" : "UPnPServer";
+        server.IsShare ? ShareSourceName : server.IsEmbyJellyfin ? EmbyProductOf(server.Udn) : "UPnPServer";
 
     private const string RadioSourceName = "CustomRadio";
 
@@ -74,6 +75,21 @@ sealed partial class WiimController
             ("QueueContext", context)).ConfigureAwait(false) != null;
         if (ok) _ = RadioDirectory.CountClickAsync(station.Uuid);
         return ok;
+    }
+
+    private const long LibraryThumbnailBytes = 50L * 1024 * 1024;
+    private static readonly TimeSpan LibraryThumbnailIdle = TimeSpan.FromMinutes(5);
+    internal readonly ThumbnailCache LibraryThumbnails = new(LibraryThumbnailBytes);
+    private DispatcherTimer? _libraryThumbnailTrim;
+
+    internal async Task<(Bitmap? Bitmap, string Key)> RentLibraryThumbnailAsync(string url, int width, Func<bool>? stillWanted = null)
+    {
+        _libraryThumbnailTrim ??= new DispatcherTimer(TimeSpan.FromMinutes(1), DispatcherPriority.Background,
+            (_, _) => LibraryThumbnails.DropUnusedIfIdle(LibraryThumbnailIdle));
+        string key = ThumbnailCache.Key(url, width);
+        if (LibraryThumbnails.Rent(key) is { } cached) return (cached, key);
+        var bitmap = await LoadThumbnailAsync(url, width, stillWanted);
+        return (bitmap == null ? null : LibraryThumbnails.Store(key, bitmap), key);
     }
 
     internal async Task<Bitmap?> LoadThumbnailAsync(string url, int width, Func<bool>? stillWanted = null)

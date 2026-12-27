@@ -20,6 +20,34 @@ interface IAudioClient
     [PreserveSig] int GetService(ref Guid iid, [MarshalAs(UnmanagedType.IUnknown)] out object service);
 }
 
+[ComImport, Guid("726778CD-F60A-4EDA-82DE-E47610CD78AA"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IAudioClient2
+{
+    [PreserveSig] int Initialize(int shareMode, int streamFlags, long bufferDuration, long periodicity, IntPtr format, IntPtr sessionGuid);
+    [PreserveSig] int GetBufferSize(out uint frames);
+    [PreserveSig] int GetStreamLatency(out long latency);
+    [PreserveSig] int GetCurrentPadding(out uint frames);
+    [PreserveSig] int IsFormatSupported(int shareMode, IntPtr format, out IntPtr closestMatch);
+    [PreserveSig] int GetMixFormat(out IntPtr format);
+    [PreserveSig] int GetDevicePeriod(out long defaultPeriod, out long minimumPeriod);
+    [PreserveSig] int Start();
+    [PreserveSig] int Stop();
+    [PreserveSig] int Reset();
+    [PreserveSig] int SetEventHandle(IntPtr handle);
+    [PreserveSig] int GetService(ref Guid iid, [MarshalAs(UnmanagedType.IUnknown)] out object service);
+    [PreserveSig] int IsOffloadCapable(int category, [MarshalAs(UnmanagedType.Bool)] out bool capable);
+    [PreserveSig] int SetClientProperties(ref AudioClientProperties properties);
+}
+
+[StructLayout(LayoutKind.Sequential)]
+struct AudioClientProperties
+{
+    public int Size;
+    public int IsOffload;
+    public int Category;
+    public int Options;
+}
+
 [ComImport, Guid("C8ADBD64-E71E-48A0-A4DE-185C395CD317"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 interface IAudioCaptureClient
 {
@@ -38,6 +66,7 @@ sealed class LoopbackCapture : IPcAudioCapture
     private const int SharedMode = 0;
     private const int LoopbackFlag = 0x00020000;
     private const long BufferDuration = 2_000_000;
+    private const int RawStream = 1;
     private const uint SilentFlag = 0x2;
     private const int PollMs = 10;
 
@@ -46,6 +75,7 @@ sealed class LoopbackCapture : IPcAudioCapture
     private volatile bool _stopping;
     private Exception? _startError;
     private readonly string? _deviceId;
+    private readonly bool _input;
 
     public int SampleRate { get; private set; }
     public const int Channels = 2;
@@ -55,10 +85,11 @@ sealed class LoopbackCapture : IPcAudioCapture
     public event Action<byte[]>? Pcm;
     public event Action? Stopped;
 
-    public LoopbackCapture(string? deviceId = null)
+    public LoopbackCapture(string? deviceId = null, bool input = false)
     {
         _deviceId = deviceId;
-        _thread = new Thread(Run) { IsBackground = true, Name = "PC sound capture" };
+        _input = input;
+        _thread = new Thread(Run) { IsBackground = true, Name = input ? "Microphone capture" : "PC sound capture" };
         _thread.SetApartmentState(ApartmentState.MTA);
         _thread.Start();
         _ready.Wait();
@@ -77,14 +108,19 @@ sealed class LoopbackCapture : IPcAudioCapture
         {
             enumerator = (IMMDeviceEnumerator)Activator.CreateInstance(Type.GetTypeFromCLSID(MMDeviceEnumeratorClass)!)!;
             if (_deviceId is not { Length: > 0 } id || enumerator.GetDevice(id, out device) != 0 || device == null)
-                Check(enumerator.GetDefaultAudioEndpoint(0, 1, out device));
+                Check(_input ? enumerator.GetDefaultAudioEndpoint(1, 0, out device) : enumerator.GetDefaultAudioEndpoint(0, 1, out device));
             var clientId = AudioClientId;
             Check(device!.Activate(ref clientId, 1, IntPtr.Zero, out var clientObject));
             client = (IAudioClient)clientObject;
+            if (_input && clientObject is IAudioClient2 raw)
+            {
+                var properties = new AudioClientProperties { Size = Marshal.SizeOf<AudioClientProperties>(), Options = RawStream };
+                raw.SetClientProperties(ref properties);
+            }
             Check(client.GetMixFormat(out format));
             var source = ReadFormat(format);
             SampleRate = source.Rate;
-            Check(client.Initialize(SharedMode, LoopbackFlag, BufferDuration, 0, format, IntPtr.Zero));
+            Check(client.Initialize(SharedMode, _input ? 0 : LoopbackFlag, BufferDuration, 0, format, IntPtr.Zero));
             var captureId = CaptureClientId;
             Check(client.GetService(ref captureId, out var captureObject));
             capture = (IAudioCaptureClient)captureObject;

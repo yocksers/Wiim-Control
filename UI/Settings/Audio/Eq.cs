@@ -17,11 +17,11 @@ sealed partial class WiimController
             private static readonly string[] EqBandParams =
                 ["band31hz", "band63hz", "band125hz", "band250hz", "band500hz", "band1khz", "band2khz", "band4khz", "band8khz", "band16khz"];
             private readonly ToggleSwitch _chkEqEnabled = new();
-            private readonly ComboBox _cboEqPreset = new() { Width = 240, PlaceholderText = "Custom (not saved)" };
+            private readonly ComboBox _cboEqPreset = new FitComboBox { PlaceholderText = "Custom (not saved)" };
             private readonly TextBlock _lblEqSource = Subtitle();
             private readonly WrapPanel _eqInputPills = new() { ItemSpacing = 8, LineSpacing = 8, Margin = new Thickness(0, 6, 0, 4) };
             private Control? _eqInputsRow;
-            private readonly ComboBox _cboEqAmp = new() { Width = DevicePickerWidth };
+            private readonly ComboBox _cboEqAmp = new FitComboBox();
             private readonly FitRow _eqPresetChips = new();
             private string? _eqInputChoice;
             private int _eqRefreshVersion;

@@ -15,7 +15,7 @@ sealed partial class WiimController
             private static readonly TimeSpan SettingCheckInterval = TimeSpan.FromMilliseconds(700);
 
             private readonly TextBlock _status = Subtitle();
-            private readonly ComboBox _cboAmp = new() { Width = 200 };
+            private readonly ComboBox _cboAmp = new FitComboBox();
             private readonly StackPanel _body = new() { Spacing = 16 };
             private int _version;
             private Border? _spotifyCard;
@@ -287,7 +287,7 @@ sealed partial class WiimController
             {
                 var choices = TidalQualities.ToList();
                 if (!choices.Any(c => c.Value == current)) choices.Add((current, current));
-                var box = new ComboBox { Width = 160 };
+                var box = new FitComboBox();
                 foreach (var (value, label) in choices) box.Items.Add(new ComboBoxItem { Content = label, Tag = value });
                 box.SelectedIndex = choices.FindIndex(c => c.Value == current);
                 string shown = current;

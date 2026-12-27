@@ -10,11 +10,11 @@ sealed partial class WiimController
 {
     private sealed partial class SettingsWindow
     {
-        private enum MascotState { Gone, Push, Dance, WalkOff, RushIn, PushOut, Enter, RunOff, React, Poke, Dizzy, Zip, ZipFall, FlipArt, Whoosh, Act, Stroll, Peek, Skate, Exit, Fly, Magic, Paint, Crate, Ufo, Claw, Sleeve, Jigsaw, Catapult, Held, Dropped, HighFive, Oops, SpinArt, Shutter, Crumple, Slots, Argue, Hinge }
+        private enum MascotState { Gone, Push, Dance, WalkOff, RushIn, PushOut, Enter, RunOff, React, Poke, Dizzy, Zip, ZipFall, FlipArt, Whoosh, Act, Stroll, Peek, Skate, Exit, Fly, Magic, Paint, Crate, Ufo, Claw, Sleeve, Jigsaw, Catapult, Held, Dropped, HighFive, Oops, SpinArt, Shutter, Crumple, Slots, Argue, Hinge, Carry, Blast, Peel, Tug }
 
-        private enum MascotVisit { Dance, Loud, Wave, Peekaboo, Polish, AirGuitar, Conductor, Paused, Selfie, Skateboard, Balloon, Superhero, Fishing, Climb, SkipRope, PaperPlane, Sweep, Karaoke, Juggling, Kite, Ironing, ShadowPuppets, Bump, Fireworks, Thief, Zoomies, Stampede, Decorate }
+        private enum MascotVisit { Dance, Loud, Wave, Peekaboo, Polish, AirGuitar, Conductor, Paused, Selfie, Skateboard, Balloon, Superhero, Fishing, Climb, SkipRope, PaperPlane, Sweep, Karaoke, Juggling, Kite, Ironing, ShadowPuppets, Bump, Fireworks, Thief, Zoomies, Stampede, Decorate, Chase, Band, Prank, EggHunt }
 
-        private enum MascotSwap { Push, Zip, Flip, Whoosh, Magic, Paint, Crate, Ufo, Claw, Sleeve, Jigsaw, Catapult, Oops, Spin, Shutter, Crumple, Slots, Argue, Hinge }
+        private enum MascotSwap { Push, Zip, Flip, Whoosh, Magic, Paint, Crate, Ufo, Claw, Sleeve, Jigsaw, Catapult, Oops, Spin, Shutter, Crumple, Slots, Argue, Hinge, Carry, Blast, Peel, Tug }
 
         private enum MascotMood { Normal, Loud, Quiet }
 
@@ -110,10 +110,10 @@ sealed partial class WiimController
         private bool MascotBusy => _mascotState is MascotState.Push or MascotState.RushIn or MascotState.PushOut or MascotState.Zip or MascotState.FlipArt or MascotState.Whoosh
                                        or MascotState.Magic or MascotState.Paint or MascotState.Crate or MascotState.Ufo or MascotState.Claw or MascotState.Sleeve
                                        or MascotState.Jigsaw or MascotState.Catapult or MascotState.Oops or MascotState.SpinArt or MascotState.Shutter
-                                       or MascotState.Crumple or MascotState.Slots or MascotState.Argue or MascotState.Hinge ||
+                                       or MascotState.Crumple or MascotState.Slots or MascotState.Argue or MascotState.Hinge or MascotState.Carry or MascotState.Blast or MascotState.Peel or MascotState.Tug ||
                                    _mascotState == MascotState.Enter && _mascotAfterEnter is MascotState.FlipArt or MascotState.Magic or MascotState.Paint or MascotState.Crate
                                        or MascotState.Ufo or MascotState.Claw or MascotState.Sleeve or MascotState.Jigsaw or MascotState.Catapult or MascotState.Oops
-                                       or MascotState.SpinArt or MascotState.Shutter or MascotState.Crumple or MascotState.Slots or MascotState.Argue;
+                                       or MascotState.SpinArt or MascotState.Shutter or MascotState.Crumple or MascotState.Slots or MascotState.Argue or MascotState.Peel;
 
         private double MascotSpot => _mascotFromRight ? MascotRightSpot : MascotDanceSpot;
 
@@ -132,7 +132,7 @@ sealed partial class WiimController
         private void PokeMascot()
         {
             if (_mascotState is not (MascotState.Dance or MascotState.WalkOff or MascotState.React or MascotState.Poke or MascotState.Act)) return;
-            if (_mascotState == MascotState.Act && _mascotVisit == MascotVisit.Thief) return;
+            if (_mascotState == MascotState.Act && _mascotVisit is MascotVisit.Thief or MascotVisit.Chase or MascotVisit.Band or MascotVisit.Prank or MascotVisit.EggHunt) return;
             var now = DateTime.UtcNow;
             _mascotPokes.RemoveAll(t => now - t > MascotPokeWindow);
             _mascotPokes.Add(now);
@@ -212,6 +212,22 @@ sealed partial class WiimController
             _mascotSwapped = true;
             _zipLayer.IsVisible = false;
             _npCoverCard.ClearValue(Canvas.TopProperty);
+            if (_mascotSwap == MascotSwap.Carry)
+            {
+                StartMascotCarry();
+                return;
+            }
+            if (_mascotSwap == MascotSwap.Blast)
+            {
+                StartMascotBlast();
+                return;
+            }
+            if (_mascotSwap == MascotSwap.Peel)
+            {
+                Canvas.SetLeft(_npCoverCard, MascotCoverLeft);
+                StartMascotEnter(MascotState.Peel, MascotRushSpeed);
+                return;
+            }
             if (_mascotSwap == MascotSwap.Whoosh)
             {
                 Canvas.SetLeft(_npCoverCard, MascotCoverLeft);
@@ -405,6 +421,7 @@ sealed partial class WiimController
                     if (p >= 1)
                     {
                         if (_npBackdropOld.Source != null || _npCoverOld.Source != null) FinishMascotSwap();
+                        _mascotAngry = false;
                         SetMascotState(MascotState.Dance);
                     }
                     break;
@@ -459,6 +476,7 @@ sealed partial class WiimController
                             _zipLayer.Opacity = 1;
                             SetMascotState(MascotState.Zip);
                         }
+                        else if (_mascotSwap == MascotSwap.Tug) StartMascotTug();
                         else StartMascotPush();
                     }
                     break;
@@ -560,6 +578,18 @@ sealed partial class WiimController
                     break;
                 case MascotState.Hinge:
                     top = MascotOffsetTop() + StepMascotHinge(s);
+                    break;
+                case MascotState.Carry:
+                    top = MascotOffsetTop() + StepMascotCarry(s);
+                    break;
+                case MascotState.Blast:
+                    top = MascotOffsetTop() + StepMascotBlast(s);
+                    break;
+                case MascotState.Peel:
+                    top = MascotOffsetTop() + StepMascotPeel(s);
+                    break;
+                case MascotState.Tug:
+                    top = MascotOffsetTop() + StepMascotTug(s);
                     break;
                 case MascotState.Held:
                     top = StepMascotHeld(s);

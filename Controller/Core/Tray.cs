@@ -212,6 +212,7 @@ sealed partial class WiimController
             {
                 if (_settingsWindow != window) return;
                 _settingsWindow = null;
+                LibraryThumbnails.Clear();
                 UpdateNowPlayingInterval();
             };
             _settingsWindow = window;

@@ -341,6 +341,13 @@ sealed partial class WiimController
             : string.Create(CultureInfo.InvariantCulture,
                 $"{s.Url}/photo/:/transcode?width={PlexArtSize}&height={PlexArtSize}&minSize=1&upscale=1&url={Uri.EscapeDataString(thumb)}&X-Plex-Token={Uri.EscapeDataString(s.Token)}");
 
+    internal const string PlexSourceName = "Plex";
+
+    private bool IsPlexTrack(string trackUri) => _plexServers.ToList().Any(s => IsPlexPart(trackUri, s.Url));
+
+    internal static bool IsPlexPart(string trackUri, string serverUrl) =>
+        ServerPathOf(trackUri, serverUrl) is { } rest && rest.StartsWith("/library/parts/", StringComparison.OrdinalIgnoreCase);
+
     private string LibraryFormatOf(string trackUri) => EmbyFormatOf(trackUri) is { Length: > 0 } format ? format : PlexFormatOf(trackUri);
 
     private string PlexFormatOf(string trackUri)

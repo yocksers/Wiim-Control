@@ -21,6 +21,7 @@ sealed class PeqGraph : Control
     private static readonly IPen BandPen = new Pen(Palette.AccentHover, 1.5);
     private static readonly IPen PointPen = new Pen(Palette.TextMuted, 1.5);
     private static readonly IPen ComparePen = new Pen(Palette.AccentText, 2, new DashStyle([3, 2], 0));
+    private static readonly IBrush LimitBrush = new SolidColorBrush(Color.FromArgb(40, 0, 0, 0));
 
     private PeqBand[] _bands = [];
     private int _selected = -1;
@@ -117,11 +118,49 @@ sealed class PeqGraph : Control
             }
     }
 
-    private static double YOf(double db, Rect plot) =>
-        plot.Top + (MaxGain - Math.Clamp(db, MinGain - 1, MaxGain + 1)) / (MaxGain - MinGain) * plot.Height;
+    private double _range = MaxGain;
 
-    private static double GainAt(double y, Rect plot) =>
-        MaxGain - (y - plot.Top) / plot.Height * (MaxGain - MinGain);
+    public double Range
+    {
+        get => _range;
+        set { _range = Math.Max(6, value); InvalidateVisual(); }
+    }
+
+    private IReadOnlyList<(double Frequency, double Db)>? _target;
+
+    public IReadOnlyList<(double Frequency, double Db)>? TargetCurve
+    {
+        get => _target;
+        set { _target = value; InvalidateVisual(); }
+    }
+
+    private double _lowLimit;
+
+    public double LowLimit
+    {
+        get => _lowLimit;
+        set { _lowLimit = value; InvalidateVisual(); }
+    }
+
+    private double YOf(double db, Rect plot) =>
+        plot.Top + (_range - Math.Clamp(db, -_range - 1, _range + 1)) / (2 * _range) * plot.Height;
+
+    private double GainAt(double y, Rect plot) =>
+        _range - (y - plot.Top) / plot.Height * (2 * _range);
+
+    private static double TargetAt(IReadOnlyList<(double Frequency, double Db)> target, double frequency)
+    {
+        if (frequency <= target[0].Frequency) return target[0].Db;
+        if (frequency >= target[^1].Frequency) return target[^1].Db;
+        for (int i = 1; i < target.Count; i++)
+        {
+            if (frequency > target[i].Frequency) continue;
+            var (f0, d0) = target[i - 1];
+            var (f1, d1) = target[i];
+            return d0 + (d1 - d0) * Math.Log(frequency / f0) / Math.Log(f1 / f0);
+        }
+        return target[^1].Db;
+    }
 
     public static bool IsPassFilter(PeqFilter filter) => filter is PeqFilter.LowPass or PeqFilter.HighPass;
 
@@ -212,7 +251,10 @@ sealed class PeqGraph : Control
             var label = Label(FrequencyLabel(f), Palette.TextMuted);
             context.DrawText(label, new Point(Math.Min(x - label.Width / 2, Bounds.Width - label.Width - 2), plot.Bottom + 6));
         }
-        foreach (var db in new double[] { -12, -6, 0, 6, 12 })
+        if (_lowLimit > 0 && Visible(_lowLimit))
+            context.FillRectangle(LimitBrush, new Rect(plot.Left, plot.Top, Math.Max(0, XOf(_lowLimit, plot) - plot.Left), plot.Height));
+        double step = _range > 12 ? 12 : 6;
+        foreach (var db in Enumerable.Range(-(int)(_range / step), 2 * (int)(_range / step) + 1).Select(i => i * step))
         {
             double y = YOf(db, plot);
             context.DrawLine(db == 0 ? ZeroPen : GridPen, new Point(plot.Left, y), new Point(plot.Right, y));
@@ -220,6 +262,7 @@ sealed class PeqGraph : Control
             context.DrawText(label, new Point(plot.Left - label.Width - 8, y - label.Height / 2));
         }
         if (_compare is { Length: > 0 } compare) context.DrawGeometry(null, ComparePen, Curve(plot, f => compare.Sum(b => ResponseDb(b, f))));
+        if (_target is { Count: > 1 } target) context.DrawGeometry(null, ComparePen, Curve(plot, f => TargetAt(target, f)));
         if (_bands.Length == 0) return;
 
         if (_selected >= 0 && _selected < _bands.Length && _bands[_selected].Filter != PeqFilter.Off && enabled)
@@ -348,9 +391,12 @@ sealed class PeqGraph : Control
         e.Pointer.Capture(null);
     }
 
+    public bool WheelNeedsCtrl { get; set; }
+
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
         base.OnPointerWheelChanged(e);
+        if (WheelNeedsCtrl && (e.KeyModifiers & KeyModifiers.Control) == 0) return;
         double delta = e.Delta.Y != 0 ? e.Delta.Y : -e.Delta.X;
         if (delta == 0) return;
         if ((e.KeyModifiers & KeyModifiers.Shift) != 0 || e.Delta.Y == 0) Pan(-Math.Sign(delta));

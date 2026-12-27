@@ -21,8 +21,9 @@ sealed partial class WiimController
                     Width = 70 - i * 14, Height = 4, RadiusX = 2, RadiusY = 2, Fill = new SolidColorBrush(Color.FromArgb(150, 255, 255, 255))
                 }, 4 - (70 - i * 14), 90 + i * 34));
 
-            var figure = BuildMascotFigure(new MascotRig(_mascotFacing, _mascotLean, _mascotBounce, _mascotLeftArm, _mascotRightArm, _mascotLeftLeg, _mascotRightLeg,
-                _mascotCone, _mascotEyes, _mascotGaze, _mascotBrows), _mascotSpeed, null);
+            _mascotRig = new MascotRig(_mascotFacing, _mascotLean, _mascotBounce, _mascotLeftArm, _mascotRightArm, _mascotLeftLeg, _mascotRightLeg,
+                _mascotCone, _mascotEyes, _mascotGaze, _mascotBrows);
+            var figure = BuildMascotFigure(_mascotRig, _mascotSpeed, null);
             BuildMascotProps(figure);
             BuildMascotIdle(figure);
             _mascot.Children.Add(figure);
@@ -94,6 +95,7 @@ sealed partial class WiimController
             _mascotMoodSeen = CurrentMood();
             _mascotVolumeSeen = _npIp is { } ip && _volumes.TryGetValue(TargetOf(ip), out var level) ? (level.Muted ? 0 : level.Volume) : null;
             _mascotLastActive = _mascotLastArtChange = DateTime.UtcNow;
+            _npCoverCard.ClearValue(Canvas.TopProperty);
             StartMascotPush();
         }
     }

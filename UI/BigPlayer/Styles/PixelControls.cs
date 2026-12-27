@@ -201,7 +201,7 @@ sealed partial class WiimController
         {
             bool shown = NpControlsShown;
             if (_npPixelButtons != null) _npPixelButtons.IsVisible = shown;
-            if (_npPixelVolume != null) _npPixelVolume.IsVisible = shown;
+            if (_npPixelVolume != null) _npPixelVolume.IsVisible = shown && _owner.NowPlayingVolumeBar;
             if (!shown) _npPixelProgress.IsVisible = false;
             else UpdatePixelProgress();
         }

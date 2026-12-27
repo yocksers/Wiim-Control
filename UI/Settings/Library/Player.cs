@@ -127,7 +127,11 @@ sealed partial class WiimController
             _playerPages.Add(page);
             picker.SelectionChanged += (_, _) =>
             {
-                if (page.IsVisible) ShowLibraryPlayer(AmpOf(picker), onComputer?.Invoke() == true);
+                if (!page.IsVisible) return;
+                bool local = onComputer?.Invoke() == true;
+                if (!local && _libraryPlayerKey == LocalPlayerKey && AmpOf(picker) is { } ip && _owner.LocalPlayerActive)
+                    _ = _owner.MoveLocalPlaybackAsync(TargetOf(ip));
+                ShowLibraryPlayer(AmpOf(picker), local);
             };
             page.PropertyChanged += (_, e) =>
             {

@@ -12,6 +12,8 @@ sealed partial class WiimController
     private TrackToastWindow? _trackToast;
     private readonly Dictionary<string, string> _lastTracks = new();
 
+    internal PlayHistory PlayHistory { get; } = new();
+
     internal bool TrackToasts
     {
         get => _trackToasts;
@@ -41,6 +43,7 @@ sealed partial class WiimController
     {
         if (status == null) return;
         var shown = WithComputerPlayback(status);
+        PlayHistory.Note(ip, new PlayedSong(shown.Title, shown.Artist, shown.Album, shown.ArtUrl), DateTime.UtcNow);
         bool playing = shown.IsPlaying && shown.Title.Trim().Length > 0;
         string key = TrackKey(shown);
         bool known = _lastTracks.TryGetValue(ip, out var previous);

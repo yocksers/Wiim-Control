@@ -18,8 +18,8 @@ sealed partial class WiimController
                 var password = new TextBox { PasswordChar = '•', Width = 360 };
                 var name = new TextBox { PlaceholderText = "Optional", Width = 360 };
                 var find = Pill("Find on the network");
-                var servers = new ComboBox { Width = 360, PlaceholderText = "Pick a server", IsVisible = false };
-                var shares = new ComboBox { Width = 360, PlaceholderText = "Pick a shared folder", IsVisible = false };
+                var servers = new FitComboBox { PlaceholderText = "Pick a server", IsVisible = false };
+                var shares = new FitComboBox { PlaceholderText = "Pick a shared folder", IsVisible = false };
                 var showShares = Pill("Show shared folders");
                 showShares.IsVisible = false;
                 var findStatus = new TextBlock { TextWrapping = TextWrapping.Wrap, MaxWidth = 360, Classes = { "muted", "small" }, IsVisible = false };

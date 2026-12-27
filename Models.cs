@@ -9,7 +9,7 @@ enum CoverFit { Fill, Whole, Stretch }
 
 enum NixieArtPlace { Tube, Corner, Off }
 
-enum NowPlayingStyle { Cover, Vinyl, BigVinyl, Cassette, Cd, Ambient, Split, Lyrics, Gatefold, Mascot, VuMeter, VuMeters, Analyzer, StereoAnalyzer, LedMatrix, Fire, Polaroid, Pixel, Nixie }
+enum NowPlayingStyle { Cover, Vinyl, BigVinyl, Cassette, Cd, Ambient, Split, Lyrics, Gatefold, Mascot, VuMeter, VuMeters, Analyzer, StereoAnalyzer, LedMatrix, Fire, Polaroid, Pixel, Nixie, Gallery, Glance, Coverflow }
 
 readonly record struct EqBand(int Index, string ParamName, int Value);
 

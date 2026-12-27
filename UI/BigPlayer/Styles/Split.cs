@@ -90,6 +90,7 @@ sealed partial class WiimController
             _owner.NowPlayingClockHours = hours;
             _npSplitClock.HourMode = _owner.NowPlayingClockHours;
             UpdateCornerClock();
+            ShowGlanceClock();
             UpdateNixieClock();
             return Task.CompletedTask;
         }

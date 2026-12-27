@@ -149,7 +149,7 @@ sealed partial class WiimController
 
             private Border BuildStandbyCard(string ip, int seconds)
             {
-                var combo = new ComboBox { Width = FieldWidth };
+                var combo = new FitComboBox();
                 var choices = StandbySeconds.ToList();
                 if (!choices.Contains(seconds)) choices.Add(seconds);
                 choices.Sort();
@@ -224,7 +224,7 @@ sealed partial class WiimController
 
             private List<Control> DnsRows(string ip, bool automatic, string preferred)
             {
-                var server = new ComboBox { Width = FieldWidth };
+                var server = new FitComboBox();
                 foreach (var (name, address) in SuggestedDns) server.Items.Add(ComboItem(address, name));
                 server.Items.Add(ComboItem(OtherDns, "Other"));
                 int known = Array.FindIndex(SuggestedDns, s => s.Address == preferred);

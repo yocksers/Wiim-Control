@@ -62,7 +62,7 @@ sealed partial class WiimController
             {
                 string Name(string value) => texts.TryGetValue(value, out var t) ? t.Name : ModeName(value);
                 string Description(string? value) => value != null && texts.TryGetValue(value, out var t) ? t.Description : string.Empty;
-                var combo = new ComboBox { Width = FieldWidth };
+                var combo = new FitComboBox();
                 int index = current != null ? values.FindIndex(v => v.Equals(current, StringComparison.OrdinalIgnoreCase)) : -1;
                 if (index < 0) combo.Items.Add(ComboItem(-1, "Unknown"));
                 for (int i = 0; i < values.Count; i++) combo.Items.Add(ComboItem(i, Name(values[i])));

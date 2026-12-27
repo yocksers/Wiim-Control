@@ -81,6 +81,7 @@ sealed partial class WiimController
                     }
                     _libraryCrumbs.Children.Add(crumb);
                 }
+                UpdateLibraryPins();
             }
 
             private void ClearLibraryRows()
@@ -88,8 +89,8 @@ sealed partial class WiimController
                 _libraryFolderVersion++;
                 _libraryRows.Children.Clear();
                 _libraryRowsById.Clear();
-                foreach (var bitmap in _libraryBitmaps) bitmap.Dispose();
-                _libraryBitmaps.Clear();
+                foreach (var key in _libraryThumbnails) window._owner.LibraryThumbnails.Release(key);
+                _libraryThumbnails.Clear();
                 _libraryArt.Clear();
             }
 
@@ -186,9 +187,8 @@ sealed partial class WiimController
             {
                 if (!_libraryArt.TryGetValue(url, out var download))
                 {
-                    download = window._owner.LoadThumbnailAsync(url, 88, () => version == _libraryFolderVersion);
+                    download = RentLibraryArtAsync(url, version);
                     _libraryArt[url] = download;
-                    _ = KeepLibraryArtAsync(download, version);
                 }
                 var bitmap = await download;
                 if (bitmap == null || version != _libraryFolderVersion) return;
@@ -213,17 +213,23 @@ sealed partial class WiimController
                     [
                         DropdownAction("Play now", () => entry.IsContainer ? PlayLibraryContainerAsync(entry) : PlayLibraryFromAsync(index)),
                         DropdownAction("Play next", () => AddLibraryToQueueAsync(entry, index, next: true)),
-                        DropdownAction("Add to queue", () => AddLibraryToQueueAsync(entry, index, next: false))
+                        DropdownAction("Add to queue", () => AddLibraryToQueueAsync(entry, index, next: false)),
+                        .. PinChoices(entry)
                     ]);
                 return more;
             }
 
-            private async Task KeepLibraryArtAsync(Task<Bitmap?> download, int version)
+            private async Task<Bitmap?> RentLibraryArtAsync(string url, int version)
             {
-                var bitmap = await download;
-                if (bitmap == null) return;
-                if (version == _libraryFolderVersion) _libraryBitmaps.Add(bitmap);
-                else bitmap.Dispose();
+                var (bitmap, key) = await window._owner.RentLibraryThumbnailAsync(url, 88, () => version == _libraryFolderVersion);
+                if (bitmap == null) return null;
+                if (version == _libraryFolderVersion)
+                {
+                    _libraryThumbnails.Add(key);
+                    return bitmap;
+                }
+                window._owner.LibraryThumbnails.Release(key);
+                return null;
             }
         }
     }

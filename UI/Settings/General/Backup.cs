@@ -182,7 +182,7 @@ sealed partial class WiimController
                 var devices = window._owner._knownDevices.ToList();
                 foreach (var amp in backup.Amps.Where(a => a.Count > 0))
                 {
-                    var target = new ComboBox { Width = 220 };
+                    var target = new FitComboBox();
                     target.Items.Add(ComboItem(string.Empty, "Don't restore"));
                     foreach (var d in devices) target.Items.Add(ComboItem(d.Ip, d.Name));
                     int match = devices.FindIndex(d => amp.Uuid.Length > 0 && d.Uuid == amp.Uuid);

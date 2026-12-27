@@ -95,6 +95,11 @@ sealed partial class WiimController
                 _windowSize = new Avalonia.Size(width, height);
         }),
         Flag("windowMaximized", () => _windowMaximized, value => _windowMaximized = value),
+        Text("windowPosition", () => _windowPosition is { } at ? $"{at.X},{at.Y}" : "", value =>
+        {
+            if (value.Split(',') is [var a, var b] && int.TryParse(a, out int x) && int.TryParse(b, out int y))
+                _windowPosition = new Avalonia.PixelPoint(x, y);
+        }),
         Flag(DrawsOnCpuKey, () => _drawsOnCpu, value => _drawsOnCpu = value),
         Flag("sidebarHidden", () => _sidebarHidden, value => _sidebarHidden = value),
         Flag("borderlessWindow", () => _borderlessWindow, value => _borderlessWindow = value),
@@ -104,6 +109,10 @@ sealed partial class WiimController
         Flag("pixelArtwork", () => _pixelArtwork, value => _pixelArtwork = value),
         Choice("nixieArtwork", () => _nixieArtwork, value => _nixieArtwork = value),
         Flag("nowPlayingCornerClock", () => _nowPlayingCornerClock, value => _nowPlayingCornerClock = value),
+        Number("nowPlayingControlsTransparency", () => _nowPlayingControlsTransparency, value => _nowPlayingControlsTransparency = Math.Clamp(value, 0, MostControlsTransparency)),
+        Flag("nowPlayingSeekBar", () => _nowPlayingSeekBar, value => _nowPlayingSeekBar = value, onUnlessFalse: true),
+        Flag("nowPlayingVolumeBar", () => _nowPlayingVolumeBar, value => _nowPlayingVolumeBar = value, onUnlessFalse: true),
+        Flag("nowPlayingWhiteBars", () => _nowPlayingWhiteBars, value => _nowPlayingWhiteBars = value),
         Flag("timeRemaining", () => _timeRemaining, value => _timeRemaining = value),
         Choice("nowPlayingClockCorner", () => _nowPlayingClockCorner, value => _nowPlayingClockCorner = value),
         Flag("nowPlayingTextBackdrop", () => _nowPlayingTextBackdrop, value => _nowPlayingTextBackdrop = value),
@@ -144,11 +153,15 @@ sealed partial class WiimController
         Choice("librarySort", () => _librarySort, value => _librarySort = value),
         Text("deviceOrder", () => string.Join('|', _deviceOrder), value => _deviceOrder = value.Split('|', StringSplitOptions.RemoveEmptyEntries).ToList()),
         Text("radioFavorites", SerializeRadioFavorites, value => _radioFavorites = ParseRadioFavorites(value)),
+        Text("libraryPins", () => SerializeLibraryPins(_libraryPins), value => _libraryPins = ParseLibraryPins(value)),
         Text("recent", SerializeRecent, value => _recent = ParseRecent(value)),
         Flag("checkUpdates", () => _checkUpdates, value => _checkUpdates = value, onUnlessFalse: true),
         Flag("firmwareChecks", () => _firmwareChecks, value => _firmwareChecks = value, onUnlessFalse: true),
         Flag("instantUpdates", () => _instantUpdates, value => _instantUpdates = value, onUnlessFalse: true),
         Text("skippedVersion", () => _skippedVersion, value => _skippedVersion = value),
+        Text("linuxChecksDismissed", () => _linuxChecksDismissed, value => _linuxChecksDismissed = value),
+        Text("micCalibration", () => _micCalibration?.Serialize() ?? string.Empty, value => _micCalibration = MicCalibration.Deserialize(value)),
+        Text("micDevice", () => _micDevice, value => _micDevice = value),
         Flag("tabletMode", () => _tabletMode, value => _tabletMode = value),
         Number("idleBigPlayer", () => _idleBigPlayerSeconds, value => _idleBigPlayerSeconds = IdleBigPlayerChoices.Contains(value) ? value : 0),
         Flag("startMinimized", () => _startMinimized, value => _startMinimized = value),
@@ -373,7 +386,12 @@ sealed partial class WiimController
         SaveConfig();
     }
 
-    internal static int DefaultNowPlayingBrightness(NowPlayingStyle style) => style == NowPlayingStyle.Ambient ? 63 : 18;
+    internal static int DefaultNowPlayingBrightness(NowPlayingStyle style) => style switch
+    {
+        NowPlayingStyle.Ambient => 63,
+        NowPlayingStyle.Gallery => 100,
+        _ => 18
+    };
 
     internal int NowPlayingBrightness(NowPlayingStyle style) =>
         _nowPlayingBrightness.TryGetValue(style, out int brightness) ? brightness : DefaultNowPlayingBrightness(style);
@@ -428,10 +446,11 @@ sealed partial class WiimController
         return registered;
     }
 
-    private void SaveWindowState(Avalonia.Size size, bool maximized)
+    private void SaveWindowState(Avalonia.Size size, bool maximized, Avalonia.PixelPoint? position)
     {
         _windowSize = size;
         _windowMaximized = maximized;
+        if (position != null) _windowPosition = position;
         SaveConfig();
     }
 
@@ -515,6 +534,53 @@ sealed partial class WiimController
         {
             if (_nowPlayingClockCorner == value) return;
             _nowPlayingClockCorner = value;
+            SaveConfig();
+        }
+    }
+
+    internal const int MostControlsTransparency = 90;
+    private int _nowPlayingControlsTransparency;
+    private bool _nowPlayingSeekBar = true;
+    private bool _nowPlayingVolumeBar = true;
+    private bool _nowPlayingWhiteBars;
+
+    internal int NowPlayingControlsTransparency => _nowPlayingControlsTransparency;
+
+    internal void SetNowPlayingControlsTransparency(int percent, bool save)
+    {
+        _nowPlayingControlsTransparency = Math.Clamp(percent, 0, MostControlsTransparency);
+        if (save) SaveConfig();
+    }
+
+    internal bool NowPlayingSeekBar
+    {
+        get => _nowPlayingSeekBar;
+        set
+        {
+            if (_nowPlayingSeekBar == value) return;
+            _nowPlayingSeekBar = value;
+            SaveConfig();
+        }
+    }
+
+    internal bool NowPlayingVolumeBar
+    {
+        get => _nowPlayingVolumeBar;
+        set
+        {
+            if (_nowPlayingVolumeBar == value) return;
+            _nowPlayingVolumeBar = value;
+            SaveConfig();
+        }
+    }
+
+    internal bool NowPlayingWhiteBars
+    {
+        get => _nowPlayingWhiteBars;
+        set
+        {
+            if (_nowPlayingWhiteBars == value) return;
+            _nowPlayingWhiteBars = value;
             SaveConfig();
         }
     }

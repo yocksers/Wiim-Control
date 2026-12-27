@@ -43,6 +43,7 @@ sealed partial class WiimController
             _mascotChristmas = holidays && now is { Month: 12, Day: >= 1 and <= 30 };
             _mascotNewYearsEve = holidays && now is { Month: 12, Day: 31 };
             _mascotTreeDay = holidays && IsTreeDay(now);
+            CheckHolidays(now, holidays);
         }
 
         internal void OnMascotHolidaysChanged()
@@ -75,6 +76,8 @@ sealed partial class WiimController
             figure.Children.Add(_matchFlame);
             _mascotGlyphs.Children.Add(_glyphNewYear);
             BuildMascotTree(figure);
+            BuildHalloweenDecor();
+            BuildCupid();
             _seasonProps = [_glyphNewYear, _matchFlame, _propBauble, .. _sparks, .. _rockets.Select(r => (Control)r.Rocket), .. _rockets.Select(r => (Control)r.Trail)];
 
             _mascotAmbientTimer.Tick += (_, _) => StepMascotAmbient();
@@ -134,7 +137,9 @@ sealed partial class WiimController
             ApplyMascotTree(shown);
             bool snowing = shown && _mascotChristmas;
             if (_snowLayer.IsVisible != snowing) _snowLayer.IsVisible = snowing;
-            bool run = snowing;
+            ApplyHalloweenDecor(shown && _mascotHalloween);
+            ApplyCupid(shown && _mascotValentine);
+            bool run = snowing || shown && (_mascotHalloween || _mascotValentine);
             if (run && !_mascotAmbientTimer.IsEnabled)
             {
                 _mascotAmbientLast = DateTime.UtcNow;
@@ -150,14 +155,19 @@ sealed partial class WiimController
             _mascotAmbientLast = now;
             CheckMascotSeason();
             if (_snowLayer.IsVisible != _mascotChristmas) _snowLayer.IsVisible = _mascotChristmas;
-            ApplyMascotTree(_npOverlay.IsVisible && NpStyle == NowPlayingStyle.Mascot);
+            bool shown = _npOverlay.IsVisible && NpStyle == NowPlayingStyle.Mascot;
+            ApplyMascotTree(shown);
+            ApplyHalloweenDecor(shown && _mascotHalloween);
+            ApplyCupid(shown && _mascotValentine);
+            double t = (now - DateTime.UnixEpoch).TotalSeconds;
             if (_mascotChristmas)
             {
-                double t = (now - DateTime.UnixEpoch).TotalSeconds;
                 StepSnow(dt, t);
                 StepTreeLights(t);
             }
-            if (!_mascotChristmas) _mascotAmbientTimer.Stop();
+            StepHalloweenDecor(t);
+            StepCupid(t);
+            if (!_mascotChristmas && !(shown && (_mascotHalloween || _mascotValentine))) _mascotAmbientTimer.Stop();
         }
 
         private void StepSnow(double dt, double t)
@@ -175,6 +185,7 @@ sealed partial class WiimController
             CheckMascotSeason();
             if (_santaHat.IsVisible != _mascotChristmas) _santaHat.IsVisible = _mascotChristmas;
             if (_partyHat.IsVisible != _mascotNewYearsEve) _partyHat.IsVisible = _mascotNewYearsEve;
+            ApplyHolidayLooks();
         }
 
         private const double FireworksSeconds = 8.4;

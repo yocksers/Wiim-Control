@@ -401,9 +401,9 @@ sealed partial class WiimController
         {
             if (!_npNixie.IsVisible || _npControls is not { } c) return;
             double maximum = c.Position.Maximum, value = c.Position.Value;
-            bool timed = c.PositionRow.IsVisible && maximum > 0;
+            bool timed = NpTimed && maximum > 0;
             _npNixieTimes.IsVisible = timed;
-            _npNixieSeek.IsVisible = timed && NpControlsShown;
+            _npNixieSeek.IsVisible = timed && _owner.NowPlayingSeekBar;
             LayoutNixieTimesRow();
             if (!timed) return;
             if (!_npNixieSeeking)
@@ -470,7 +470,7 @@ sealed partial class WiimController
         {
             bool shown = NpControlsShown;
             if (_npNixieButtons != null) _npNixieButtons.IsVisible = shown;
-            if (_npNixieVolume != null) _npNixieVolume.IsVisible = shown;
+            if (_npNixieVolume != null) _npNixieVolume.IsVisible = shown && _owner.NowPlayingVolumeBar;
             UpdateNixieProgress();
         }
     }

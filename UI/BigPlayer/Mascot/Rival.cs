@@ -27,7 +27,7 @@ sealed partial class WiimController
         private void BuildRival()
         {
             _rival.Children.Add(Place(new Ellipse { Width = 130, Height = 16, Fill = new SolidColorBrush(Color.FromArgb(90, 0, 0, 0)) }, MascotShadowLeft, MascotShadowTop));
-            var figure = BuildMascotFigure(_rivalRig, null, Place(_rivalMustache, (MascotWidth - MustacheWidth) / 2, MustacheTop));
+            var figure = BuildMascotFigure(_rivalRig, null, Place(_rivalMustache, (MascotWidth - MustacheWidth) / 2, MustacheTop), _rivalSheet);
             AddSeasonHats(figure, _rivalSantaHat, _rivalPartyHat);
             _rival.Children.Add(figure);
         }
@@ -37,6 +37,7 @@ sealed partial class WiimController
             CheckMascotSeason();
             _rivalSantaHat.IsVisible = _mascotChristmas;
             _rivalPartyHat.IsVisible = _mascotNewYearsEve;
+            ApplyHolidayLooks();
             _rivalRig.Facing.ScaleX = facingLeft ? -1 : 1;
             _rivalRig.Pose(lean: 0, bounce: 0, arms: (20, -20), legs: (0, 0));
             RivalFace();

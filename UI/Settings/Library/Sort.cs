@@ -11,8 +11,8 @@ sealed partial class WiimController
         {
             private const int LibrarySortLimit = 10000, LibrarySortChunk = 500, LibrarySortCached = 6;
 
-            private readonly ComboBox _cboLibraryView = new() { Width = 120, IsVisible = false, VerticalAlignment = VerticalAlignment.Center };
-            private readonly ComboBox _cboLibrarySort = new() { Width = 150, IsVisible = false, VerticalAlignment = VerticalAlignment.Center };
+            private readonly ComboBox _cboLibraryView = new FitComboBox { IsVisible = false, VerticalAlignment = VerticalAlignment.Center };
+            private readonly ComboBox _cboLibrarySort = new FitComboBox { IsVisible = false, VerticalAlignment = VerticalAlignment.Center };
             private readonly Dictionary<string, Task<List<MediaEntry>?>> _librarySorted = new();
             private int _libraryViewsCheck;
             private bool _libraryViewFilling;

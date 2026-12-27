@@ -70,7 +70,7 @@ sealed partial class WiimController
                     string ip = devices[i].Ip;
                     int left = seconds[i];
                     bool? trackEnd = endOfTrack[i];
-                    var choice = new ComboBox { Width = FieldWidth, PlaceholderText = "Change…" };
+                    var choice = new FitComboBox { PlaceholderText = "Change…" };
                     choice.Items.Add(ComboItem(0, "Off"));
                     foreach (int minutes in SleepChoices) choice.Items.Add(ComboItem(minutes, $"{minutes} minutes"));
                     if (trackEnd != null) choice.Items.Add(ComboItem(EndOfTrack, "End of current track"));

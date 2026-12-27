@@ -10,6 +10,8 @@ static class MacAudioOutputs
     private const string CoreFoundation = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation";
     private const uint SystemObject = 1;
     private const uint DefaultOutputDevice = 0x644F7574;
+    private const uint DefaultInputDevice = 0x64496E20;
+    private const uint ScopeInput = 0x696E7074;
     private const uint Devices = 0x64657623;
     private const uint Streams = 0x73746D23;
     private const uint Name = 0x6C6E616D;
@@ -47,12 +49,18 @@ static class MacAudioOutputs
     [DllImport(CoreFoundation)]
     private static extern void CFRelease(IntPtr value);
 
-    internal static List<(string Id, string Name)> List()
+    internal static List<(string Id, string Name)> List() => ListFor(ScopeOutput);
+
+    internal static List<(string Id, string Name)> ListInputs() => ListFor(ScopeInput);
+
+    internal static uint DeviceOf(string uid) => DeviceIds().FirstOrDefault(d => Text(d, DeviceUid) == uid);
+
+    private static List<(string Id, string Name)> ListFor(uint scope)
     {
         var outputs = new List<(string Id, string Name)>();
         foreach (uint device in DeviceIds())
         {
-            var streams = new PropertyAddress { Selector = Streams, Scope = ScopeOutput, Element = ElementMain };
+            var streams = new PropertyAddress { Selector = Streams, Scope = scope, Element = ElementMain };
             if (AudioObjectGetPropertyDataSize(device, ref streams, 0, IntPtr.Zero, out uint size) != 0 || size == 0) continue;
             if (Text(device, DeviceUid) is not { Length: > 0 } uid) continue;
             outputs.Add((uid, Text(device, Name) is { Length: > 0 } name ? name : uid));
@@ -60,9 +68,13 @@ static class MacAudioOutputs
         return outputs;
     }
 
-    internal static string? DefaultId()
+    internal static string? DefaultId() => DefaultFor(DefaultOutputDevice);
+
+    internal static string? DefaultInputId() => DefaultFor(DefaultInputDevice);
+
+    private static string? DefaultFor(uint selector)
     {
-        var address = new PropertyAddress { Selector = DefaultOutputDevice, Scope = ScopeGlobal, Element = ElementMain };
+        var address = new PropertyAddress { Selector = selector, Scope = ScopeGlobal, Element = ElementMain };
         uint size = sizeof(uint);
         IntPtr buffer = Marshal.AllocHGlobal(sizeof(uint));
         try

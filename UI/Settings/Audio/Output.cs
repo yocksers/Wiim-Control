@@ -13,7 +13,7 @@ sealed partial class WiimController
         {
             private Control OutputLevelRows(string ip, OutputLevel level)
             {
-                var combo = new ComboBox { Width = WideFieldWidth };
+                var combo = new FitComboBox();
                 foreach (var choice in level.Choices) combo.Items.Add(ComboItem(choice, MillivoltsText(choice.Millivolts)));
                 var current = level.Choices.FirstOrDefault(c => c.Index == level.Current);
                 if (current == null) combo.Items.Insert(0, ComboItem(string.Empty, "Unknown"));
@@ -93,7 +93,7 @@ sealed partial class WiimController
 
                 if (state.CastOut)
                 {
-                    var profile = new ComboBox { Width = WideFieldWidth };
+                    var profile = new FitComboBox();
                     foreach (var p in CastProfiles) profile.Items.Add(ComboItem(p, p.Name));
                     profile.SelectedIndex = Array.FindIndex(CastProfiles, p => p.Key == state.CastProfileKey);
                     ToolTip.SetTip(profile, "The format the sound is sent to the DLNA speaker in. It's used the next time casting starts.");
@@ -103,7 +103,7 @@ sealed partial class WiimController
                             await ChangeOutputAsync(() => window._owner.SetCastProfileAsync(ip, chosen));
                     };
                     rows.Add(LabeledRow("DLNA transcoding", profile));
-                    var latency = new ComboBox { Width = WideFieldWidth };
+                    var latency = new FitComboBox();
                     foreach (var (ms, name) in CastLatencies) latency.Items.Add(ComboItem(ms, name));
                     latency.SelectedIndex = Array.FindIndex(CastLatencies, l => l.Milliseconds == state.CastLatency);
                     ToolTip.SetTip(latency, "Higher latency gives fewer interruptions, but the sound starts later");

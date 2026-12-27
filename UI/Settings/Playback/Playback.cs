@@ -105,7 +105,7 @@ sealed partial class WiimController
             if (seekable) _seekableAt[ip] = (DateTime.UtcNow, status.Mode);
             bool bridging = !seekable && canSeek && _seekableAt.TryGetValue(ip, out var last) && last.Mode == status.Mode &&
                             DateTime.UtcNow - last.At < SeekRowHold;
-            c.PositionRow.IsVisible = (seekable || bridging) && (!ReferenceEquals(c, _npControls) || NpControlsShown);
+            ShowPositionRow(c, seekable || bridging);
             if (seekable)
             {
                 _positions[ip] = (status.PositionMs, status.PositionAt, status.IsPlaying);

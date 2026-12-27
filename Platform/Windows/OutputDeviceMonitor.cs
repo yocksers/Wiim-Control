@@ -10,6 +10,8 @@ sealed class OutputDeviceMonitor : IMMNotificationClient, IOutputDeviceMonitor
     private static readonly Guid CLSID_MMDeviceEnumerator = new("BCDE0395-E52F-467C-8E3D-C4579291692E");
     private const int DEVICE_STATE_ACTIVE  = 1;
     private const int eRender     = 0;
+    private const int eCapture    = 1;
+    private const int eConsole    = 0;
     private const int eMultimedia = 1;
 
     private static readonly PropertyKey PKEY_FriendlyName = new()
@@ -50,7 +52,11 @@ sealed class OutputDeviceMonitor : IMMNotificationClient, IOutputDeviceMonitor
         }
     }
 
-    public static List<(string Id, string Name)> GetActiveOutputDevices()
+    public static List<(string Id, string Name)> GetActiveOutputDevices() => GetActiveDevices(eRender);
+
+    public static List<(string Id, string Name)> GetActiveInputDevices() => GetActiveDevices(eCapture);
+
+    private static List<(string Id, string Name)> GetActiveDevices(int flow)
     {
         var result = new List<(string, string)>();
         var type = Type.GetTypeFromCLSID(CLSID_MMDeviceEnumerator);
@@ -58,7 +64,7 @@ sealed class OutputDeviceMonitor : IMMNotificationClient, IOutputDeviceMonitor
         var enumerator = (IMMDeviceEnumerator)Activator.CreateInstance(type)!;
         try
         {
-            if (enumerator.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, out var collection) != 0
+            if (enumerator.EnumAudioEndpoints(flow, DEVICE_STATE_ACTIVE, out var collection) != 0
                 || collection is null) return result;
             try
             {
@@ -88,14 +94,18 @@ sealed class OutputDeviceMonitor : IMMNotificationClient, IOutputDeviceMonitor
         return result;
     }
 
-    public static string? GetDefaultOutputId()
+    public static string? GetDefaultOutputId() => GetDefaultId(eRender, eMultimedia);
+
+    public static string? GetDefaultInputId() => GetDefaultId(eCapture, eConsole);
+
+    private static string? GetDefaultId(int flow, int role)
     {
         var type = Type.GetTypeFromCLSID(CLSID_MMDeviceEnumerator);
         if (type is null) return null;
         var enumerator = (IMMDeviceEnumerator)Activator.CreateInstance(type)!;
         try
         {
-            if (enumerator.GetDefaultAudioEndpoint(eRender, eMultimedia, out var device) != 0 || device is null) return null;
+            if (enumerator.GetDefaultAudioEndpoint(flow, role, out var device) != 0 || device is null) return null;
             try { return device.GetId(out var id) == 0 ? id : null; }
             finally { Marshal.ReleaseComObject(device); }
         }

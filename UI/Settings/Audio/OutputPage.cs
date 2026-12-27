@@ -8,7 +8,7 @@ sealed partial class WiimController
     {
         private sealed partial class OutputPage(SettingsWindow window)
         {
-            private readonly ComboBox _cboOutputAmp = new() { Width = DevicePickerWidth };
+            private readonly ComboBox _cboOutputAmp = new FitComboBox();
             private readonly TextBlock _lblOutputStatus = Subtitle();
             private readonly StackPanel _outputRows = new();
             private readonly SemaphoreSlim _outputGate = new(1, 1);
@@ -64,7 +64,7 @@ sealed partial class WiimController
 
             private Border BuildDigitalFilterCard(string ip, string mode, List<DigitalFilter> filters, int? current)
             {
-                var combo = new ComboBox { Width = WideFieldWidth };
+                var combo = new FitComboBox();
                 foreach (var f in filters) combo.Items.Add(ComboItem(f.Index, f.Name));
                 combo.SelectedIndex = filters.FindIndex(f => f.Index == current);
                 combo.SelectionChanged += async (_, _) =>

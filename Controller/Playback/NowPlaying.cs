@@ -66,6 +66,7 @@ sealed partial class WiimController
             ? ServiceQualityOf(infoTask.Result, Clean(JsonField(status, "vendor")) ?? string.Empty)
             : string.Empty;
         string fileFormat = infoArrived && IsNetworkMode(mode) ? LibraryFormatOf(Child(infoTask.Result, "TrackURI")) : string.Empty;
+        string sourceLabel = infoArrived && IsNetworkMode(mode) && IsPlexTrack(Child(infoTask.Result, "TrackURI")) ? PlexSourceName : string.Empty;
         string station = infoArrived && IsNetworkMode(mode) ? RadioStationOf(Child(infoTask.Result, "TrackMetaData")) : string.Empty;
         if (infoArrived && IsNetworkMode(mode) && TransportTimes(infoTask.Result) is { } times)
         {
@@ -105,6 +106,7 @@ sealed partial class WiimController
             Math.Max(0, bitRate),
             bluetooth,
             sleepTask.Result,
+            SourceLabel: sourceLabel,
             Vendor: Clean(JsonField(status, "vendor")) ?? string.Empty) { PositionAt = positionAt, AudioFormat = audioFormat, ServiceQuality = serviceQuality, FileFormat = fileFormat, StationName = station, RadioSplit = radioSplit, QueueLogo = queueLogo }).ConfigureAwait(false));
     }
 

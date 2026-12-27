@@ -104,7 +104,8 @@ sealed partial class WiimController
             CheckMascotSeason(force: true);
             if (_mascotNewYearsEve && !paused && _mascotLastVisitKind != MascotVisit.Fireworks && Random.Shared.Next(2) == 0) return MascotVisit.Fireworks;
             if (_mascotTree.IsVisible && !paused && _mascotLastVisitKind != MascotVisit.Decorate && Random.Shared.Next(3) == 0) return MascotVisit.Decorate;
-            var kinds = Enum.GetValues<MascotVisit>().Where(k => k is not (MascotVisit.Paused or MascotVisit.Karaoke or MascotVisit.Fireworks or MascotVisit.Decorate)).ToArray();
+            if (_mascotEaster && !paused && _mascotLastVisitKind != MascotVisit.EggHunt && Random.Shared.Next(3) == 0) return MascotVisit.EggHunt;
+            var kinds = Enum.GetValues<MascotVisit>().Where(k => k is not (MascotVisit.Paused or MascotVisit.Karaoke or MascotVisit.Fireworks or MascotVisit.Decorate or MascotVisit.EggHunt)).ToArray();
             return PickOther(kinds, _mascotLastVisitKind ?? MascotVisit.Paused, _mascotLastVisitKind != null);
         }
 
@@ -147,6 +148,18 @@ sealed partial class WiimController
                 case MascotVisit.Stampede:
                     StartMascotStampede();
                     break;
+                case MascotVisit.Chase:
+                    StartMascotChase();
+                    break;
+                case MascotVisit.Band:
+                    StartMascotBand();
+                    break;
+                case MascotVisit.Prank:
+                    StartMascotPrank();
+                    break;
+                case MascotVisit.EggHunt:
+                    StartMascotEggHunt();
+                    break;
                 case MascotVisit.Decorate:
                     _mascotFromRight = true;
                     StartMascotDecorate();
@@ -173,6 +186,10 @@ sealed partial class WiimController
             MascotVisit.Thief => ThiefSeconds,
             MascotVisit.Zoomies => ZoomiesSeconds,
             MascotVisit.Stampede => StampedeSeconds,
+            MascotVisit.Chase => ChaseLength(),
+            MascotVisit.Band => BandSeconds,
+            MascotVisit.Prank => PrankSeconds,
+            MascotVisit.EggHunt => EggHuntSeconds,
             MascotVisit.Decorate => DecorateLength(),
             MascotVisit.Fishing or MascotVisit.Climb or MascotVisit.SkipRope or MascotVisit.PaperPlane or MascotVisit.Sweep or MascotVisit.Karaoke
                 or MascotVisit.Juggling or MascotVisit.Kite => MascotIdleLength(),
@@ -346,6 +363,18 @@ sealed partial class WiimController
                 case MascotVisit.Stampede:
                     offset = StepMascotStampede(s);
                     break;
+                case MascotVisit.Chase:
+                    offset = StepMascotChase(s);
+                    break;
+                case MascotVisit.Band:
+                    offset = StepMascotBand(s);
+                    break;
+                case MascotVisit.Prank:
+                    offset = StepMascotPrank(s);
+                    break;
+                case MascotVisit.EggHunt:
+                    offset = StepMascotEggHunt(s);
+                    break;
                 case MascotVisit.Decorate:
                     offset = StepMascotDecorate(s);
                     break;
@@ -369,6 +398,13 @@ sealed partial class WiimController
             if (_mascotVisit == MascotVisit.Stampede)
             {
                 EndMascotStampede();
+                return;
+            }
+            if (_mascotVisit == MascotVisit.Chase)
+            {
+                EndMascotChase();
+                SetMascotState(MascotState.Gone);
+                UpdateMascotTimer();
                 return;
             }
             if (_mascotVisit == MascotVisit.Balloon)

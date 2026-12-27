@@ -126,7 +126,7 @@ sealed partial class WiimController
 
             private Grid AmpChoice(string text, IEnumerable<(int Value, string Label)> items, int current, Func<int, Task<bool>> apply)
             {
-                var combo = new ComboBox { Width = 260 };
+                var combo = new FitComboBox();
                 foreach (var (value, label) in items) combo.Items.Add(ComboItem(value, label));
                 if (!combo.Items.OfType<ComboBoxItem>().Any(i => i.Tag is int v && v == current)) combo.Items.Add(ComboItem(current, $"Mode {current}"));
                 combo.SelectedItem = combo.Items.OfType<ComboBoxItem>().First(i => i.Tag is int v && v == current);

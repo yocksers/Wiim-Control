@@ -77,7 +77,7 @@ sealed partial class WiimController
             _npBrightnessSave.Tick += (_, _) =>
             {
                 _npBrightnessSave.Stop();
-                _owner.SetNowPlayingBrightness(NpStyle, (int)Math.Round(_npBackdropLevel * 100), save: true);
+                _owner.SaveConfig();
             };
             _npOverlay.AddHandler(PointerPressedEvent, (_, e) =>
             {
@@ -106,7 +106,7 @@ sealed partial class WiimController
                 if (_npBrightnessSave.IsEnabled)
                 {
                     _npBrightnessSave.Stop();
-                    _owner.SetNowPlayingBrightness(NpStyle, (int)Math.Round(_npBackdropLevel * 100), save: true);
+                    _owner.SaveConfig();
                 }
                 _npSettingsBody.Children.Clear();
                 WakeNowPlaying();
@@ -171,6 +171,15 @@ sealed partial class WiimController
                     }
                     body.Add(looks);
                 }
+                body.Add(SettingsSwitch("Seek bar", _owner.NowPlayingSeekBar, SetSeekBar));
+                body.Add(SettingsSwitch("Volume bar", _owner.NowPlayingVolumeBar, SetVolumeBar));
+                if ((_owner.NowPlayingSeekBar || _owner.NowPlayingVolumeBar) && (bar || !OwnControls(style)))
+                {
+                    body.Add(SettingsLabel("Bar color"));
+                    body.Add(Segments((Palette.Accent.Color == StandardAccent ? "Blue" : "Theme color", !_owner.NowPlayingWhiteBars, () => SetWhiteBars(false)),
+                        ("White", _owner.NowPlayingWhiteBars, () => SetWhiteBars(true))));
+                }
+                body.Add(TransparencyRow());
             }
 
             if (style != NowPlayingStyle.Lyrics)
@@ -180,7 +189,7 @@ sealed partial class WiimController
                 if (_owner.NowPlayingTextShown && movable && !ownText)
                     body.Add(Segments(("On the artwork", !_owner.NowPlayingTextUnder, () => SetTextUnder(false)),
                         ("Under the artwork", _owner.NowPlayingTextUnder, () => SetTextUnder(true))));
-                if (_owner.NowPlayingTextShown && !ownText)
+                if (_owner.NowPlayingTextShown && !ownText && !TextOnPanel(style))
                     body.Add(SettingsSwitch("Dark background behind the text", _owner.NowPlayingTextBackdrop, SetTextBackdrop));
             }
 
@@ -201,21 +210,31 @@ sealed partial class WiimController
                 }
             }
 
-            body.Add(SettingsSection("Extras"));
+            if (IsGlance(style))
+            {
+                body.Add(SettingsSection("Clock"));
+                body.Add(HoursSegments());
+            }
+            else body.Add(SettingsSection("Extras"));
             if (_npCoverCard.IsVisible) body.Add(SettingsSwitch("Station logo on radio covers", _owner.NowPlayingStationLogo, SetNowPlayingStationLogo));
             if (NextUpAllowed(style)) body.Add(SettingsSwitch("Next track beside the cover", _owner.NowPlayingNextUp, SetNowPlayingNextUp));
-            body.Add(SettingsSwitch("Corner clock", _owner.NowPlayingCornerClock, SetCornerClock));
+            bool cornerClock = _owner.NowPlayingCornerClock && !IsGlance(style);
+            if (!IsGlance(style)) body.Add(SettingsSwitch("Corner clock", _owner.NowPlayingCornerClock, SetCornerClock));
             bool splitFlip = IsSplit(style) && _owner.NowPlayingSplitClock && !_owner.NowPlayingAnalogClock;
-            if (_owner.NowPlayingCornerClock)
+            if (cornerClock)
             {
-                var corner = _owner.NowPlayingClockCorner;
+                var corner = ShownClockCorner;
                 body.Add(SettingsLabel("Position"));
-                body.Add(Segments(("Top-left", corner == OsdCorner.TopLeft, () => SetClockCorner(OsdCorner.TopLeft)),
+                if (IsGallery(style))
+                    body.Add(Segments(("Top-left", corner == OsdCorner.TopLeft, () => SetClockCorner(OsdCorner.TopLeft)),
+                        ("Top-right", corner == OsdCorner.TopRight, () => SetClockCorner(OsdCorner.TopRight)),
+                        ("Bottom-right", corner == OsdCorner.BottomRight, () => SetClockCorner(OsdCorner.BottomRight))));
+                else body.Add(Segments(("Top-left", corner == OsdCorner.TopLeft, () => SetClockCorner(OsdCorner.TopLeft)),
                     ("Top-right", corner == OsdCorner.TopRight, () => SetClockCorner(OsdCorner.TopRight))));
-                body.Add(Segments(("Bottom-left", corner == OsdCorner.BottomLeft, () => SetClockCorner(OsdCorner.BottomLeft)),
+                if (!IsGallery(style)) body.Add(Segments(("Bottom-left", corner == OsdCorner.BottomLeft, () => SetClockCorner(OsdCorner.BottomLeft)),
                     ("Bottom-right", corner == OsdCorner.BottomRight, () => SetClockCorner(OsdCorner.BottomRight))));
             }
-            if (_owner.NowPlayingCornerClock && !splitFlip) body.Add(HoursSegments());
+            if (cornerClock && !splitFlip) body.Add(HoursSegments());
 
             if (style is NowPlayingStyle.Pixel or NowPlayingStyle.Polaroid or NowPlayingStyle.Nixie || IsSplit(style) || HasChannelChoice(style))
             {
@@ -262,9 +281,12 @@ sealed partial class WiimController
                 SetBackdropMotion(chosen);
                 return Task.CompletedTask;
             }
-            body.Add(Segments(("Still", motion == BackgroundMotion.Off, () => Motion(BackgroundMotion.Off)),
+            if (IsGallery(style))
+                body.Add(Segments(("Still", motion == BackgroundMotion.Off, () => Motion(BackgroundMotion.Off)),
+                    ("Slow drift", motion != BackgroundMotion.Off, () => Motion(BackgroundMotion.Drift))));
+            else body.Add(Segments(("Still", motion == BackgroundMotion.Off, () => Motion(BackgroundMotion.Off)),
                 ("Slow drift", motion == BackgroundMotion.Drift, () => Motion(BackgroundMotion.Drift)),
-                ("Underwater", motion == BackgroundMotion.Underwater, () => Motion(BackgroundMotion.Underwater))));
+                ("Fast drift", motion == BackgroundMotion.Underwater, () => Motion(BackgroundMotion.Underwater))));
             if (IsAmbient(style)) body.Add(SettingsNote("The Ambient style always moves its background in its own way."));
             else if (RenderInfo.OnCpu && motion != BackgroundMotion.Off)
                 body.Add(SettingsNote("Background motion is paused because this computer draws the big player with the processor instead of the graphics card."));
@@ -295,36 +317,51 @@ sealed partial class WiimController
 
         private Control HoursSegments()
         {
-            bool fullDay = _owner.NowPlayingClockHours == TwentyFourHourClock ||
-                           (_owner.NowPlayingClockHours == SystemClock && FlipClock.SystemTwentyFourHour);
+            bool fullDay = ClockFullDay;
             return Segments(("24-hour", fullDay, () => SetClockHours(TwentyFourHourClock)), ("12-hour", !fullDay, () => SetClockHours(TwelveHourClock)));
         }
 
         private Control BrightnessRow()
         {
-            int level = _owner.NowPlayingBrightness(NpStyle);
+            return PercentRow("Brightness", _owner.NowPlayingBrightness(NpStyle), 100, () => DefaultNowPlayingBrightness(NpStyle), "Back to the default brightness for this style", brightness =>
+            {
+                _owner.SetNowPlayingBrightness(NpStyle, brightness, save: false);
+                _npBackdropLevel = brightness / 100.0;
+                BlendBackdrops(0);
+            });
+        }
+
+        private static readonly Color StandardAccent = Color.Parse("#5B5BF6");
+
+        private Control TransparencyRow() =>
+            PercentRow("Transparency", _owner.NowPlayingControlsTransparency, MostControlsTransparency, () => 0, "Back to controls you can't see through", percent =>
+            {
+                _owner.SetNowPlayingControlsTransparency(percent, save: false);
+                ApplyControlsTransparency();
+            });
+
+        private Control PercentRow(string label, int level, int most, Func<int> usual, string usualTip, Action<int> change)
+        {
             var value = new TextBlock { Text = $"{level}%", Classes = { "muted" }, VerticalAlignment = VerticalAlignment.Center };
-            var slider = new Slider { Minimum = 0, Maximum = 100, Value = level, TickFrequency = 1, IsSnapToTickEnabled = true, Margin = new Thickness(0, -4, 0, 0) };
+            var slider = new Slider { Minimum = 0, Maximum = most, Value = level, TickFrequency = 1, IsSnapToTickEnabled = true, Margin = new Thickness(0, -4, 0, 0) };
             var standard = new Button
             {
                 Content = "Default", FontSize = 11, Padding = new Thickness(8, 2), MinHeight = 0, VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(10, 0, 0, 0)
             };
-            ToolTip.SetTip(standard, "Back to the default brightness for this style");
-            standard.Click += (_, _) => slider.Value = DefaultNowPlayingBrightness(NpStyle);
+            ToolTip.SetTip(standard, usualTip);
+            standard.Click += (_, _) => slider.Value = usual();
             slider.PropertyChanged += (_, e) =>
             {
                 if (e.Property != Avalonia.Controls.Primitives.RangeBase.ValueProperty) return;
-                int brightness = (int)Math.Round(slider.Value);
-                value.Text = $"{brightness}%";
-                _owner.SetNowPlayingBrightness(NpStyle, brightness, save: false);
-                _npBackdropLevel = brightness / 100.0;
-                BlendBackdrops(0);
+                int percent = (int)Math.Round(slider.Value);
+                value.Text = $"{percent}%";
+                change(percent);
                 _npBrightnessSave.Stop();
                 _npBrightnessSave.Start();
             };
             var top = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), Margin = new Thickness(0, 4, 0, 0) };
-            top.Children.Add(new TextBlock { Text = "Brightness", VerticalAlignment = VerticalAlignment.Center });
+            top.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
             Grid.SetColumn(value, 1);
             top.Children.Add(value);
             Grid.SetColumn(standard, 2);
@@ -428,12 +465,17 @@ sealed partial class WiimController
             var style = NpStyle;
             await SetNowPlayingControls(true, NowPlayingControlsStyle.Classic);
             await SetControlsUnder(false);
+            await SetSeekBar(true);
+            await SetVolumeBar(true);
+            await SetWhiteBars(false);
+            _owner.SetNowPlayingControlsTransparency(0, save: true);
+            ApplyControlsTransparency();
             await SetNowPlayingText(true);
             await SetTextUnder(false);
             await SetTextBackdrop(false);
             await SetNowPlayingStationLogo(true);
             if (NextUpAllowed(style)) await SetNowPlayingNextUp(false);
-            await SetCornerClock(false);
+            if (!IsGlance(style)) await SetCornerClock(false);
             if (style == NowPlayingStyle.Pixel) await SetPixelArtwork(true);
             if (style == NowPlayingStyle.Nixie) await SetNixieArtwork(NixieArtPlace.Tube);
             if (style == NowPlayingStyle.Polaroid) await SetPolaroidArtistPhoto(true);

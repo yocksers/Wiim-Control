@@ -7,7 +7,7 @@ sealed partial class WiimController
 {
     private sealed partial class SettingsWindow
     {
-        private readonly ComboBox _cboHtFront = new() { Width = 240 };
+        private readonly ComboBox _cboHtFront = new FitComboBox();
         private readonly StackPanel _htRows = new();
         private Border? _htCard;
         private List<HomeTheaterDevice> _htDevices = [];
@@ -77,7 +77,7 @@ sealed partial class WiimController
 
             ComboBox Picker(string? selected, List<HomeTheaterDevice> choices)
             {
-                var combo = new ComboBox { Width = FieldWidth };
+                var combo = new FitComboBox();
                 combo.Items.Add(ComboItem(string.Empty, "None"));
                 foreach (var d in choices) combo.Items.Add(ComboItem(d.Uuid, d.Name));
                 int index = choices.FindIndex(d => d.Uuid.Equals(selected, StringComparison.OrdinalIgnoreCase));

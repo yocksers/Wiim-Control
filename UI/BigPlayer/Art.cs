@@ -74,6 +74,7 @@ sealed partial class WiimController
             _npBackdropOld.Source = _npBackdrop.Source;
             foreach (var (art, old) in _npArtShapes) old.Fill = art.Fill;
             _npCover.Source = bitmap;
+            CoverflowArtPlaced(bitmap);
             _ = SetNowPlayingBackdropAsync(bitmap);
             _npCover.IsVisible = bitmap != null;
             _npCoverPlaceholder.IsVisible = bitmap == null;
@@ -110,6 +111,7 @@ sealed partial class WiimController
         {
             if (_npBackdrop.Source is Bitmap blurred) _owner.DisposeWhenUnused([blurred]);
             _npCover.Source = bitmap;
+            CoverflowArtPlaced(bitmap);
             _ = SetNowPlayingBackdropAsync(bitmap);
             _npCover.IsVisible = bitmap != null;
             _npCoverPlaceholder.IsVisible = bitmap == null;
@@ -253,6 +255,7 @@ sealed partial class WiimController
         private void BlendBackdrops(double old)
         {
             double level = _npBackdropLevel;
+            _npGalleryArt.Opacity = level;
             _npBackdropOld.Opacity = level * old;
             double shown = old >= 1 ? 0 : level * (1 - old) / (1 - level * old);
             if (_npBackdropFlow.IsVisible)

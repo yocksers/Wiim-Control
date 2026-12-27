@@ -486,7 +486,7 @@ sealed partial class WiimController
                         _scale);
                     return;
                 }
-                var combo = new ComboBox { Width = 360 };
+                var combo = new FitComboBox();
                 foreach (var host in hosts) combo.Items.Add(ComboItem(host, host.Device.Name));
                 combo.SelectedIndex = Math.Max(0, hosts.FindIndex(h => h.Device.Name == masterName));
                 var wired = new RadioButton
@@ -881,7 +881,8 @@ sealed partial class WiimController
                 c.Title.Text = Loc.T(_volumes.Count == 0 && _statuses.Count == 0 ? "Loading…" : "Not reachable");
                 c.Artist.Text = c.Detail.Text = string.Empty;
                 c.Playing.IsVisible = false;
-                c.PositionRow.IsVisible = c.Shuffle.IsVisible = c.Repeat.IsVisible = false;
+                ShowPositionRow(c, false);
+                c.Shuffle.IsVisible = c.Repeat.IsVisible = false;
                 c.Previous.IsVisible = c.Next.IsVisible = true;
                 _positions.Remove(ip);
                 c.PlayPause.IsEnabled = c.Previous.IsEnabled = c.Next.IsEnabled = false;
@@ -914,6 +915,7 @@ sealed partial class WiimController
                 UpdatePolaroidTrack(ip, status);
                 UpdatePixelTrack(status);
                 UpdateNixieTrack(status);
+                UpdateCoverflowTrack(leaderIp, status);
                 UpdateQueueTrack(status);
                 UpdateStationLogo(status);
                 UpdateGatefoldTrack(status);
@@ -939,7 +941,7 @@ sealed partial class WiimController
             (_barControls != null && ReferenceEquals(_barControls.Art.Bitmap, bitmap)) ||
             (_libraryPlayerControls != null && ReferenceEquals(_libraryPlayerControls.Art.Bitmap, bitmap)) ||
             ReferenceEquals(_npCover.Source, bitmap) || ReferenceEquals(_npCoverOld.Source, bitmap) || ReferenceEquals(_npPendingArt, bitmap) ||
-            IsCardBlur(bitmap) ||
+            IsCardBlur(bitmap) || IsFlowShowing(bitmap) ||
             _presets.ShowsImage(bitmap);
 
         private async Task LoadArtworkAsync(ArtworkView view, string url)

@@ -16,7 +16,7 @@ sealed partial class WiimController
     {
         private sealed class QueuePage(SettingsWindow window)
         {
-            private readonly ComboBox _amp = new() { Width = 200 };
+            private readonly ComboBox _amp = new FitComboBox();
             private readonly TextBlock _status = Subtitle();
             private readonly StackPanel _rows = new();
             private readonly Button _clear = Pill("Clear up next");
