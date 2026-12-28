@@ -6,7 +6,7 @@ namespace WiimControl;
 sealed record LoudnessSettings(bool On, int Reference, int Strength, int BassBand, int TrebleBand, bool Fixed = false, int Level = 20, bool CutMids = false, bool Group = false, int UpDelay = 5, int DownDelay = 5, bool RestorePeq = true,
     int BassFrequency = 180, int TrebleFrequency = 10000, bool Iso = false, int ReferenceSpl = 70, bool UseRoomFit = false,
     int RoomFitBass = 9, int RoomFitTreble = 10, bool DeepBass = false, int DeepBand = 8, int DeepFrequency = 50, int RoomFitDeep = 8, int SpeakerLow = 30,
-    string InputLevels = "", bool KeepClear = false, int MusicLevel = 10, bool Measured = false)
+    string InputLevels = "", bool KeepClear = false, int MusicLevel = 10, bool Measured = false, bool LimitToSpeakers = true)
 {
     public static readonly LoudnessSettings Default = new(false, 50, 70, 9, 10, CutMids: true);
 }
@@ -183,7 +183,9 @@ sealed partial class WiimController
 
     private static double BassQOf(LoudnessSettings settings) => settings.KeepClear ? LoudnessClearBassQ : LoudnessBassQ;
 
-    internal static int DeepFrequencyOf(LoudnessSettings settings) => Math.Max(settings.DeepFrequency, settings.SpeakerLow);
+    internal static int SpeakerLowOf(LoudnessSettings settings) => settings.LimitToSpeakers ? Math.Max(LoudnessMinSpeakerLow, settings.SpeakerLow) : LoudnessMinSpeakerLow;
+
+    internal static int DeepFrequencyOf(LoudnessSettings settings) => Math.Max(settings.DeepFrequency, SpeakerLowOf(settings));
 
     internal static (double Bass, double Treble, double Deep, bool Limited) LimitBoost(double bass, double treble, double deep, double attenuation)
     {
@@ -590,7 +592,7 @@ sealed partial class WiimController
         entry.Value.BassFrequency, entry.Value.TrebleFrequency, entry.Value.Iso ? "1" : "0", entry.Value.ReferenceSpl, entry.Value.UseRoomFit ? "1" : "0",
         entry.Value.RoomFitBass, entry.Value.RoomFitTreble, entry.Value.DeepBass ? "1" : "0", entry.Value.DeepBand, entry.Value.DeepFrequency,
         entry.Value.RoomFitDeep, entry.Value.SpeakerLow, entry.Value.InputLevels, entry.Value.KeepClear ? "1" : "0",
-        entry.Value.MusicLevel, "0", entry.Value.Measured ? "1" : "0")));
+        entry.Value.MusicLevel, "0", entry.Value.Measured ? "1" : "0", entry.Value.LimitToSpeakers ? "1" : "0")));
 
     private void ParseLoudnessSettings(string value)
     {
@@ -598,7 +600,7 @@ sealed partial class WiimController
         foreach (string entry in value.Split('\u0002', StringSplitOptions.RemoveEmptyEntries))
         {
             var parts = entry.Split('\u0001');
-            if (parts.Length is not (6 or 9 or 10 or 11 or 13 or 14 or 16 or 18 or 19 or 21 or 25 or 27 or 28 or 30 or 31) || parts[0].Length == 0) continue;
+            if (parts.Length is not (6 or 9 or 10 or 11 or 13 or 14 or 16 or 18 or 19 or 21 or 25 or 27 or 28 or 30 or 31 or 32) || parts[0].Length == 0) continue;
             int Part(int index, int fallback, int min, int max) =>
                 int.TryParse(parts[index], NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) ? Math.Clamp(n, min, max) : fallback;
             var d = LoudnessSettings.Default;
@@ -627,6 +629,7 @@ sealed partial class WiimController
             settings = parts.Length >= 30
                 ? settings with { MusicLevel = Part(28, d.MusicLevel, 0, LoudnessMaxMusicLevel), Measured = parts.Length >= 31 ? parts[30] == "1" : parts[29] != "1" }
                 : settings with { MusicLevel = MusicLevelForStrength(settings.Strength), Measured = false };
+            if (parts.Length >= 32) settings = settings with { LimitToSpeakers = parts[31] != "0" };
             if (settings.BassBand == settings.TrebleBand) settings = settings with { BassBand = d.BassBand, TrebleBand = d.TrebleBand };
             if (settings.RoomFitBass == settings.RoomFitTreble) settings = settings with { RoomFitBass = d.RoomFitBass, RoomFitTreble = d.RoomFitTreble };
             _loudness[parts[0]] = WithFreeDeepBand(settings);

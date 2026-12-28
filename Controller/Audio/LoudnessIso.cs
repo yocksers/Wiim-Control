@@ -48,7 +48,7 @@ sealed partial class WiimController
     private const int IsoFitSweeps = 300;
 
     private static double[] IsoFitFrequencies(LoudnessSettings settings) =>
-        [.. IsoFrequencies.Where(f => f >= Math.Max(LoudnessMinSpeakerLow, settings.SpeakerLow) - 0.5 &&
+        [.. IsoFrequencies.Where(f => f >= SpeakerLowOf(settings) - 0.5 &&
                                       !(settings.KeepClear && f > LoudnessClearFrom && f < LoudnessClearTo))];
 
     internal static double ShelfDb(PeqFilter filter, double frequency, double q, double gain, double at)

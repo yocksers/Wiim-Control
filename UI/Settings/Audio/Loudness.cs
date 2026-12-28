@@ -59,6 +59,7 @@ sealed partial class WiimController
             private Control? _deepBandRow;
             private Control? _deepFrequencyRow;
             private readonly NumberBox _speakerLow = FrequencyBox(LoudnessMinSpeakerLow, LoudnessMaxSpeakerLow);
+            private readonly ToggleSwitch _chkSpeakers = new();
             private readonly WrapPanel _inputRows = new() { Margin = new Thickness(0, 8, 0, 0) };
             private int _inputRowsVersion;
             private readonly PeqGraph _graph = new() { Height = 240, Editable = false, WheelNeedsCtrl = true };
@@ -85,8 +86,18 @@ sealed partial class WiimController
                 _graphVolume = AmpSlider(0, 100, 30, v => $"Volume {v}", false, out var graphVolumeRow);
                 _graphVolume.ValueChanged += (_, _) => ShowGraph();
                 ToolTip.SetTip(_graph, "Hold Ctrl and scroll to zoom in, add Shift to move along, and double-click to see the whole range.");
-                ToolTip.SetTip(_speakerLow, $"The lowest frequency your speakers really play, {LoudnessMinSpeakerLow} to {LoudnessMaxSpeakerLow} Hz. " +
-                                            "Dynamic-EQ doesn't try to add bass below it, and the deep bass shelf never starts lower than this.");
+                var speakers = ToggleRow("Speakers play down to", _chkSpeakers);
+                Grid.SetColumn(_chkSpeakers, 2);
+                speakers.ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto");
+                Grid.SetColumn(_speakerLow, 1);
+                _speakerLow.Margin = new Thickness(0, 0, 12, 0);
+                _speakerLow.VerticalAlignment = VerticalAlignment.Center;
+                speakers.Children.Add(_speakerLow);
+                _speakerLow.SizeChanged += (_, e) => speakers.MinHeight = Math.Max(speakers.MinHeight, e.NewSize.Height);
+                ToolTip.SetTip(speakers, $"The lowest frequency your speakers really play, {LoudnessMinSpeakerLow} to {LoudnessMaxSpeakerLow} Hz. " +
+                                            "Dynamic-EQ doesn't try to add bass below it, and the deep bass shelf never starts lower than this. " +
+                                            "It isn't a filter. You can turn it off if the WiiM's own high-pass filter already removes the low bass.");
+                _chkSpeakers.IsCheckedChanged += (_, _) => { ShowSpeakerLimit(); ShowPreview(); Save(); };
                 _speakerLow.ValueChanged += (_, _) => { ShowPreview(); Save(); };
                 _cboMode.Items.Add(ComboItem(false, "The WiiM volume"));
                 _cboMode.Items.Add(ComboItem(true, "A fixed level"));
@@ -222,7 +233,7 @@ sealed partial class WiimController
                             Described(ToggleRow("Keep it clear", _chkClear),
                                 "Keeps the extra bass out of the low mids, above about 200 Hz, so music and voices stay clear. " +
                                 $"The bass shelf moves down to {LoudnessClearBassFrequency} Hz, and the bass and deep bass bands handle the low end."),
-                            LabeledRow("Speakers play down to", _speakerLow),
+                            speakers,
                             Described(ToggleRow("Deep bass band", _chkDeep),
                                 "Uses a third band for the deepest bass, so the bass follows the equal-loudness curve more closely below 100 Hz. " +
                                 "It takes one more band from PEQ or RoomFit.")),
@@ -307,6 +318,8 @@ sealed partial class WiimController
                 ShowSetupRows();
                 _storedBassFrequency = settings.BassFrequency;
                 _speakerLow.Value = settings.SpeakerLow;
+                _chkSpeakers.IsChecked = settings.LimitToSpeakers;
+                ShowSpeakerLimit();
                 _graphVolume!.Value = Math.Max(0, settings.Reference - 20);
                 _ = LoadInputRowsAsync(ip);
                 ShowModeRows();
@@ -343,7 +356,8 @@ sealed partial class WiimController
                     saved.InputLevels,
                     _chkClear.IsChecked == true,
                     (_cboMusicLevel.SelectedItem as ComboBoxItem)?.Tag as int? ?? LoudnessSettings.Default.MusicLevel,
-                    Measured());
+                    Measured(),
+                    _chkSpeakers.IsChecked == true);
             }
 
             private void SelectShelves(LoudnessSettings settings)
@@ -353,6 +367,8 @@ sealed partial class WiimController
                 _cboTreble.SelectedIndex = (settings.UseRoomFit ? settings.RoomFitTreble : settings.TrebleBand) - 1;
                 _cboDeep.SelectedIndex = (settings.UseRoomFit ? settings.RoomFitDeep : settings.DeepBand) - 1;
             }
+
+            private void ShowSpeakerLimit() => _speakerLow.IsVisible = _chkSpeakers.IsChecked == true;
 
             private void ShowDeepRows()
             {
@@ -591,10 +607,14 @@ sealed partial class WiimController
                 _graph.Range = reach > 11 ? 24 : 12;
                 _graph.Bands = bands;
                 _graph.TargetCurve = target;
-                _graph.LowLimit = settings.SpeakerLow;
-                _graphLegend.Text = settings.Iso
-                    ? "Dashed: what your hearing needs at this volume (ISO 226). Solid: what Dynamic-EQ sets. Shaded: below what your speakers play."
-                    : "Solid: what Dynamic-EQ sets at this volume. Shaded: below what your speakers play.";
+                _graph.LowLimit = settings.LimitToSpeakers ? settings.SpeakerLow : 0;
+                _graphLegend.Text = (settings.Iso, settings.LimitToSpeakers) switch
+                {
+                    (true, true) => "Dashed: what your hearing needs at this volume (ISO 226). Solid: what Dynamic-EQ sets. Shaded: below what your speakers play.",
+                    (true, false) => "Dashed: what your hearing needs at this volume (ISO 226). Solid: what Dynamic-EQ sets.",
+                    (false, true) => "Solid: what Dynamic-EQ sets at this volume. Shaded: below what your speakers play.",
+                    _ => "Solid: what Dynamic-EQ sets at this volume."
+                };
             }
 
             private void ShowPreview()
