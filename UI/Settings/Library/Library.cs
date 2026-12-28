@@ -83,7 +83,7 @@ sealed partial class WiimController
                 window._owner.LocalPlayerProblem += ShowLocalProblem;
                 window.Closed += (_, _) => window._owner.LocalPlayerProblem -= ShowLocalProblem;
                 ToolTip.SetTip(_cboLibraryServer, "The music server to browse");
-                var btnFind = Pill("Find servers");
+                var btnFind = Pill("Find servers / USB");
                 btnFind.Click += async (_, _) => await FindLibraryServersAsync(force: true);
                 var btnAddShare = Pill("Add shared folder");
                 ToolTip.SetTip(btnAddShare, "Play music from a shared network folder (SMB), for example on a NAS or another computer");
@@ -221,7 +221,7 @@ sealed partial class WiimController
                     _lblLibraryStatus.Text = "No music server found";
                     _libraryRows.Children.Add(Muted(
                         "No music servers were found on your network. Start a DLNA/UPnP media server, for example Windows Media Player " +
-                        "media streaming, MinimServer, Plex, Jellyfin or a NAS media server, a Lyrion Music Server or Roon, and click Find servers. " +
+                        "media streaming, MinimServer, Plex, Jellyfin or a NAS media server, a Lyrion Music Server or Roon, and click Find servers / USB. " +
                         "You can also click Add shared folder to play music from a shared network folder. " +
                         "Plex, Emby and Jellyfin have their own pages under Music Services."));
                     return;
@@ -318,7 +318,7 @@ sealed partial class WiimController
                     _lblLibraryStatus.Text = "Couldn't read this folder";
                     _libraryRows.Children.Add(Muted(server.IsShare
                         ? "The shared folder couldn't be opened. Check that the computer or NAS is switched on and that the user name and password still work."
-                        : "The music server didn't answer. Check that it's running, then click Find servers."));
+                        : "The music server didn't answer. Check that it's running, then click Find servers / USB."));
                     UpdateLibraryButtons();
                     return;
                 }

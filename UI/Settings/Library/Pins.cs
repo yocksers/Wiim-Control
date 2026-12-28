@@ -122,7 +122,7 @@ sealed partial class WiimController
                 var item = _cboLibraryServer.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (i.Tag as MediaServer)?.Udn == pin.ServerUdn);
                 if (item?.Tag is not MediaServer server)
                 {
-                    await Dialogs.MessageAsync(window, Loc.F("{0} isn't available right now. Check that it's switched on, then click Find servers.", pin.ServerName), window._scale);
+                    await Dialogs.MessageAsync(window, Loc.F("{0} isn't available right now. Check that it's switched on, then click Find servers / USB.", pin.ServerName), window._scale);
                     return;
                 }
                 if (!ReferenceEquals(_cboLibraryServer.SelectedItem, item))
