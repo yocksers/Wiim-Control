@@ -31,7 +31,7 @@ sealed partial class WiimController
         private static readonly TimeSpan FlowArtWait = TimeSpan.FromSeconds(1.4);
         private static readonly TimeSpan FlowQueueLag = TimeSpan.FromSeconds(6);
 
-        private sealed record FlowCard(Canvas Root, Border Shadow, Image Picture, Image MirrorPicture, PathIcon Icon, ScaleTransform Scale, Rotate3DTransform Turn, TranslateTransform Move);
+        private sealed record FlowCard(Canvas Root, Border Shadow, Border Box, Border Mirror, Control Floor, Image Picture, Image MirrorPicture, PathIcon Icon, ScaleTransform Scale, Rotate3DTransform Turn, TranslateTransform Move);
 
         private sealed record FlowChange(PlayedSong Song, int Step, PlayedSong? Known, bool KeepArt);
 
@@ -85,6 +85,7 @@ sealed partial class WiimController
             _npFlowWait.Tick += (_, _) => FinishFlowChange(animate: true);
             _npFlowFlipWait.Tick += (_, _) => StartFlowFlip();
             _npFlowFlipTimer.Tick += (_, _) => StepFlowFlip();
+            _npFlowFloatTimer.Tick += (_, _) => StartFlowFloat();
             ShowFlowCovers();
         }
 
@@ -103,7 +104,7 @@ sealed partial class WiimController
                 Data = Icons.Music, Width = 130, Height = 130, Foreground = Palette.TextDim,
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
             };
-            var shadow = new Border { Width = FlowSize, Height = FlowSize, CornerRadius = corners, BoxShadow = BoxShadows.Parse("0 26 70 0 #B0000000") };
+            var shadow = new Border { Width = FlowSize, Height = FlowSize, CornerRadius = corners, BoxShadow = BoxShadows.Parse("0 26 70 0 #B0000000"), CacheMode = new BitmapCache() };
             var box = new Border
             {
                 Width = FlowSize, Height = FlowSize, CornerRadius = corners, ClipToBounds = true, Background = Palette.Input,
@@ -111,19 +112,20 @@ sealed partial class WiimController
             };
             var mirror = new Border
             {
-                Width = FlowSize, Height = FlowSize * 0.35, ClipToBounds = true, OpacityMask = MirrorFade(),
+                Width = FlowSize, Height = FlowMirrorHeight, CornerRadius = new CornerRadius(corners.BottomLeft, corners.BottomRight, 0, 0), ClipToBounds = true, OpacityMask = MirrorFade(),
                 Child = new Panel { Height = FlowSize, VerticalAlignment = VerticalAlignment.Top, Children = { mirrorPicture } }
             };
-            Canvas.SetTop(mirror, FlowSize + 6);
+            var mirrorLayer = FlowMirrorLayer(mirror);
+            var floor = FlowFloor();
             var scale = new ScaleTransform();
             var turn = new Rotate3DTransform { Depth = FlowDepth };
             var move = new TranslateTransform();
             var root = new Canvas
             {
                 Width = FlowSize, Height = FlowSize, IsVisible = false, RenderTransformOrigin = RelativePoint.Center,
-                RenderTransform = new TransformGroup { Children = { scale, turn, move } }, Children = { shadow, mirror, box }
+                RenderTransform = new TransformGroup { Children = { scale, turn, move } }, Children = { shadow, mirrorLayer, floor, box }
             };
-            return new FlowCard(root, shadow, picture, mirrorPicture, icon, scale, turn, move);
+            return new FlowCard(root, shadow, box, mirrorLayer, floor, picture, mirrorPicture, icon, scale, turn, move);
         }
 
         private static LinearGradientBrush MirrorFade() => new()
@@ -216,6 +218,7 @@ sealed partial class WiimController
             if (_npFlowChange is not { } change) return;
             _npFlowChange = null;
             _npFlowAppears = change.Known == null;
+            MoveFlowLanes(change.Step);
             _npFlowNow = change.Known is { } known ? known with { ArtUrl = known.ArtUrl.Length > 0 ? known.ArtUrl : change.Song.ArtUrl } : change.Song;
             _npFlowAfter = _npFlowNextAfter;
             _npFlowSharp = arrived ?? (change.KeepArt ? _npFlowSharp : null);

@@ -64,6 +64,7 @@ sealed partial class WiimController
     {
         var (bass, treble, deep) = RoomFitBandsOf(settings);
         if (await RoomFitLiveAsync(ip).ConfigureAwait(false) is not { } live) return null;
+        DropOutdatedPeq(ip, LoudnessRoomFitSource, RoomFitPeq(live), RoomFitAsPeq(settings));
         if (!live.Enabled)
         {
             if (!HasSavedPeq(ip, LoudnessRoomFitSource))

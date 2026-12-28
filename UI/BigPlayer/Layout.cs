@@ -196,6 +196,7 @@ sealed partial class WiimController
             _npCassetteReels?.Forget();
             _npDrifting = false;
             UpdateStageMotion();
+            StartFlowFloat();
             if (_npMotion != BackgroundMotion.Off) StartBackdropMotion();
         }
 
@@ -235,6 +236,7 @@ sealed partial class WiimController
             UpdateGalleryDrift(showing && IsGallery(style) && !RenderInfo.OnCpu && _owner.NowPlayingBackgroundMotion != BackgroundMotion.Off);
             UpdateBackdropMotion(showing && !IsAmbient(style) && !IsGallery(style) && !RenderInfo.OnCpu ? _owner.NowPlayingBackgroundMotion : BackgroundMotion.Off);
             UpdateFlowFlips(playing && IsCoverflow(style));
+            UpdateFlowFloat(playing && IsCoverflow(style) && !RenderInfo.OnCpu);
             UpdateMascotTimer();
             UpdateVuMeters();
             UpdateAnalyzer();

@@ -29,6 +29,7 @@ sealed partial class WiimController
             {
                 Classes = { "dim", "small" }, MinWidth = 34, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center
             };
+            foreach (var label in new[] { elapsedText, totalText }) TimeRoom.Reserve(label, () => position.Maximum);
             position.ValueChanged += (_, _) => { if (position.IsDragging) elapsedText.Text = owner.ElapsedText(position.Value, position.Maximum); };
             owner.MakeTimeToggle(elapsedText, () =>
             {

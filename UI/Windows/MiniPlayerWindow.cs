@@ -192,6 +192,7 @@ sealed partial class WiimController
             ToolTip.SetTip(_next, "Next");
             Content = BuildLayout();
 
+            foreach (var label in new[] { _elapsed, _total }) TimeRoom.Reserve(label, () => _position.Maximum);
             _position.ValueChanged += (_, _) => { if (_position.IsDragging) _elapsed.Text = _owner.ElapsedText(_position.Value, _position.Maximum); };
             _owner.MakeTimeToggle(_elapsed, () =>
             {

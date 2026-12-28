@@ -5,29 +5,6 @@ namespace WiimControl;
 
 sealed partial class WiimController
 {
-    internal static string InputLabel(string input) => input.ToLowerInvariant() switch
-    {
-        "wifi" => "Wi-Fi",
-        "line-in" => "Line in",
-        "line-in2" => "Line in 2",
-        "auxin" => "Aux in",
-        "optical" => "Optical",
-        "co-axial" or "coaxial" => "Coaxial",
-        "bluetooth" => "Bluetooth",
-        "hdmi" => "HDMI",
-        "phono" => "Phono",
-        "udisk" => "USB drive",
-        "pcusb" or "usb" => "USB",
-        "usb-in" => "USB in",
-        "arc" => "HDMI ARC",
-        "dab" => "DAB radio",
-        "xlr" => "XLR",
-        "rca" => "RCA",
-        "optical2" => "Optical 2",
-        "co-axial2" => "Coaxial 2",
-        _ => input
-    };
-
     internal static bool IsSameInput(string? a, string? b)
     {
         static string Plain(string? input) => input?.ToLowerInvariant() switch { "auxin" => "line-in", var other => other ?? string.Empty };

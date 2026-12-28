@@ -147,41 +147,6 @@ sealed partial class WiimController
     internal async Task<bool> UngroupAsync(string leaderIp) =>
         CommandSucceeded(await SendToDeviceAsync(leaderIp, "multiroom:Ungroup").ConfigureAwait(false));
 
-    private static string? JsonField(string? json, string name)
-    {
-        if (json == null) return null;
-        try
-        {
-            using var doc = JsonDocument.Parse(json);
-            return doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty(name, out var p)
-                ? p.ToString()
-                : null;
-        }
-        catch (JsonException) { return null; }
-    }
-
-    internal static List<(string Ip, string Uuid, int? Channel)> ParseSlaveList(string? json)
-    {
-        var result = new List<(string, string, int?)>();
-        if (json == null) return result;
-        try
-        {
-            using var doc = JsonDocument.Parse(json);
-            if (doc.RootElement.ValueKind != JsonValueKind.Object ||
-                !doc.RootElement.TryGetProperty("slave_list", out var list) ||
-                list.ValueKind != JsonValueKind.Array) return result;
-            foreach (var s in list.EnumerateArray())
-            {
-                string ip = s.TryGetProperty("ip", out var ipProp) ? ipProp.ToString() : string.Empty;
-                string uuid = s.TryGetProperty("uuid", out var uuidProp) ? NormalizeUuid(uuidProp.ToString()) : string.Empty;
-                int? channel = s.TryGetProperty("channel", out var channelProp) && int.TryParse(channelProp.ToString(), out int c) ? c : null;
-                result.Add((ip, uuid, channel));
-            }
-        }
-        catch (JsonException) { }
-        return result;
-    }
-
     internal static List<(string Address, string Name, int? Volume, bool Muted)> ParseFollowerStates(string? json)
     {
         var result = new List<(string, string, int?, bool)>();
@@ -237,11 +202,4 @@ sealed partial class WiimController
         catch (JsonException) { }
         return result;
     }
-
-    private static string NormalizeUuid(string? uuid) =>
-        new string((uuid ?? string.Empty).Replace("uuid:", "", StringComparison.OrdinalIgnoreCase)
-            .Where(Uri.IsHexDigit).ToArray()).ToUpperInvariant();
-
-    private static bool SameUuid(string a, string b) =>
-        a.Length > 0 && b.Length > 0 && (a.StartsWith(b, StringComparison.Ordinal) || b.StartsWith(a, StringComparison.Ordinal));
 }

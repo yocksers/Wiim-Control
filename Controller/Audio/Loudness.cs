@@ -410,6 +410,7 @@ sealed partial class WiimController
             return null;
         }
         var peq = found.Peq;
+        DropOutdatedPeq(ip, found.Source, peq, settings);
         if (found.TurnedOn && !HasSavedPeq(ip, found.Source))
         {
             RememberWholePeq(ip, found.Source, peq, found.Mode);
@@ -515,6 +516,7 @@ sealed partial class WiimController
         _loudnessTargets.Remove(ip);
         var sources = _loudnessSources.GetValueOrDefault(ip)?.ToList() ?? [];
         if (!old.UseRoomFit && (await GetEqStateAsync(ip))?.Source is { Length: > 0 } playing && !sources.Contains(playing)) sources.Add(playing);
+        sources.AddRange(await UnrestoredSourcesAsync(ip, old, sources));
         var modes = next == null ? await GetEqSourceModesAsync(ip) : null;
         bool restore = LoudnessFor(ip).RestorePeq;
         int[] oldBands = LoudnessBandIndices(old);
@@ -552,6 +554,7 @@ sealed partial class WiimController
         _loudnessExitDone = true;
         try { ResetLoudnessOnExitAsync().Wait(LoudnessExitWait); }
         catch (AggregateException) { }
+        SaveConfig();
         FlushConfig();
     }
 
@@ -564,6 +567,7 @@ sealed partial class WiimController
         BackgroundEqWrite.Value = true;
         if (target != null && !sources.Contains(target.Source)) sources.Add(target.Source);
         if (sources.Count == 0 && !settings.UseRoomFit && (await GetEqStateAsync(ip).ConfigureAwait(false))?.Source is { Length: > 0 } playing) sources.Add(playing);
+        sources.AddRange(await UnrestoredSourcesAsync(ip, settings, sources).ConfigureAwait(false));
         var flat = FlatLoudnessBands(settings);
         bool restore = LoudnessFor(ip).RestorePeq;
         foreach (string source in sources)
@@ -575,7 +579,7 @@ sealed partial class WiimController
             }
             if (restore && HasSavedPeq(ip, source) && await RestoreSavedPeqAsync(ip, source).ConfigureAwait(false)) continue;
             bool split = target?.Source == source ? target.Split : (await GetPeqStateAsync(ip, source).ConfigureAwait(false))?.Split ?? false;
-            await WriteLoudnessBandsAsync(ip, source, split, settings, flat).ConfigureAwait(false);
+            if (await WriteLoudnessBandsAsync(ip, source, split, settings, flat).ConfigureAwait(false) && !restore) ForgetSavedPeq(ip, source);
         }
     }
 

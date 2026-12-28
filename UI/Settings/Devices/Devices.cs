@@ -588,9 +588,11 @@ sealed partial class WiimController
                 var seekLead = cover.PositionRow.ColumnDefinitions[0];
                 var volumeLead = volumeRow.ColumnDefinitions[0];
                 volume.Mute.HorizontalAlignment = HorizontalAlignment.Center;
+                double room = 0;
+                cover.PositionRow.Loaded += (_, _) => room = TimeRoom.Widest("-0:00:00", cover.Elapsed);
                 cover.PositionRow.LayoutUpdated += (_, _) =>
                 {
-                    double lead = Math.Max(volume.Mute.DesiredSize.Width, cover.Elapsed.DesiredSize.Width);
+                    double lead = Math.Max(room, Math.Max(volume.Mute.DesiredSize.Width, cover.Elapsed.DesiredSize.Width));
                     if (Math.Abs(seekLead.MinWidth - lead) > 0.5) seekLead.MinWidth = lead;
                     if (Math.Abs(volumeLead.MinWidth - lead) > 0.5) volumeLead.MinWidth = lead;
                 };

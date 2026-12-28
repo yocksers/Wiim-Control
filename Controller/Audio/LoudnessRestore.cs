@@ -14,6 +14,7 @@ sealed partial class WiimController
 
     private readonly Dictionary<string, SavedPeq> _loudnessSaved = new();
     private readonly Dictionary<string, PeqBand> _loudnessWritten = new();
+    private readonly HashSet<string> _loudnessUnverified = [];
     private readonly Lock _loudnessSavedLock = new();
 
     private string SavedPeqKey(string ip, string source) => $"{LoudnessKey(ip)}\n{source}";
@@ -61,6 +62,52 @@ sealed partial class WiimController
         int count = (peq.Split ? peq.Left : peq.Stereo).Length;
         for (int i = 0; i < count; i++) saved.Bands[i] = ChannelBands(peq, i);
         lock (_loudnessSavedLock) _loudnessSaved[key] = saved;
+    }
+
+    internal static bool HoldsLoudnessBands(PeqBand[] bands, LoudnessSettings settings, int savedBands)
+    {
+        static bool Shelf(PeqBand band, double frequency, double q) =>
+            band.Filter is PeqFilter.LowShelf or PeqFilter.HighShelf && Math.Abs(band.Frequency - frequency) < 0.5 && Math.Abs(band.Q - q) < 0.01;
+        int[] used = LoudnessBandIndices(settings);
+        if (used.Any(i => i >= bands.Length)) return false;
+        if (Shelf(bands[used[0]], BassFrequencyOf(settings), BassQOf(settings)) || Shelf(bands[used[1]], settings.TrebleFrequency, LoudnessTrebleQ) ||
+            used.Length > 2 && Shelf(bands[used[2]], DeepFrequencyOf(settings), LoudnessDeepQ)) return true;
+        return savedBands > used.Length && Enumerable.Range(0, bands.Length).Except(used)
+            .All(i => i < PeqDefaults.Length && SameBand(bands[i], PeqDefaults[i]) || SameBand(bands[i], FlatRoomFitBand(i)));
+    }
+
+    private void DropOutdatedPeq(string ip, string source, PeqState peq, LoudnessSettings settings)
+    {
+        string key = SavedPeqKey(ip, source);
+        lock (_loudnessSavedLock)
+        {
+            if (!_loudnessUnverified.Remove(key) || !_loudnessSaved.TryGetValue(key, out var saved)) return;
+            if (!HoldsLoudnessBands(peq.Split ? peq.Left : peq.Stereo, settings, saved.Bands.Count)) _loudnessSaved.Remove(key);
+        }
+    }
+
+    private async Task<List<string>> UnrestoredSourcesAsync(string ip, LoudnessSettings settings, List<string> known)
+    {
+        string start = SavedPeqKey(ip, string.Empty);
+        List<string> others;
+        lock (_loudnessSavedLock)
+            others = _loudnessSaved.Keys.Where(key => key.StartsWith(start, StringComparison.Ordinal)).Select(key => key[start.Length..]).Except(known).ToList();
+        var found = new List<string>();
+        foreach (string source in others)
+        {
+            bool unverified;
+            lock (_loudnessSavedLock) unverified = _loudnessUnverified.Contains(start + source);
+            if (unverified)
+            {
+                bool roomFit = IsRoomFitTarget(source);
+                var peq = !roomFit ? await GetPeqStateAsync(ip, source).ConfigureAwait(false)
+                    : await RoomFitLiveAsync(ip).ConfigureAwait(false) is { } live ? RoomFitPeq(live) : null;
+                if (peq == null) continue;
+                DropOutdatedPeq(ip, source, peq, roomFit ? RoomFitAsPeq(settings) : settings);
+            }
+            if (HasSavedPeq(ip, source)) found.Add(source);
+        }
+        return found;
     }
 
     private async Task<PeqState?> FlattenPeqAsync(string ip, string source, PeqState peq)
@@ -162,6 +209,7 @@ sealed partial class WiimController
     private void ParseSavedPeqLocked(string value)
     {
         _loudnessSaved.Clear();
+        _loudnessUnverified.Clear();
         foreach (string entry in value.Split('\u0002', StringSplitOptions.RemoveEmptyEntries))
         {
             var parts = entry.Split('\u0001');
@@ -175,7 +223,9 @@ sealed partial class WiimController
                 if (channels.Count != (saved.Split ? 2 : 1) || channels.Any(c => c == null)) continue;
                 saved.Bands[index] = channels.Select(c => c!.Value).ToArray();
             }
-            _loudnessSaved[parts[0].Replace('\u0003', '\n').Replace('\u0004', '\u0001')] = saved;
+            string key = parts[0].Replace('\u0003', '\n').Replace('\u0004', '\u0001');
+            _loudnessSaved[key] = saved;
+            _loudnessUnverified.Add(key);
         }
     }
 }

@@ -53,10 +53,6 @@ sealed partial class WiimController
         return ParseSubwoofer(WirelessSubSettings(reply, sub.Uuid), knownModel: true);
     }
 
-    internal static bool IsWiimSub(string? project) =>
-        project is { Length: > 0 } && (project.Contains("WiiM_SUB", StringComparison.OrdinalIgnoreCase) ||
-                                       project.Contains("WiiM_Sub_Pro", StringComparison.OrdinalIgnoreCase));
-
     internal static bool IsPairedSubStatus(string? statusEx) =>
         IsWiimSub(ProjectOf(statusEx)) && JsonField(statusEx, "sub_master_uuid")?.Trim().Length > 0;
 
