@@ -187,7 +187,8 @@ sealed partial class WiimController
         private void PrepareCrumple()
         {
             _crumpleMiss = Random.Shared.Next(2) == 0;
-            _paperBallFace.Fill = _npCoverOld.Source is Bitmap old ? new ImageBrush(old) { Stretch = Stretch.UniformToFill } : new SolidColorBrush(Color.Parse("#ECE8DC"));
+            _paperBallFace.Fill = _npCoverOld.Source is Bitmap old ? new ImageBrush(old) { Stretch = Stretch.UniformToFill }
+                : _npCoverOld.Source is DrawingImage { Drawing: { } icon } ? new DrawingBrush(icon) { Stretch = Stretch.UniformToFill } : new SolidColorBrush(Color.Parse("#ECE8DC"));
         }
 
         private double StepMascotShutter(double s)

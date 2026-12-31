@@ -118,6 +118,10 @@ sealed partial class WiimController
         Flag("nowPlayingTextBackdrop", () => _nowPlayingTextBackdrop, value => _nowPlayingTextBackdrop = value),
         Number("backgroundMotion", () => (int)_backgroundMotion, value => _backgroundMotion = Enum.IsDefined((BackgroundMotion)value) ? (BackgroundMotion)value : BackgroundMotion.Off),
         Text("language", () => _language, value => _language = value),
+        Flag("setupDone", () => _setupDone, value => _setupDone = value, onUnlessFalse: true),
+        Flag("computerWired", () => _computerWired, value => _computerWired = value, onUnlessFalse: true),
+        Flag("streamOnlyApps", () => _streamOnlyApps, value => _streamOnlyApps = value),
+        Text("streamApps", () => AppSounds.Save(_streamApps), value => _streamApps = AppSounds.Load(value)),
         Text("theme", () => ThemeEngine.Serialize(_activeTheme), value => { if (ThemeEngine.ParseTheme(value) is { } theme) _activeTheme = theme; }),
         Text("themes", () => ThemeEngine.Serialize(_customThemes), value => _customThemes = ThemeEngine.ParseThemes(value)),
         Number("uiScale", () => _uiScalePercent, value => { if (value is >= 50 and <= 300) _uiScalePercent = value; }),
@@ -151,6 +155,8 @@ sealed partial class WiimController
         Text("tidalScopes", () => _tidalScopes, value => _tidalScopes = value),
         Text("libraryServer", () => _libraryServer, value => _libraryServer = value),
         Choice("librarySort", () => _librarySort, value => _librarySort = value),
+        Flag("libraryTiles", () => _libraryTiles, value => _libraryTiles = value),
+        Flag("radioTiles", () => _radioTiles, value => _radioTiles = value),
         Text("deviceOrder", () => string.Join('|', _deviceOrder), value => _deviceOrder = value.Split('|', StringSplitOptions.RemoveEmptyEntries).ToList()),
         Text("radioFavorites", SerializeRadioFavorites, value => _radioFavorites = ParseRadioFavorites(value)),
         Text("libraryPins", () => SerializeLibraryPins(_libraryPins), value => _libraryPins = ParseLibraryPins(value)),
@@ -225,6 +231,11 @@ sealed partial class WiimController
         Names("collapsedSections", _collapsedSections),
         Text("roonCore", () => _roonCore, value => _roonCore = value),
         Text("roonTokens", SerializeRoonTokens, ParseRoonTokens),
+        Flag("musicServer", () => _musicServerOn, value => _musicServerOn = value),
+        Text("musicServerName", () => _musicServerName, value => _musicServerName = value),
+        Flag("musicServerAwake", () => _musicServerAwake, value => _musicServerAwake = value),
+        Number("musicServerPort", () => _musicServerPort, value => { if (value is > 1023 and < 65000) _musicServerPort = value; }),
+        Text("musicFolders", () => string.Join('\u0001', _musicFolders), value => _musicFolders = [.. value.Split('\u0001', StringSplitOptions.RemoveEmptyEntries)]),
         Text("sharedFolders", SerializeSharedFolders, value => _sharedFolders = ParseSharedFolders(value)),
         Text("embyServers", SerializeEmbyServers, value => _embyServers = ParseEmbyServers(value)),
         Text("embyDeviceId", () => _embyDeviceId, value => _embyDeviceId = value),
@@ -468,19 +479,16 @@ sealed partial class WiimController
     internal void SetLanguage(string code)
     {
         if (code == Loc.Current) return;
+        ApplyLanguage(code);
+        ReopenSettingsWindow();
+    }
+
+    private void ApplyLanguage(string code)
+    {
         _language = code;
         Loc.Load(code);
         SaveConfig();
         RebuildTrayIcon();
-        if (_settingsWindow is not { } window) return;
-        var position = window.Position;
-        bool normal = window.WindowState == Avalonia.Controls.WindowState.Normal;
-        window.Closed += (_, _) => Dispatcher.UIThread.Post(() =>
-        {
-            ShowSettingsWindow();
-            if (normal && _settingsWindow != null) _settingsWindow.Position = position;
-        });
-        window.Close();
     }
 
     private bool _nowPlayingStationLogo = true;

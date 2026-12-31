@@ -65,7 +65,7 @@ sealed partial class WiimController
         {
             Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), IsVisible = false
         };
-        private readonly LevelSlider _position = new() { Margin = new Thickness(8, 0), VerticalAlignment = VerticalAlignment.Center, WheelChangesValue = false };
+        private readonly LevelSlider _position = new() { Margin = new Thickness(8, 0), VerticalAlignment = VerticalAlignment.Center };
         private readonly TextBlock _elapsed = TimeText(TextAlignment.Left);
         private readonly TextBlock _total = TimeText(TextAlignment.Right);
         private readonly Grid _positionRow = new()
@@ -78,7 +78,7 @@ sealed partial class WiimController
         private readonly PathIcon _shuffleIcon, _repeatIcon;
         private readonly LevelSlider _volume = new()
         {
-            Margin = new Thickness(6, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, IsEnabled = false, WheelChangesValue = false
+            Margin = new Thickness(6, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, IsEnabled = false
         };
         private readonly TextBlock _volumeValue = new()
         {

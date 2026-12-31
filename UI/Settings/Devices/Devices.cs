@@ -350,6 +350,7 @@ sealed partial class WiimController
             };
             if (abilities.Power) corner.Children.Add(PowerButton(d.Ip, 18, 34));
             corner.Children.Add(link);
+            corner.Children.Add(DeviceSettingsButton(d.Ip));
             actions.Children.Add(LockButton(d.Ip, 18));
             var (more, _) = IconPill(Icons.More, "More for this device");
             more.Classes.Add("flat");
@@ -458,8 +459,9 @@ sealed partial class WiimController
 
             var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
             grid.Children.Add(new StackPanel { Children = { title, message, pair } });
-            Grid.SetColumn(more, 1);
-            grid.Children.Add(more);
+            var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Top, Children = { DeviceSettingsButton(d.Ip), more } };
+            Grid.SetColumn(tools, 1);
+            grid.Children.Add(tools);
             var card = new Border { Child = grid };
             card.Classes.Add("card");
             if (_owner.CompactDevices && _owner.DeviceLayout != DeviceLayout.Dashboard)
@@ -540,6 +542,7 @@ sealed partial class WiimController
                 DropdownAction("Open the big player in its own window", () => { ShowNowPlayingWindow(d.Ip); return Task.CompletedTask; }),
                 DropdownAction("Open or close the mini player", () => { _owner.ToggleMiniPlayer(d.Ip); return Task.CompletedTask; })
             };
+            choices.AddRange(SettingChoices(d.Ip));
             choices.Add(new DropdownChoice("Remove from the list…", false, !locked, async () =>
             {
                 if (!await Dialogs.ConfirmAsync(this,
@@ -627,7 +630,7 @@ sealed partial class WiimController
             {
                 bool sending = PcAudioSupported && _owner.IsPlayingPcAudio(ip);
                 if (PcAudioSupported)
-                    ShowDropdown(button, [DropdownAction(sending ? "Stop streaming from computer" : "Stream from computer", () => SetPcAudioAsync(ip, !sending))]);
+                    ShowDropdown(button, StreamChoices(ip, sending));
                 return;
             }
             button.IsEnabled = false;
@@ -646,13 +649,15 @@ sealed partial class WiimController
                 await SwitchInputAsync(ip, input);
             })).ToList();
             if (PcAudioSupported)
-                choices.Add(DropdownAction(streaming ? "Stop streaming from computer" : "Stream from computer", () => SetPcAudioAsync(ip, !streaming)));
+                choices.AddRange(StreamChoices(ip, streaming));
             ShowDropdown(button, choices);
         }
 
-        private async Task SetPcAudioAsync(string ip, bool on)
+        private Task SetPcAudioAsync(string ip, bool on) => ShowPcAudioResultAsync(_owner.SetPcAudioAsync(ip, on), on);
+
+        private async Task ShowPcAudioResultAsync(Task<bool> starting, bool on)
         {
-            if (!await _owner.SetPcAudioAsync(ip, on) && on)
+            if (!await starting && on)
             {
                 await Dialogs.MessageAsync(this, "The device didn't start playing this computer's sound. Check that it's switched on and reachable.", _scale);
                 return;
@@ -854,15 +859,17 @@ sealed partial class WiimController
             foreach (var ip in _owner.AllDevices.Select(d => d.Ip).Where(_statuses.ContainsKey).ToList()) ApplyNowPlaying(ip);
         });
 
-        private void ApplyNowPlaying(string ip)
-        {
-            string inputText = !_statuses.TryGetValue(ip, out var known) ? "Input"
+        private string InputTextOf(string ip) => !_statuses.TryGetValue(ip, out var known) ? "Input"
                 : _owner.IsPlayingPcAudio(ip) && IsNetworkMode(known.Mode) ? "This computer"
                 : known.InputLabel.Length > 0 ? known.InputLabel
                 : _owner.IsOtherDevice(ip) ? "Network"
                 : InputOfMode(known.Mode) is { } input ? _owner.InputName(ip, input)
                 : SourceName(known.Mode) is { Length: > 0 } name ? name
                 : "Input";
+
+        private void ApplyNowPlaying(string ip)
+        {
+            string inputText = InputTextOf(ip);
             if (_inputLabels.TryGetValue(ip, out var inputLabel)) inputLabel.Text = inputText;
             ApplyPower(ip);
             if (_nowPlayingControls.TryGetValue(ip, out var card)) ApplyNowPlayingTo(ip, card);
@@ -891,7 +898,7 @@ sealed partial class WiimController
                 c.Art.ImageUrl = string.Empty;
                 c.Art.Bitmap = null;
                 c.Art.PlaceholderIcon = Icons.Music;
-                if (ReferenceEquals(c, _npControls)) SetNowPlayingPlaceholder(Icons.Music);
+                if (ReferenceEquals(c, _npControls)) SetNowPlayingPlaceholder(Icons.Music, artComing: false);
                 return;
             }
 
@@ -905,7 +912,7 @@ sealed partial class WiimController
             if (!HoldNowPlayingText(c, texts, status.ArtUrl)) (c.Title.Text, c.Artist.Text, c.Detail.Text) = texts;
             bool sameSong = songBefore == $"{texts.Title}\n{texts.Artist}";
             c.Art.PlaceholderIcon = Icons.ForInput(InputOfMode(status.Mode));
-            if (ReferenceEquals(c, _npControls)) SetNowPlayingPlaceholder(c.Art.PlaceholderIcon);
+            if (ReferenceEquals(c, _npControls)) SetNowPlayingPlaceholder(c.Art.PlaceholderIcon, status.ArtUrl.Length > 0 || _owner.OnlineArtworkSearching);
             Icons.SetPlayPause(c.PlayPauseIcon, status.IsPlaying);
             c.Playing.IsVisible = status.IsPlaying;
             c.PlayPause.IsEnabled = c.Previous.IsEnabled = c.Next.IsEnabled = true;

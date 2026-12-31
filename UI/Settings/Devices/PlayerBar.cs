@@ -97,8 +97,17 @@ sealed partial class WiimController
             _playerBar.IsVisible = ip != null;
         }
 
+        private bool _windowClosed;
+
+        protected override void OnClosed(EventArgs e)
+        {
+            _windowClosed = true;
+            base.OnClosed(e);
+        }
+
         private void UpdateMinimumWidth()
         {
+            if (_windowClosed) return;
             double needed = _owner.CompactDevices ? (_owner._sidebarHidden ? HiddenSidebarWidth : SidebarWidth) + PageSideMargins + BarMinWidth : 0;
             double width = Math.Max(BaseMinWidth, needed) * _scale;
             if (Screens.ScreenFromVisual(this) is { } screen) width = Math.Min(width, screen.WorkingArea.Width / screen.Scaling);

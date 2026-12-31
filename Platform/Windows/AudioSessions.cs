@@ -87,7 +87,7 @@ static class AudioSessions
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException) { return null; }
     }
 
-    private static List<(uint ProcessId, bool Active)> Sessions()
+    internal static List<(uint ProcessId, bool Active)> Sessions()
     {
         var found = new List<(uint, bool)>();
         IMMDeviceEnumerator? enumerator = null;

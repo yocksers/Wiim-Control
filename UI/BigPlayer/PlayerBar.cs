@@ -47,6 +47,8 @@ sealed partial class WiimController
             _npPlayerBar.Child = BuildLibraryBar(ip, OpenQueueFromBigPlayer, false, out var controls, out var volume);
             _npBarControls = controls;
             _npBarVolume = volume;
+            volume.Slider.Width = double.NaN;
+            if (volume.Slider.Parent is Control volumeRow) volumeRow.Width = BarButtonsWidth;
             if (_statuses.ContainsKey(ip)) ApplyNowPlayingTo(ip, controls);
             ApplyVolumeTo(ip, volume);
         }

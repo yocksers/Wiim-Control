@@ -19,7 +19,7 @@ sealed partial class WiimController
                 await Dialogs.MessageAsync(this, "Add a WiiM device on the Devices page first.", _scale);
                 return null;
             }
-            var device = new ComboBox { Width = 380, Margin = new Thickness(0, 12, 0, 0) };
+            var device = new SteadyComboBox { Width = 380, Margin = new Thickness(0, 12, 0, 0) };
             foreach (var d in devices) device.Items.Add(ComboItem(d.Ip, d.Name));
             string start = devices.Any(d => d.Ip == preferredIp) ? preferredIp! : devices.Any(d => d.Ip == _owner._deviceIp) ? _owner._deviceIp : devices[0].Ip;
             device.SelectedIndex = devices.FindIndex(d => d.Ip == start);

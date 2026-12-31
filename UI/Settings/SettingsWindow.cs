@@ -27,7 +27,6 @@ sealed partial class WiimController
         private readonly Dictionary<Control, Action<string>> _sectionHandlers = new();
         private readonly Panel _content = new();
         private Control? _devicesPage;
-        private Button? _displayNav;
         private Border? _sidebar;
         private Button? _homeTheaterNav;
         private Button? _showMenuButton;
@@ -48,6 +47,7 @@ sealed partial class WiimController
 
         private string? _comboActive;
         private bool _followActive;
+        private string? _openFor;
         private readonly List<(Control Page, Func<Task> Refresh)> _devicePages = [];
         private readonly Dictionary<string, TextBlock> _inputLabels = new();
         private bool _closeFlushing;
@@ -112,6 +112,7 @@ sealed partial class WiimController
             Content = _scaler;
             LoadFromOwner();
             HookIdleBigPlayer();
+            HookMouseBack();
             Opened += (_, _) =>
             {
                 if (!_owner._startFullScreen) return;
@@ -263,6 +264,40 @@ sealed partial class WiimController
             return (button, icon);
         }
 
+        private static Button PlusPill(string text)
+        {
+            var button = Pill(string.Empty);
+            button.Content = new StackPanel
+            {
+                Orientation = Orientation.Horizontal, Spacing = 6,
+                Children =
+                {
+                    new PathIcon { Data = Icons.Plus, Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center },
+                    new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center }
+                }
+            };
+            button.VerticalAlignment = VerticalAlignment.Center;
+            return button;
+        }
+
+        private static void MakeSearchBox(TextBox box, Func<Task> search)
+        {
+            var (button, icon) = IconButton(Icons.Search);
+            button.Width = button.Height = 28;
+            button.Padding = new Thickness(4);
+            button.Margin = new Thickness(5, 0, 0, 0);
+            icon.Foreground = Palette.TextMuted;
+            ToolTip.SetTip(button, "Search");
+            button.Click += async (_, _) => await search();
+            box.InnerLeftContent = button;
+            box.KeyDown += async (_, e) =>
+            {
+                if (e.Key != Key.Enter) return;
+                e.Handled = true;
+                await search();
+            };
+        }
+
         private static TextBlock Muted(string text) => new()
         {
             Text = text, Classes = { "muted" }, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 6)
@@ -327,15 +362,22 @@ sealed partial class WiimController
             foreach (var r in rows) list.Children.Add(r);
         }
 
-        private const double HeaderButtonGap = 16;
+        private const double HeaderButtonGap = 16, HeaderSearchGap = 24, HeaderSearchWidth = 330, HeaderSearchMinWidth = 190;
 
         private Control Page(string title, TextBlock? subtitle, Control[] actions, Control body, bool scroll = true, bool subtitleBelow = false,
-            Control[]? secondRow = null)
+            Control[]? secondRow = null, TextBox? search = null)
         {
             var titleRow = new StackPanel { Orientation = Orientation.Horizontal };
             var titleText = new TextBlock { Text = title, Classes = { "title" } };
             titleRow.Children.Add(titleText);
             if (subtitle != null && !subtitleBelow) titleRow.Children.Add(subtitle);
+            if (search != null)
+            {
+                search.Width = HeaderSearchWidth;
+                search.Margin = new Thickness(HeaderSearchGap, 0, 0, 0);
+                search.VerticalAlignment = VerticalAlignment.Center;
+                titleRow.Children.Add(search);
+            }
 
             var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), RowDefinitions = new RowDefinitions("Auto,Auto"), Margin = new Thickness(0, 0, 0, 18) };
             header.Children.Add(titleRow);
@@ -369,7 +411,16 @@ sealed partial class WiimController
                 bool? wrapped = null;
                 void FitButtons()
                 {
-                    bool wrap = titleRow.DesiredSize.Width + buttons.DesiredSize.Width + HeaderButtonGap > header.Bounds.Width;
+                    double titleWidth = titleRow.Children.Sum(c => c.DesiredSize.Width), used = buttons.DesiredSize.Width + HeaderButtonGap;
+                    if (search != null)
+                    {
+                        titleWidth -= search.DesiredSize.Width;
+                        double room = header.Bounds.Width - titleWidth - HeaderSearchGap;
+                        if (room - used >= HeaderSearchMinWidth) room -= used;
+                        search.Width = Math.Clamp(room, HeaderSearchMinWidth, HeaderSearchWidth);
+                        if (search.IsVisible) titleWidth += HeaderSearchGap + HeaderSearchMinWidth;
+                    }
+                    bool wrap = titleWidth + used > header.Bounds.Width;
                     if (wrap == wrapped) return;
                     wrapped = wrap;
                     Grid.SetRow(buttons, wrap ? 2 : 0);
@@ -380,6 +431,11 @@ sealed partial class WiimController
                 header.SizeChanged += (_, _) => FitButtons();
                 buttons.SizeChanged += (_, _) => FitButtons();
                 titleRow.SizeChanged += (_, _) => FitButtons();
+                if (search != null)
+                    search.PropertyChanged += (_, e) =>
+                    {
+                        if (e.Property == IsVisibleProperty) FitButtons();
+                    };
             }
 
             var page = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Margin = new Thickness(30, 20, 30, 16) };
@@ -402,6 +458,7 @@ sealed partial class WiimController
             Reloaded += _library.FillDevices;
             var libraryPage = new LazyPage(_library.Build);
             _libraryPage = libraryPage;
+            var foldersPage = new LazyPage(new FoldersPage(this).Build);
             var spotify = new SpotifyPage(this);
             Reloaded += spotify.FillDevices;
             var spotifyPage = new LazyPage(spotify.Build);
@@ -483,7 +540,8 @@ sealed partial class WiimController
             var audioSettings = new AudioSettingsPage(this);
             Reloaded += audioSettings.FillDevices;
             var audioSettingsPage = new LazyPage(audioSettings.Build);
-            var loudnessPage = new LazyPage(new LoudnessPage(this).Build);
+            var loudness = new LoudnessPage(this);
+            var loudnessPage = new LazyPage(loudness.Build);
             Reloaded += _amp.FillDevices;
             var ampPage = new LazyPage(_amp.Build);
             _ampPageRef = ampPage;
@@ -498,40 +556,59 @@ sealed partial class WiimController
                 (inputsPage, () => inputs.RefreshInputsAsync()), (subwooferPage, () => subwoofer.RefreshSubwooferAsync()),
                 (roomFitPage, () => _eq.RefreshRoomFitAsync())
             ]);
+            _deviceSettings.AddRange([
+                new(GroupSound, SettingEqualizer, Icons.Equalizer, eqPage, EqualizerTextAsync, "Not available", _eq.FillEqAmpCombo, () => _eq.EqIp),
+                new(GroupSound, "RoomFit", Icons.Room, roomFitPage, RoomFitTextAsync, "Not set up", _eq.FillRoomFitAmpCombo, () => _eq.RoomFitIp,
+                    Refresh: () => _ = _eq.RefreshRoomFitAsync()),
+                new(GroupSound, SettingDynamicEq, Icons.Volume, loudnessPage, DynamicEqTextAsync, "Off", Picked: () => loudness.Ip),
+                new(GroupSound, "Audio settings", Icons.AudioSettings, audioSettingsPage, Fixed("Volume limit, balance and more"), "Not available",
+                    audioSettings.FillDevices, () => audioSettings.Ip),
+                new(GroupConnections, "Inputs", Icons.Input, inputsPage, InputTextAsync, "Names and shown inputs", inputs.FillDevices, () => inputs.Ip),
+                new(GroupConnections, "Output", Icons.Output, outputPage, OutputTextAsync, "Not available", output.FillDevices, () => output.Ip),
+                new(GroupConnections, SubwooferPage.SectionSubOut, Icons.Speaker, subwooferPage, SubOutTextAsync, "Not available", subwoofer.FillDevices, () => subwoofer.Ip,
+                    SubwooferPage.SectionSubOut, ip => _owner.SubwooferSupport(ip) != false),
+                new(GroupConnections, SubwooferPage.SectionHighPass, Icons.HighPass, subwooferPage, HighPassTextAsync, "Not available", subwoofer.FillDevices, () => subwoofer.Ip,
+                    SubwooferPage.SectionHighPass, ip => _owner.HighPassSupport(ip) != false),
+                new(GroupConnections, AmpPage.SectionNetwork, Icons.Wifi, ampPage, NetworkTextAsync, "Not available", _amp.FillDevices, () => _amp.Ip, AmpPage.SectionNetwork),
+                new(GroupTimers, AmpPage.SectionAlarms, Icons.Alarm, ampPage, AlarmsTextAsync, "Not available", _amp.FillDevices, () => _amp.Ip, AmpPage.SectionAlarms),
+                new(GroupTimers, SettingSleepTimer, Icons.Sleep, sleepPage, SleepTextAsync, "Off"),
+                new(GroupDevice, AmpPage.SectionHardware, Icons.Wrench, ampPage, Fixed("Lights and buttons"), "Not available", _amp.FillDevices, () => _amp.Ip,
+                    AmpPage.SectionHardware),
+                new(GroupDevice, AmpPage.SectionDisplay, Icons.Display, ampPage, Fixed("Brightness and clock"), "Not available", _amp.FillDevices, () => _amp.Ip,
+                    AmpPage.SectionDisplay, ip => _owner.HasScreen(ip)),
+                new(GroupDevice, AmpPage.SectionRemote, Icons.Remote, ampPage, RemoteTextAsync, "Volume steps", _amp.FillDevices, () => _amp.Ip, AmpPage.SectionRemote),
+                new(GroupDevice, AmpPage.SectionStandby, Icons.Power, ampPage, StandbyTextAsync, "Not available", _amp.FillDevices, () => _amp.Ip, AmpPage.SectionStandby),
+                new(GroupDevice, AmpPage.SectionDeviceInfo, Icons.Info, ampPage, DeviceInfoTextAsync, "Not available", _amp.FillDevices, () => _amp.Ip,
+                    AmpPage.SectionDeviceInfo)
+            ]);
+            AddDeviceSettingsPage();
 
             var hideMenu = MenuButton(Icons.HideMenu, "Hide the menu", hidden: true);
             hideMenu.Margin = new Thickness(0, 0, 14, 0);
             hideMenu.VerticalAlignment = VerticalAlignment.Top;
             DockPanel.SetDock(hideMenu, Dock.Right);
-            var header = new DockPanel { Children = { hideMenu, new StackPanel { Children = { _lblDeviceName, _lblDeviceIp } } } };
+            var gear = SettingsGear();
+            DockPanel.SetDock(gear, Dock.Right);
+            var header = new DockPanel { Children = { hideMenu, gear, new StackPanel { Children = { _lblDeviceName, _lblDeviceIp } } } };
             DockPanel.SetDock(header, Dock.Top);
             var sidebarItems = new StackPanel();
             sidebarItems.Children.Add(NavSection("Devices", NavGroup(Nav("Devices", Icons.Speaker, devicesPage), Nav("Multiroom", Icons.Link, multiroomPage),
                 _homeTheaterNav, Nav("Presets", Icons.Star, presetsPage))));
             sidebarItems.Children.Add(NavSection("Library", NavGroup(
-                Nav("Browse", Icons.Library, libraryPage), Nav("Queue", Icons.Queue, queuePage), Nav("Recent", Icons.History, recentPage))));
+                Nav("Browse", Icons.Library, libraryPage), Nav("Queue", Icons.Queue, queuePage), Nav("Recent", Icons.History, recentPage),
+                Nav("Folders", Icons.Folder, foldersPage))));
             sidebarItems.Children.Add(NavSection("Music Services", NavGroup(
                 _spotifyNav, _tidalNav, _deezerNav, _plexNav, _embyNav, radioNav, Nav("Services", Icons.Cast, streamingPage))));
-            sidebarItems.Children.Add(NavSection("Audio", NavGroup(
-                Nav("Equalizer", Icons.Equalizer, eqPage), Nav("RoomFit", Icons.Room, roomFitPage), Nav("Output", Icons.Output, outputPage), Nav("Inputs", Icons.Input, inputsPage),
-                Nav(SubwooferPage.SectionHighPass, Icons.HighPass, subwooferPage, SubwooferPage.SectionHighPass), Nav("Dynamic-EQ", Icons.Volume, loudnessPage),
-                Nav("Audio settings", Icons.AudioSettings, audioSettingsPage),
-                Nav(SubwooferPage.SectionSubOut, Icons.Speaker, subwooferPage, SubwooferPage.SectionSubOut))));
-            var deviceInfoNav = Nav(AmpPage.SectionDeviceInfo, Icons.Info, ampPage, AmpPage.SectionDeviceInfo);
-            deviceInfoNav.Click += (_, _) => _amp.CountDeviceInfoClick(ampPage);
-            var general = NavGroup(
-                deviceInfoNav, Nav(AmpPage.SectionNetwork, Icons.Wifi, ampPage, AmpPage.SectionNetwork),
-                Nav(AmpPage.SectionStandby, Icons.Power, ampPage, AmpPage.SectionStandby), Nav(AmpPage.SectionRemote, Icons.Remote, ampPage, AmpPage.SectionRemote));
-            var automation = NavGroup(
-                Nav(AmpPage.SectionAlarms, Icons.Alarm, ampPage, AmpPage.SectionAlarms), Nav("Sleep timer", Icons.Sleep, sleepPage));
-            _displayNav = Nav(AmpPage.SectionDisplay, Icons.Display, ampPage, AmpPage.SectionDisplay);
-            sidebarItems.Children.Add(NavSection("Hardware", NavGroup(Nav(AmpPage.SectionHardware, Icons.Wrench, ampPage, AmpPage.SectionHardware), _displayNav)));
-            sidebarItems.Children.Add(NavSection("Automation", automation));
-            sidebarItems.Children.Add(NavSection("General", general));
             sidebarItems.Children.Add(NavSection("Wiim Control", NavGroup(
                 Nav("Media keys", Icons.Keyboard, mediaKeysPage), Nav("General", Icons.Settings, generalPage), Nav("Updates", Icons.Update, updatesPage),
                 Nav("Themes", Icons.Palette, themesPage), Nav("Documentation", Icons.Info, documentationPage))));
 
+            _pageBacks[libraryPage] = _library.StepBack;
+            _pageBacks[spotifyPage] = spotify.StepBack;
+            _pageBacks[tidalPage] = tidal.StepBack;
+            _pageBacks[deezerPage] = deezer.StepBack;
+            _pageBacks[plexPage] = plex.StepBack;
+            _pageBacks[embyPage] = emby.StepBack;
             var menuScroll = MenuScroller(sidebarItems);
             var (toTop, toTopIcon) = IconButton(Icons.ToTop);
             toTopIcon.Width = toTopIcon.Height = 18;
@@ -708,18 +785,16 @@ sealed partial class WiimController
             var item = new Button { Content = grid };
             item.Classes.Add("nav");
             item.Click += (_, _) => ShowPage(page, section);
-            if (!_content.Children.Contains(page))
-            {
-                page.IsVisible = false;
-                _content.Children.Add(page);
-            }
+            AddPage(page);
             _pages.Add((item, bar, page, section));
             return item;
         }
 
         private void ShowPage(Control page, string? section = null)
         {
-            section ??= _pages.FirstOrDefault(p => p.Page == page).Section;
+            NoteMenuPage(page);
+            _shownPage = page;
+            section ??= _pages.FirstOrDefault(p => p.Page == page).Section ?? _deviceSettings.FirstOrDefault(s => s.Page == page)?.Section;
             foreach (var (item, bar, p, s) in _pages)
             {
                 bool selected = p == page && s == section;
@@ -732,11 +807,13 @@ sealed partial class WiimController
                 if (_pageTitles.TryGetValue(shown, out var title)) title.Text = section;
                 handler(section);
             }
-            foreach (var p in _pages.Select(p => p.Page).Distinct())
+            if (IsSettingsPage(page)) AddBackButton(page, shown);
+            foreach (var p in _content.Children)
             {
                 p.IsVisible = p == page;
                 if (p is LazyPage { Child: { } child }) child.IsVisible = p == page;
             }
+            UpdateSettingsGear();
         }
 
         private void ReloadSoon(bool refreshEq) => Dispatcher.UIThread.Post(() =>
@@ -816,14 +893,10 @@ sealed partial class WiimController
             if (!any && _pages.FirstOrDefault(p => p.Item == _homeTheaterNav).Page is { IsVisible: true } && _devicesPage != null) ShowPage(_devicesPage);
         }
 
-        private void UpdateDisplayNav()
+        private void UpdateDeviceNav()
         {
             UpdateHomeTheaterNav();
-            if (_displayNav == null) return;
-            bool any = _owner._knownDevices.Any(d => _owner.HasScreen(d.Ip));
-            _displayNav.IsVisible = any;
-            if (!any && _amp.Section == AmpPage.SectionDisplay && _pages.Any(p => p.Item == _displayNav && p.Page.IsVisible))
-                ShowPage(_pages.First(p => p.Item == _displayNav).Page, AmpPage.SectionDeviceInfo);
+            _deviceSettingsView?.UpdateRows();
         }
 
         private sealed class LazyPage(Func<Control> build, Action? built = null) : Decorator
@@ -878,7 +951,8 @@ sealed partial class WiimController
             _lblDeviceIp.Text = _owner._deviceIp;
             RebuildDeviceCards();
 
-            UpdateDisplayNav();
+            UpdateDeviceNav();
+            UpdateSettingsGear();
             Reloaded?.Invoke();
 
             _loading = false;

@@ -254,7 +254,7 @@ sealed partial class WiimController
 
             private Grid BuildClockColorRow(string ip, ScreenUi ui, int clockView, string current)
             {
-                var combo = new ComboBox
+                var combo = new SteadyComboBox
                 {
                     Width = 260,
                     ItemTemplate = new FuncDataTemplate<ClockColor>((color, _) =>

@@ -225,7 +225,7 @@ sealed partial class WiimController
 
         private void FillAmpCombo(ComboBox combo, Func<string, bool>? others = null)
         {
-            string selected = (_followActive ? null : AmpOf(combo)) ?? _owner._deviceIp;
+            string selected = _openFor ?? (_followActive ? null : AmpOf(combo)) ?? _owner._deviceIp;
             combo.Items.Clear();
             var devices = _owner._knownDevices.ToList();
             if (others != null) devices.AddRange(_owner.OtherDevices.Where(o => others(o.Ip)).Select(o => o.AsKnown));

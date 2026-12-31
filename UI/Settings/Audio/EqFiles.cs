@@ -87,7 +87,7 @@ sealed partial class WiimController
                     var only = choices[0].Preset;
                     return await Dialogs.ConfirmAsync(window, $"Import the {what} “{only.Name}” and {where}?", window._scale) ? only : null;
                 }
-                var combo = new ComboBox { Width = 320, Margin = new Thickness(0, 10, 0, 0) };
+                var combo = new SteadyComboBox { Width = 320, Margin = new Thickness(0, 10, 0, 0) };
                 foreach (var (amp, preset) in choices) combo.Items.Add(ComboItem(preset, several ? $"{preset.Name}  ({amp})" : preset.Name));
                 combo.SelectedIndex = 0;
                 var content = new StackPanel

@@ -13,7 +13,8 @@ sealed class PcAudioServer : IDisposable
     private const int BitsPerSample = StreamBits;
     private static readonly TimeSpan CatchUpAfter = TimeSpan.FromSeconds(4);
     private static readonly TimeSpan CatchUp = TimeSpan.FromMilliseconds(1200);
-    private const int QueuedChunks = 300;
+    private static readonly TimeSpan MostWaiting = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan SendBuffer = TimeSpan.FromMilliseconds(250);
     private const int MaxRequestBytes = 8192;
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan FillInterval = TimeSpan.FromMilliseconds(20);
@@ -23,14 +24,72 @@ sealed class PcAudioServer : IDisposable
 
     private readonly TcpListener _listener = new(IPAddress.Any, 0);
     private readonly CancellationTokenSource _stop = new();
-    private readonly List<Channel<byte[]>> _clients = [];
+    private readonly List<Client> _clients = [];
     private readonly int _sampleRate;
     private readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
     private readonly Timer _filler;
     private TimeSpan _lastAudio;
     private TimeSpan _silenceUntil;
 
+    private sealed class Client
+    {
+        private readonly Channel<byte[]> _queue = Channel.CreateUnbounded<byte[]>();
+        private long _waiting;
+        private long _toSkip;
+        private long _kept;
+
+        internal long Kept => Interlocked.Read(ref _kept);
+
+        internal void Add(byte[] pcm, long most)
+        {
+            Interlocked.Add(ref _waiting, pcm.Length);
+            Interlocked.Add(ref _kept, pcm.Length);
+            if (!_queue.Writer.TryWrite(pcm)) return;
+            while (Interlocked.Read(ref _waiting) > most && _queue.Reader.TryRead(out var oldest))
+            {
+                Interlocked.Add(ref _waiting, -oldest.Length);
+                Interlocked.Add(ref _kept, -oldest.Length);
+            }
+        }
+
+        internal void Skip(long bytes) => Interlocked.Add(ref _toSkip, bytes);
+
+        internal async IAsyncEnumerable<byte[]> ReadAsync([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken token)
+        {
+            await foreach (var pcm in _queue.Reader.ReadAllAsync(token).ConfigureAwait(false))
+            {
+                Interlocked.Add(ref _waiting, -pcm.Length);
+                if (Interlocked.Read(ref _toSkip) > 0)
+                {
+                    Interlocked.Add(ref _toSkip, -pcm.Length);
+                    Interlocked.Add(ref _kept, -pcm.Length);
+                }
+                else yield return pcm;
+            }
+        }
+
+        internal void End() => _queue.Writer.TryComplete();
+    }
+
     public int SampleRate => _sampleRate;
+
+    private long BytesOf(TimeSpan time) => (long)(time.TotalSeconds * _sampleRate) * FrameBytes;
+
+    internal bool CatchesUp { get; set; } = true;
+
+    internal (object Listener, TimeSpan Fed)? LatestListener
+    {
+        get
+        {
+            lock (_clients) return _clients.Count == 0 ? null : (_clients[^1], TimeSpan.FromSeconds(_clients[^1].Kept / (double)(FrameBytes * _sampleRate)));
+        }
+    }
+
+    internal void Skip(TimeSpan time)
+    {
+        lock (_clients)
+            foreach (var client in _clients) client.Skip(BytesOf(time));
+    }
 
     public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
     public int ClientCount { get { lock (_clients) return _clients.Count; } }
@@ -51,7 +110,7 @@ sealed class PcAudioServer : IDisposable
         {
             _lastAudio = _silenceUntil = _clock.Elapsed;
             if (_clients.Count > 0) LastClientSeen = DateTime.UtcNow;
-            foreach (var client in _clients) client.Writer.TryWrite(pcm);
+            foreach (var client in _clients) client.Add(pcm, BytesOf(MostWaiting));
         }
     }
 
@@ -67,7 +126,7 @@ sealed class PcAudioServer : IDisposable
             long frames = (long)(gap.TotalSeconds * _sampleRate);
             if (frames <= 0 || _clients.Count == 0) return;
             var silence = new byte[frames * FrameBytes];
-            foreach (var client in _clients) client.Writer.TryWrite(silence);
+            foreach (var client in _clients) client.Add(silence, BytesOf(MostWaiting));
         }
     }
 
@@ -94,10 +153,12 @@ sealed class PcAudioServer : IDisposable
     private async Task ServeAsync(TcpClient tcp)
     {
         using var _ = tcp;
-        var stream = tcp.GetStream();
-        Channel<byte[]>? queue = null;
+        Client? queue = null;
         try
         {
+            tcp.NoDelay = true;
+            tcp.SendBufferSize = (int)BytesOf(SendBuffer);
+            var stream = tcp.GetStream();
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
             timeout.CancelAfter(RequestTimeout);
             string? request = await ReadRequestAsync(stream, timeout.Token).ConfigureAwait(false);
@@ -113,19 +174,16 @@ sealed class PcAudioServer : IDisposable
             if (method == "HEAD") return;
             await stream.WriteAsync(WavHeader(), _stop.Token).ConfigureAwait(false);
 
-            queue = Channel.CreateBounded<byte[]>(new BoundedChannelOptions(QueuedChunks)
-            {
-                FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true
-            });
+            queue = new Client();
             lock (_clients) _clients.Add(queue);
             var streaming = System.Diagnostics.Stopwatch.StartNew();
-            long catchUpBytes = (long)(CatchUp.TotalSeconds * _sampleRate) * Channels * BitsPerSample / 8, skipped = 0;
-            await foreach (var chunk in queue.Reader.ReadAllAsync(_stop.Token).ConfigureAwait(false))
+            bool caughtUp = !CatchesUp;
+            await foreach (var chunk in queue.ReadAsync(_stop.Token).ConfigureAwait(false))
             {
-                if (skipped < catchUpBytes && streaming.Elapsed > CatchUpAfter)
+                if (!caughtUp && streaming.Elapsed > CatchUpAfter)
                 {
-                    skipped += chunk.Length;
-                    continue;
+                    caughtUp = true;
+                    queue.Skip(BytesOf(CatchUp));
                 }
                 await stream.WriteAsync(chunk, _stop.Token).ConfigureAwait(false);
             }
@@ -182,7 +240,7 @@ sealed class PcAudioServer : IDisposable
         _listener.Stop();
         lock (_clients)
         {
-            foreach (var client in _clients) client.Writer.TryComplete();
+            foreach (var client in _clients) client.End();
             _clients.Clear();
         }
     }

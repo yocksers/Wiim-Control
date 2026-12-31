@@ -30,7 +30,8 @@ sealed partial class WiimController
                 _npStageFade.PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) ApplyStageFade(); };
             }
             bool open = NpStyle == NowPlayingStyle.Mascot && _npStageBox.IsVisible;
-            if (_npStageBox.ClipToBounds == open) _npStageBox.ClipToBounds = !open;
+            bool beyondEdges = open || NpStyle == NowPlayingStyle.Polaroid;
+            if (_npStageBox.ClipToBounds == beyondEdges) _npStageBox.ClipToBounds = !beyondEdges;
             if (!open)
             {
                 if (_stageFadeShape == null) return;

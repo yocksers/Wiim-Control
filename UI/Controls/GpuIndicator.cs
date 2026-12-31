@@ -19,7 +19,6 @@ sealed class GpuIndicator : StackPanel
         Orientation = Orientation.Horizontal;
         Spacing = 6;
         VerticalAlignment = VerticalAlignment.Center;
-        Background = Brushes.Transparent;
         Children.Add(new RenderProbe());
         Children.Add(_dot);
         Children.Add(_text);
@@ -44,9 +43,5 @@ sealed class GpuIndicator : StackPanel
         if (RenderInfo.Gpu is not { } gpu) return;
         _dot.Fill = gpu ? GpuBrush : CpuBrush;
         _text.Text = gpu ? "GPU" : "CPU";
-        ToolTip.SetTip(this, gpu
-            ? Loc.F("Animations are drawn by the graphics card ({0}).", RenderInfo.Backend)
-            : Loc.T("Animations are drawn by the processor instead of the graphics card, so moving styles like the spinning CD can stutter. " +
-                    "This happens over Remote Desktop, in virtual machines and with some graphics drivers."));
     }
 }

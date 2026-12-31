@@ -28,7 +28,10 @@ sealed partial class WiimController
         _computerTimer.Start();
     }
 
-    private bool ComputerSoundGoesToWiim => _outputMonitor?.IsEnabledOutputActive ?? true;
+    private bool OutputControlsWiim => _outputMonitor?.IsEnabledOutputActive ?? true;
+
+    internal static bool SoundReachesInput(string? input, bool wired, bool outputEnabled) =>
+        IsCableInput(input) && outputEnabled && (wired || input == "bluetooth");
 
     private static bool IsCableInput(string? input) => input is not null and not "wifi" and not "udisk";
 
@@ -36,6 +39,18 @@ sealed partial class WiimController
     {
         _ = ReadComputerPlaybackAsync();
         _settingsWindow?.OnComputerPlaybackChanged();
+    }
+
+    private async Task ControlOtherPlayerAsync(string action)
+    {
+        if ((_computerPlayback ??= CreateComputerPlayback()) is not { } reader) return;
+        bool reading = _computerReading;
+        var accepts = StreamedPlayers();
+        await Task.Run(async () =>
+        {
+            if (!reading && (accepts == null || await reader.ReadAsync(accepts) == null)) await reader.ReadAsync();
+            await reader.ControlAsync(action);
+        });
     }
 
     private void StopComputerPlayback()
@@ -64,7 +79,9 @@ sealed partial class WiimController
             SetComputerTrack(null);
             return;
         }
-        if (LocalPlaying)
+        var accepts = StreamedPlayers();
+        bool localCounts = accepts?.Invoke(LocalIp) != false;
+        if (LocalPlaying && localCounts)
         {
             SetComputerTrack(LocalComputerTrack());
             return;
@@ -76,7 +93,7 @@ sealed partial class WiimController
         try
         {
             if (OperatingSystem.IsWindows()) defaultOutput = await Task.Run(ComputerOutputs.DefaultId);
-            track = await Task.Run(reader.ReadAsync);
+            track = await Task.Run(() => reader.ReadAsync(accepts));
         }
         catch (Exception) { track = null; }
         finally { _computerReading = false; }
@@ -87,7 +104,7 @@ sealed partial class WiimController
         }
         bool outputChanged = !string.Equals(defaultOutput, _computerDefaultOutput, StringComparison.OrdinalIgnoreCase);
         _computerDefaultOutput = defaultOutput;
-        if (LocalPlaying || LocalPlayerActive && (track == null || !track.Playing && ShowsLocalTrack)) track = LocalComputerTrack();
+        if (localCounts && (LocalPlaying || LocalPlayerActive && (track == null || !track.Playing && ShowsLocalTrack))) track = LocalComputerTrack();
         SetComputerTrack(track);
         if (outputChanged) _settingsWindow?.OnComputerPlaybackChanged();
     }
@@ -147,12 +164,12 @@ sealed partial class WiimController
     private bool ShowsComputerPlayback(int mode) => _computerTrack != null && InputFromComputer(mode);
 
     private bool ControlsComputerPlayback(string ip) =>
-        _computerTrack != null && (_pcAudioIp == ip ||
-            _lastInputs.TryGetValue(ip, out var input) && IsCableInput(input) && ComputerSoundGoesToWiim && (input != "bluetooth" || IsBluetoothFromThisComputer(ip)));
+        _computerTrack is { } track && (_pcAudioIp == ip && IsStreamed(track) ||
+            _lastInputs.TryGetValue(ip, out var input) && SoundReachesInput(input, _computerWired, OutputControlsWiim) && (input != "bluetooth" || IsBluetoothFromThisComputer(ip)));
 
     internal bool PlaysFromComputer(int mode) => ShowsComputerPlayback(mode);
 
-    internal bool InputFromComputer(int mode) => IsCableInput(InputOfMode(mode)) && ComputerSoundGoesToWiim;
+    internal bool InputFromComputer(int mode) => SoundReachesInput(InputOfMode(mode), _computerWired, OutputControlsWiim);
 
     internal string? ComputerSoundSource => _computerDefaultOutput;
 
@@ -206,6 +223,7 @@ sealed partial class WiimController
     private ComputerTrack? ComputerTrackShownOn(DeviceStatus status)
     {
         if (!(status.StreamFromComputer || ShowsComputerPlayback(status.Mode)) || _computerTrack is not { } track) return null;
+        if (status.StreamFromComputer && !IsStreamed(track)) return null;
         if (InputOfMode(status.Mode) == "bluetooth" && !ThisComputer.Names.Contains(status.BluetoothName, StringComparer.OrdinalIgnoreCase)) return null;
         return track;
     }

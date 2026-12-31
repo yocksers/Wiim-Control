@@ -59,13 +59,16 @@ sealed partial class WiimController
         if (_miniPlayers.TryGetValue(ip, out var open))
         {
             if (open.WindowState == WindowState.Minimized) open.WindowState = WindowState.Normal;
-            if (activate) open.Activate();
+            if (!activate) return;
+            open.Activate();
+            MacWindows.BringToFront(open);
             return;
         }
         var window = new MiniPlayerWindow(this, ip, _miniPlayers.Count) { ShowActivated = activate };
         window.Closed += (_, _) => { if (_miniPlayers.TryGetValue(ip, out var current) && ReferenceEquals(current, window)) _miniPlayers.Remove(ip); };
         _miniPlayers[ip] = window;
         window.Show();
+        if (activate) MacWindows.BringToFront(window);
     }
 
     internal bool IsMiniPlayerOpen(string ip) => _miniPlayers.ContainsKey(ip);

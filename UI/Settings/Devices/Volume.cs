@@ -12,7 +12,7 @@ sealed partial class WiimController
         private VolumeControls CreateVolumeControls(string ip)
         {
             var (mute, muteIcon) = IconButton(Icons.Volume);
-            var slider = new LevelSlider { Margin = new Thickness(6, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center, WheelChangesValue = false };
+            var slider = new LevelSlider { Margin = new Thickness(6, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
             var value = new TextBlock
             {
                 Text = "–", Classes = { "muted" }, MinWidth = 34, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center

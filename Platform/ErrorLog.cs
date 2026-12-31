@@ -16,7 +16,7 @@ static class ErrorLog
 
     public static string FilePath => Path.Combine(WiimController.ConfigDirectory, "wiim-errors.log");
 
-    public static void Write(string source, Exception? exception)
+    public static void Write(string source, Exception? exception, string? summary = null)
     {
         try
         {
@@ -43,11 +43,12 @@ static class ErrorLog
                 if (info.Exists && info.Length > MaxSize) File.Move(FilePath, FilePath + ".old", overwrite: true);
                 var text = new StringBuilder();
                 text.Append(now.ToString(TimeFormat, CultureInfo.InvariantCulture))
-                    .Append($" [{source}] version {typeof(ErrorLog).Assembly.GetName().Version}").AppendLine();
+                    .Append($" [{source}] version {typeof(ErrorLog).Assembly.GetName().Version}{(summary == null ? "" : ": " + summary)}").AppendLine();
                 if (skipped > 0)
                     text.AppendLine(string.Create(CultureInfo.InvariantCulture,
                         $"(The same error also happened {skipped} more time{(skipped == 1 ? "" : "s")} since {last.Written.ToString(TimeFormat, CultureInfo.InvariantCulture)}.)"));
-                text.Append(exception).AppendLine().AppendLine();
+                if (summary == null) text.Append(exception).AppendLine();
+                text.AppendLine();
                 File.AppendAllText(FilePath, text.ToString());
             }
         }

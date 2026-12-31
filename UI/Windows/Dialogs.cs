@@ -112,10 +112,11 @@ static class Dialogs
         return ShowAsync(window, owner, () => answer);
     }
 
-    public static Task<bool> ChooseAsync(Window? owner, Control content, string okText, double scale = 1)
+    public static Task<bool> ChooseAsync(Window? owner, Control content, string okText, double scale = 1, Action<Button>? prepare = null)
     {
         bool answer = false;
         var ok = DialogButton(okText, accent: true);
+        prepare?.Invoke(ok);
         var cancel = DialogButton("Cancel");
         ok.IsDefault = true;
         cancel.IsCancel = true;

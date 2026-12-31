@@ -226,6 +226,9 @@ sealed partial class WiimController
                 cards.Children.Add(Card("Network", instantRow));
                 cards.Children.Add(OtherDevicesCard());
                 cards.Children.Add(BuildBackupCard());
+                var setup = Pill("Run setup again");
+                setup.Click += async (_, _) => await window._owner.RunSetupAgainAsync();
+                cards.Children.Add(Card("Setup", LabeledRow("Go through the first setup once more", setup)));
 
                 var page = window.Page("General", null, [], cards);
                 page.PropertyChanged += (_, e) =>

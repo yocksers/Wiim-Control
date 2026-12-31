@@ -71,7 +71,7 @@ sealed partial class WiimController
                 Buttons = new StackPanel { Children = { Shuffle, Previous, PlayPause, Next, Repeat, Queue } };
                 var controls = new StackPanel { Children = { Extras, Buttons } };
                 Buttons.Orientation = Orientation.Horizontal;
-                Buttons.Spacing = 6;
+                Buttons.Spacing = BarButtonSpacing;
                 Root = PlayerBarLayout(Art, Title, LineWithQuality(Artist, Quality, Playing), controls, PositionRow, Volumes);
                 ArtistSource.PropertyChanged += (_, e) =>
                 {

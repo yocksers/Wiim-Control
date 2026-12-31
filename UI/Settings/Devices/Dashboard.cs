@@ -507,7 +507,7 @@ sealed partial class WiimController
 
         private Control BuildDashboardDevice(KnownDevice device, bool locked)
         {
-            var picker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
+            var picker = new SteadyComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
             foreach (var d in _owner._knownDevices) picker.Items.Add(ComboItem(d.Ip, GroupMembers(d.Ip).Count > 1 && !IsFollower(d.Ip) ? $"{d.Name} (group)" : d.Name));
             picker.SelectedIndex = _owner._knownDevices.FindIndex(d => d.Ip == device.Ip);
             ToolTip.SetTip(picker, "The device shown on this page");
@@ -550,7 +550,10 @@ sealed partial class WiimController
             Place(buttons, link, 1, 0, new Thickness(0, 4, 4, 0));
             Place(buttons, mini, 1, 1, new Thickness(4, 4, 0, 0));
 
-            return new StackPanel { Children = { picker, buttons } };
+            var settings = DeviceSettingsButton(device.Ip);
+            settings.Margin = new Thickness(6, 0, -8, 0);
+            DockPanel.SetDock(settings, Dock.Right);
+            return new StackPanel { Children = { new DockPanel { Children = { settings, picker } }, buttons } };
         }
     }
 }

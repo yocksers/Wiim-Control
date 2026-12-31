@@ -18,7 +18,7 @@ sealed class LinuxComputerPlayback : IComputerPlayback
     private string _artKey = string.Empty;
     private byte[]? _art;
 
-    public async Task<ComputerTrack?> ReadAsync()
+    public async Task<ComputerTrack?> ReadAsync(Func<string, bool>? accepts = null)
     {
         if (await ConnectAsync() is not { } connection) return null;
         try
@@ -26,7 +26,7 @@ sealed class LinuxComputerPlayback : IComputerPlayback
             var names = await connection.CallMethodAsync(ListNamesMessage(connection),
                 (Message m, object? _) => m.GetBodyReader().ReadArrayOfString(), null);
             var players = new List<(string Name, string Status, Dictionary<string, VariantValue> Properties)>();
-            foreach (string name in names.Where(IsOtherPlayer).Order(StringComparer.Ordinal))
+            foreach (string name in PlayersOf(names, accepts))
             {
                 try
                 {
@@ -51,6 +51,9 @@ sealed class LinuxComputerPlayback : IComputerPlayback
             return null;
         }
     }
+
+    internal static IEnumerable<string> PlayersOf(IEnumerable<string> names, Func<string, bool>? accepts) =>
+        names.Where(name => IsOtherPlayer(name) && accepts?.Invoke(name) != false).Order(StringComparer.Ordinal);
 
     public async Task<bool> ControlAsync(string action)
     {

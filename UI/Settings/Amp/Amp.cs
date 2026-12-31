@@ -26,7 +26,7 @@ sealed partial class WiimController
 
             private string? SelectedAmpIp => (window._cboAmp.SelectedItem as ComboBoxItem)?.Tag as string;
 
-            public string Section => _ampSection;
+            public string? Ip => SelectedAmpIp;
 
             public void FillDevices() => FillDeviceSettingsCombo(followActive: window._followActive);
 
@@ -36,6 +36,10 @@ sealed partial class WiimController
                 var btnRefresh = Pill("Refresh");
                 btnRefresh.Click += async (_, _) => await RefreshAmpAsync();
                 var page = window.Page(SectionDeviceInfo, window._lblAmpStatus, [window._cboAmp, btnRefresh], window._ampList);
+                window._pageTitles[page].PointerPressed += (_, _) =>
+                {
+                    if (_ampSection == SectionDeviceInfo) CountDeviceInfoClick();
+                };
                 window._sectionHandlers[page] = section =>
                 {
                     _ampSection = section;
@@ -54,7 +58,7 @@ sealed partial class WiimController
             private void FillDeviceSettingsCombo(bool followActive)
             {
                 var devices = window._owner._knownDevices.Where(d => _ampSection != SectionDisplay || window._owner.HasScreen(d.Ip)).ToList();
-                string? selected = (followActive ? null : SelectedAmpIp) ?? window._owner._deviceIp;
+                string? selected = window._openFor ?? (followActive ? null : SelectedAmpIp) ?? window._owner._deviceIp;
                 if (!devices.Any(d => d.Ip == selected))
                     selected = devices.Any(d => d.Ip == window._owner._deviceIp) ? window._owner._deviceIp : devices.Select(d => d.Ip).FirstOrDefault();
                 bool wasLoading = window._loading;
@@ -86,11 +90,15 @@ sealed partial class WiimController
                 if (settings?.Screen != null && settings.ScreenUi != null && !window._owner.HasScreen(ip))
                 {
                     window._owner.NoteScreen(ip);
-                    window.UpdateDisplayNav();
+                    window.UpdateDeviceNav();
                 }
                 window._lblAmpStatus.Text = settings == null ? "Not reachable" : string.Empty;
-                SetRows(window._ampList, settings == null ? [Muted("Couldn't reach this device.")] : BuildAmpCards(ip, settings));
+                SetRows(window._ampList, settings == null ? UnreachableRows() : BuildAmpCards(ip, settings));
             }
+
+            private List<Control> UnreachableRows() => _ampSection == SectionNetwork
+                ? [Card("Network", Muted("Couldn't reach this device.")), ConnectionDelayCards()]
+                : [Muted("Couldn't reach this device.")];
 
             private DateTime _lastOwnChange;
 
@@ -297,8 +305,9 @@ sealed partial class WiimController
                 switch (_ampSection)
                 {
                     case SectionNetwork:
-                        if (s.Network is { } network) cards.Add(BuildNetworkCard(ip, network));
-                        empty = "This device didn't report its network settings.";
+                        cards.Add(s.Network is { } network ? BuildNetworkCard(ip, network) : Card("Network", Muted("This device didn't report its network settings.")));
+                        cards.Add(ConnectionDelayCards());
+                        empty = string.Empty;
                         break;
                     case SectionStandby:
                         if (s.Network?.StandbySeconds is int standby && standby > 0) cards.Add(BuildStandbyCard(ip, standby));

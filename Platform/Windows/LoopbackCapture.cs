@@ -213,18 +213,33 @@ sealed class LoopbackCapture : IPcAudioCapture
                 break;
         }
 
-        var output = new byte[frames * Channels * BytesPerSample];
+        var stereo = new double[frames * Channels];
         for (int f = 0; f < frames; f++)
-            for (int c = 0; c < Channels; c++)
-            {
-                double sample = samples[f * source.Channels + Math.Min(c, source.Channels - 1)];
-                int value = (int)Math.Clamp(Math.Round(sample * 8388607), -8388608, 8388607);
-                int at = (f * Channels + c) * BytesPerSample;
-                output[at] = (byte)value;
-                output[at + 1] = (byte)(value >> 8);
-                output[at + 2] = (byte)(value >> 16);
-            }
-        return output;
+            for (int c = 0; c < Channels; c++) stereo[f * Channels + c] = samples[f * source.Channels + Math.Min(c, source.Channels - 1)];
+        return AppSoundMixer.Pack(stereo);
+    }
+
+    internal static int? OutputRate()
+    {
+        IMMDeviceEnumerator? enumerator = null;
+        IMMDevice? device = null;
+        object? client = null;
+        IntPtr format = IntPtr.Zero;
+        try
+        {
+            enumerator = (IMMDeviceEnumerator)Activator.CreateInstance(Type.GetTypeFromCLSID(MMDeviceEnumeratorClass)!)!;
+            var clientId = AudioClientId;
+            if (enumerator.GetDefaultAudioEndpoint(0, 1, out device) != 0 || device == null || device.Activate(ref clientId, 1, IntPtr.Zero, out client) != 0) return null;
+            return ((IAudioClient)client).GetMixFormat(out format) == 0 ? ReadFormat(format).Rate : null;
+        }
+        catch (Exception ex) when (ex is COMException or InvalidCastException) { return null; }
+        finally
+        {
+            if (format != IntPtr.Zero) Marshal.FreeCoTaskMem(format);
+            if (client != null) Marshal.ReleaseComObject(client);
+            if (device != null) Marshal.ReleaseComObject(device);
+            if (enumerator != null) Marshal.ReleaseComObject(enumerator);
+        }
     }
 
     private static void Check(int hresult)

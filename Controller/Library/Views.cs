@@ -27,6 +27,41 @@ sealed partial class WiimController
         }
     }
 
+    private bool _libraryTiles;
+
+    internal bool LibraryTiles
+    {
+        get => _libraryTiles;
+        set
+        {
+            if (_libraryTiles == value) return;
+            _libraryTiles = value;
+            SaveConfig();
+        }
+    }
+
+    private bool _radioTiles;
+
+    internal bool RadioTiles
+    {
+        get => _radioTiles;
+        set
+        {
+            if (_radioTiles == value) return;
+            _radioTiles = value;
+            SaveConfig();
+        }
+    }
+
+    internal static bool IsLibraryAlbum(MediaEntry entry) =>
+        entry.IsContainer && (entry.Class.Equals("object.container.album", StringComparison.OrdinalIgnoreCase) ||
+                              entry.Class.StartsWith("object.container.album.musicAlbum", StringComparison.OrdinalIgnoreCase));
+
+    internal static string LibraryTileArtUrl(MediaEntry entry) =>
+        entry.LargeArtUrl.Length > 0 ? entry.LargeArtUrl
+        : entry.Url == "roon" ? entry.ArtUrl.Replace("width=120&height=120", "width=400&height=400", StringComparison.Ordinal)
+        : entry.ArtUrl;
+
     internal static readonly LibraryView[] LibraryViews = [LibraryView.Folders, LibraryView.Albums, LibraryView.Artists, LibraryView.Genres, LibraryView.Tracks];
 
     internal static string LibraryViewName(LibraryView view) => view.ToString();

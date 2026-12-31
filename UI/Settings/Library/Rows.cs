@@ -18,6 +18,14 @@ sealed partial class WiimController
             {
                 int first = _libraryEntries.Count;
                 _libraryEntries.AddRange(entries);
+                ShowLibraryEntries(first);
+                UpdateLibraryButtons();
+                UpdateLibraryStatus();
+            }
+
+            private void ShowLibraryEntries(int first)
+            {
+                bool tiles = window._owner.LibraryTiles;
                 bool search = SelectedLibraryServer is { IsRoon: false } && _libraryPath.Count > 0 && IsLibrarySearch(_libraryPath[^1].Id);
                 for (int i = first; i < _libraryEntries.Count; i++)
                 {
@@ -26,12 +34,12 @@ sealed partial class WiimController
                     string group = LibrarySearchGroup(entry);
                     if (search && (i == 0 || LibrarySearchGroup(_libraryEntries[i - 1]) != group))
                         _libraryRows.Children.Add(new TextBlock { Text = group, Classes = { "heading" }, Margin = new Thickness(8, i == 0 ? 0 : 18, 0, 6) });
-                    var row = LibraryRow(entry, i);
-                    _libraryRows.Children.Add(row);
+                    var row = tiles ? LibraryTileOf(entry, i) : LibraryRow(entry, i);
+                    if (tiles) LibraryTileHost().Children.Add(row);
+                    else _libraryRows.Children.Add(row);
                     _libraryRowsById.TryAdd(entry.Id, row);
                 }
-                UpdateLibraryButtons();
-                UpdateLibraryStatus();
+                LibraryTileArt.Queue();
             }
 
             private void UpdateLibraryStatus()
@@ -50,6 +58,19 @@ sealed partial class WiimController
                 _btnLibraryMore.IsVisible = _libraryEntries.Count < _libraryTotal;
             }
 
+            public bool StepBack()
+            {
+                if (_libraryPath.Count < 2) return false;
+                _ = OpenLibraryLevelAsync(_libraryPath.Count - 2);
+                return true;
+            }
+
+            private Task OpenLibraryLevelAsync(int level)
+            {
+                _libraryPath.RemoveRange(level + 1, _libraryPath.Count - level - 1);
+                return LoadLibraryFolderAsync();
+            }
+
             private void UpdateLibraryCrumbs()
             {
                 SyncLibraryView();
@@ -66,18 +87,14 @@ sealed partial class WiimController
                     var crumb = new ContentText
                     {
                         Text = _libraryPath[i].Title, Classes = { last ? "heading" : "muted" }, VerticalAlignment = VerticalAlignment.Center,
-                        Margin = new Thickness(4, 2), MaxWidth = 260, TextTrimming = TextTrimming.CharacterEllipsis
+                        Margin = new Thickness(4, 2), MaxWidth = last ? 420 : 260, TextTrimming = TextTrimming.CharacterEllipsis
                     };
                     if (!last)
                     {
                         crumb.Cursor = new Cursor(StandardCursorType.Hand);
                         crumb.PointerEntered += (_, _) => crumb.Foreground = Palette.Text;
                         crumb.PointerExited += (_, _) => crumb.ClearValue(TextBlock.ForegroundProperty);
-                        crumb.Tapped += async (_, _) =>
-                        {
-                            _libraryPath.RemoveRange(level + 1, _libraryPath.Count - level - 1);
-                            await LoadLibraryFolderAsync();
-                        };
+                        crumb.Tapped += async (_, _) => await OpenLibraryLevelAsync(level);
                     }
                     _libraryCrumbs.Children.Add(crumb);
                 }
@@ -87,6 +104,12 @@ sealed partial class WiimController
             private void ClearLibraryRows()
             {
                 _libraryFolderVersion++;
+                RemoveLibraryRows();
+            }
+
+            private void RemoveLibraryRows()
+            {
+                ClearLibraryTiles();
                 _libraryRows.Children.Clear();
                 _libraryRowsById.Clear();
                 foreach (var key in _libraryThumbnails) window._owner.LibraryThumbnails.Release(key);
@@ -94,12 +117,20 @@ sealed partial class WiimController
                 _libraryArt.Clear();
             }
 
+            private static StreamGeometry LibraryIcon(MediaEntry entry) =>
+                !entry.IsContainer ? Icons.Music : entry.Class.Contains("album", StringComparison.OrdinalIgnoreCase) ? Icons.Album : Icons.Folder;
+
+            private static string LibraryItemCount(MediaEntry entry) =>
+                entry.ChildCount is { } n ? Loc.T(n == 1 ? "1 item" : $"{n} items") : string.Empty;
+
+            private bool OpensInRoonOnly(MediaEntry entry) =>
+                entry.IsContainer && SelectedLibraryServer?.IsRoon == true && (IsRoonInput(entry) || !HasRoonPlay(entry));
+
             private Border LibraryRow(MediaEntry entry, int index)
             {
                 var icon = new PathIcon
                 {
-                    Data = !entry.IsContainer ? Icons.Music : entry.Class.Contains("album", StringComparison.OrdinalIgnoreCase) ? Icons.Album : Icons.Folder,
-                    Width = 22, Height = 22, Foreground = Palette.TextMuted,
+                    Data = LibraryIcon(entry), Width = 22, Height = 22, Foreground = Palette.TextMuted,
                     HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
                 };
                 var art = new Image { Stretch = Stretch.UniformToFill, IsVisible = false };
@@ -109,7 +140,7 @@ sealed partial class WiimController
                     Child = new Panel { Children = { icon, art } }
                 };
                 string detail = entry.IsContainer
-                    ? entry.ChildCount is { } n ? Loc.T(n == 1 ? "1 item" : $"{n} items") : string.Empty
+                    ? LibraryItemCount(entry)
                     : string.Join(" · ", new[] { entry.Artist, entry.Album }.Where(s => s.Length > 0));
                 var text = new StackPanel
                 {
@@ -124,8 +155,7 @@ sealed partial class WiimController
                 Grid.SetColumn(text, 1);
                 grid.Children.Add(text);
                 Control end;
-                bool roon = SelectedLibraryServer?.IsRoon == true;
-                if (entry.IsContainer && roon && (IsRoonInput(entry) || !HasRoonPlay(entry)))
+                if (OpensInRoonOnly(entry))
                 {
                     end = new PathIcon { Data = Icons.ChevronRight, Width = 20, Height = 20, Foreground = Palette.TextDim, VerticalAlignment = VerticalAlignment.Center };
                 }
@@ -197,13 +227,15 @@ sealed partial class WiimController
                 icon.IsVisible = false;
             }
 
-            private Button LibraryMoreButton(MediaEntry entry, int index)
+            private Button LibraryMoreButton(MediaEntry entry, int index, Func<Task>? open = null)
             {
                 var (more, _) = IconButton(Icons.More);
                 ToolTip.SetTip(more, "Play now, play next or add to the queue");
+                DropdownChoice[] first = open == null ? [] : [DropdownAction("Open", open)];
                 more.Click += (_, _) => window.ShowDropdown(more, SelectedLibraryServer?.IsRoon == true
                     ?
                     [
+                        .. first,
                         DropdownAction("Play now", () => RoonPlayAsync(entry, RoonPlayNow)),
                         DropdownAction("Play next", () => RoonPlayAsync(entry, RoonAddNext)),
                         DropdownAction("Add to queue", () => RoonPlayAsync(entry, RoonQueue)),
@@ -211,6 +243,7 @@ sealed partial class WiimController
                     ]
                     :
                     [
+                        .. first,
                         DropdownAction("Play now", () => entry.IsContainer ? PlayLibraryContainerAsync(entry) : PlayLibraryFromAsync(index)),
                         DropdownAction("Play next", () => AddLibraryToQueueAsync(entry, index, next: true)),
                         DropdownAction("Add to queue", () => AddLibraryToQueueAsync(entry, index, next: false)),

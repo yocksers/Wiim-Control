@@ -12,6 +12,8 @@ sealed partial class WiimController
         private const double LibraryArtSize = 72;
         private const double LibraryPlayButtonSize = 38;
         private const double LibraryVolumeSliderWidth = 120;
+        private const double BarButtonSpacing = 6;
+        private const double BarButtonsWidth = 6 * LibraryPlayButtonSize + 5 * BarButtonSpacing;
 
         private static (Button Button, PathIcon Icon) BarButton(StreamGeometry geometry, string tip)
         {

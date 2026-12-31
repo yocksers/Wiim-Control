@@ -38,7 +38,7 @@ sealed partial class WiimController
                 return page;
             }
 
-            private static string TimeLeft(int seconds)
+            internal static string TimeLeft(int seconds)
             {
                 int minutes = (seconds + 59) / 60;
                 return minutes >= 60 ? $"Stops in {minutes / 60} h {minutes % 60} min" : $"Stops in {minutes} min";

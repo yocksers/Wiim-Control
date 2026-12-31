@@ -303,6 +303,7 @@ sealed partial class PeqGraph : Control
     {
         base.OnPointerMoved(e);
         var position = e.GetPosition(this);
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) _dragging = -1;
         if (_dragging < 0)
         {
             Cursor = Editable && PointAt(position) >= 0 ? new Cursor(StandardCursorType.Hand) : Cursor.Default;
@@ -321,6 +322,12 @@ sealed partial class PeqGraph : Control
         base.OnPointerReleased(e);
         _dragging = -1;
         e.Pointer.Capture(null);
+    }
+
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        base.OnPointerCaptureLost(e);
+        _dragging = -1;
     }
 
     public bool WheelNeedsCtrl { get; set; }

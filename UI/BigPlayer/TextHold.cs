@@ -30,7 +30,9 @@ sealed partial class WiimController
                 return true;
             }
             bool newSong = $"{c.Title.Text}\n{c.Artist.Text}" != $"{texts.Title}\n{texts.Artist}";
-            if (!shown || !newSong || artUrl == c.Art.ImageUrl || !_npCover.IsVisible || _npCover.Source == null) return false;
+            if (!shown || !newSong || artUrl == c.Art.ImageUrl) return false;
+            bool picture = _npCover.IsVisible && _npCover.Source != null;
+            if (!picture && !(_npIconShown && artUrl.Length > 0)) return false;
             _npHeldText = texts;
             _npHeldSince = DateTime.UtcNow;
             _npTextWaitsForMascot = _npTextWaitsForFade = false;
@@ -68,7 +70,7 @@ sealed partial class WiimController
         private void CheckFadeTextReveal(double progress)
         {
             if (_npHeldText == null || !_npTextWaitsForFade || _npHasPendingArt) return;
-            bool turned = _npFlip || _npSwap ? _npCoverOld.Opacity <= 0 : progress >= 0.5;
+            bool turned = _npFlip || _npSwap ? _npCoverOld.Opacity <= 0 : progress >= (_npDevelop ? DevelopTextAt : 0.5);
             if (progress >= 1 || turned) ReleaseNowPlayingText();
         }
 

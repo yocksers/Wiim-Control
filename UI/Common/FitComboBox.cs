@@ -6,7 +6,7 @@ using Avalonia.Media;
 
 namespace WiimControl;
 
-sealed class FitComboBox : ComboBox
+sealed class FitComboBox : SteadyComboBox
 {
     private const double Chrome = 60;
     private const double Smallest = 96;
@@ -16,8 +16,6 @@ sealed class FitComboBox : ComboBox
         MinWidth = Smallest;
         ((INotifyCollectionChanged)Items).CollectionChanged += (_, _) => InvalidateMeasure();
     }
-
-    protected override Type StyleKeyOverride => typeof(ComboBox);
 
     protected override Size MeasureOverride(Size availableSize)
     {

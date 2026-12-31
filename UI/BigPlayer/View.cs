@@ -22,7 +22,7 @@ sealed partial class WiimController
         private const double ArtFadeSeconds = 0.5;
         private const double ArtFlipSeconds = 0.8;
         private const double CoverCorner = 6;
-        private const int CoverContentFixedParts = 4;
+        private const int CoverContentFixedParts = 5;
         private const double ArtSwapSeconds = 2.2;
         private const double SwapInEnd = 0.3;
         private const double SwapFlipEnd = 0.65;
@@ -31,7 +31,7 @@ sealed partial class WiimController
 
         private readonly Grid _npOverlay = new() { Background = new SolidColorBrush(Color.Parse("#0E0E0E")), IsVisible = false, ClipToBounds = true };
         private readonly Panel _npBackdropLayer = new();
-        private readonly Viewbox _npStageBox = new() { Stretch = Stretch.Uniform, Margin = new Thickness(0, 30, 0, 0) };
+        private readonly Viewbox _npStageBox = new() { Stretch = Stretch.Uniform, Margin = new Thickness(0, StageTopRoom, 0, 0) };
         private readonly Grid _npTopBar = new()
         {
             ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), VerticalAlignment = VerticalAlignment.Top,
@@ -109,6 +109,7 @@ sealed partial class WiimController
             BuildEasterEggs();
             BuildMascot();
             _mascot.IsVisible = false;
+            _npCoverContent.Children.Add(BuildDevelopLayer());
             _npCoverContent.Children.Add(_npCoverPlaceholder);
             _npCoverContent.Children.Add(_npCover);
             _npCoverContent.Children.Add(_npCoverOld);
@@ -203,6 +204,8 @@ sealed partial class WiimController
             _npOverlay.RowDefinitions = new RowDefinitions("*,Auto");
             Grid.SetRowSpan(_npBackdropLayer, 2);
             Grid.SetRowSpan(_snowLayer, 2);
+            Grid.SetRowSpan(_npPictureRenewal, 2);
+            _npOverlay.Children.Add(_npPictureRenewal);
             _npOverlay.Children.Add(_npBackdropLayer);
             _npOverlay.Children.Add(_npPixelScanlines);
             _npOverlay.Children.Add(_npNixieShade);
@@ -331,6 +334,8 @@ sealed partial class WiimController
         {
             _npIp = ip;
             ForgetHeldText();
+            FinishIconWait();
+            _npIconShown = false;
             UpdateNowPlayingMenuLabels();
             var art = new ArtworkView { IsVisible = false };
             string? waiting = null;
@@ -486,6 +491,7 @@ sealed partial class WiimController
             var host = NowPlayingHost;
             if (on && _npRestoreState == null)
             {
+                MacWindows.Restore(host);
                 _npRestoreState = host.WindowState;
                 host.WindowState = WindowState.FullScreen;
             }
@@ -511,6 +517,8 @@ sealed partial class WiimController
             else SetNowPlayingFullScreen(false);
             ShowNowPlayingSettings(false);
             _npOverlay.IsVisible = false;
+            FinishIconWait();
+            _npIconShown = false;
             ApplySplitClock();
             _npFromIdle = false;
             _npIp = null;

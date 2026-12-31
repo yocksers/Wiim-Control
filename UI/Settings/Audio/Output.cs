@@ -58,10 +58,10 @@ sealed partial class WiimController
                 {
                     var rates = usb.Rates.Contains(usb.Rate) ? usb.Rates : [.. usb.Rates, usb.Rate];
                     var bitsList = usb.Bits.Contains(usb.BitDepth) ? usb.Bits : [.. usb.Bits, usb.BitDepth];
-                    var rate = new ComboBox { Width = (WideFieldWidth - FieldGap) / 2 };
+                    var rate = new SteadyComboBox { Width = (WideFieldWidth - FieldGap) / 2 };
                     foreach (int r in rates) rate.Items.Add(ComboItem(r, (r / 1000.0).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " kHz"));
                     rate.SelectedIndex = rates.IndexOf(usb.Rate);
-                    var depth = new ComboBox { Width = (WideFieldWidth - FieldGap) / 2 };
+                    var depth = new SteadyComboBox { Width = (WideFieldWidth - FieldGap) / 2 };
                     foreach (int b in bitsList) depth.Items.Add(ComboItem(b, $"{b}-bit"));
                     depth.SelectedIndex = bitsList.IndexOf(usb.BitDepth);
                     async Task Apply()

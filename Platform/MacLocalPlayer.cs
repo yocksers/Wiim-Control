@@ -10,6 +10,7 @@ sealed class MacLocalPlayer : ILocalPlayer
     private const uint TimeValid = 1, TimeIndefinite = 16;
     private const nint ItemFailed = 2;
     private const nint ControlPlaying = 2;
+    private const nint AtEndAdvance = 0, AtEndPause = 1;
     private const double EndSlackSeconds = 0.3;
 
     [StructLayout(LayoutKind.Sequential)]
@@ -25,6 +26,7 @@ sealed class MacLocalPlayer : ILocalPlayer
     [DllImport(ObjC)] private static extern nint sel_registerName([MarshalAs(UnmanagedType.LPUTF8Str)] string name);
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern nint Send(nint receiver, nint selector);
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern nint Send(nint receiver, nint selector, nint arg);
+    [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern nint Send(nint receiver, nint selector, nint first, nint second);
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern void SendFloat(nint receiver, nint selector, float arg);
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern void SendBool(nint receiver, nint selector, byte arg);
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern void SendTime(nint receiver, nint selector, CMTime time);
@@ -34,6 +36,9 @@ sealed class MacLocalPlayer : ILocalPlayer
     private readonly nint _player;
     private readonly DispatcherTimer _poll = new(DispatcherPriority.Background, Dispatcher.UIThread) { Interval = TimeSpan.FromMilliseconds(250) };
     private nint _item;
+    private nint _nextItem;
+    private LocalNextTrack? _next;
+    private string? _nextFile;
     private bool _wantsPlay;
     private bool _ended;
     private string? _tempFile;
@@ -43,12 +48,13 @@ sealed class MacLocalPlayer : ILocalPlayer
     public event Action? Ended;
     public event Action<string>? Failed;
     public event Action? StateChanged;
+    public event Action<LocalNextTrack>? Advanced;
 
     internal static bool Available()
     {
         try
         {
-            return NativeLibrary.TryLoad(AVFoundationPath, out _) && objc_getClass("AVPlayer") != 0;
+            return NativeLibrary.TryLoad(AVFoundationPath, out _) && objc_getClass("AVQueuePlayer") != 0;
         }
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
         {
@@ -59,7 +65,7 @@ sealed class MacLocalPlayer : ILocalPlayer
     public MacLocalPlayer()
     {
         NativeLibrary.Load(AVFoundationPath);
-        _player = Send(Send(objc_getClass("AVPlayer"), Sel("alloc")), Sel("init"));
+        _player = Send(Send(objc_getClass("AVQueuePlayer"), Sel("alloc")), Sel("init"));
         if (_player == 0) throw new InvalidOperationException("AVPlayer isn't available.");
         _poll.Tick += (_, _) => Poll();
     }
@@ -100,23 +106,70 @@ sealed class MacLocalPlayer : ILocalPlayer
 
     public void Open(Uri url)
     {
-        nint text = NSString(url.AbsoluteUri);
-        SetItem(Send(objc_getClass("NSURL"), Sel("URLWithString:"), text), null);
+        SetItem(WebUrl(url), null);
     }
 
     public void Open(Stream stream, string contentType)
     {
         string path = LocalTempFile.Write(stream, contentType);
-        SetItem(Send(objc_getClass("NSURL"), Sel("fileURLWithPath:"), NSString(path)), path);
+        SetItem(FileUrl(path), path);
     }
 
-    private void SetItem(nint url, string? tempFile)
+    private static nint WebUrl(Uri url) => Send(objc_getClass("NSURL"), Sel("URLWithString:"), NSString(url.AbsoluteUri));
+
+    private static nint FileUrl(string path) => Send(objc_getClass("NSURL"), Sel("fileURLWithPath:"), NSString(path));
+
+    private static nint CreateItem(nint url)
     {
         if (url == 0) throw new ArgumentException("The address isn't valid.");
         nint item = Send(objc_getClass("AVPlayerItem"), Sel("playerItemWithURL:"), url);
         if (item == 0) throw new InvalidOperationException("AVPlayer couldn't open it.");
         Send(item, Sel("retain"));
-        Send(_player, Sel("replaceCurrentItemWithPlayerItem:"), item);
+        return item;
+    }
+
+    public void SetNext(LocalNextTrack? next)
+    {
+        MovedOn();
+        ClearNext(remove: true);
+        if (next == null || _item == 0) return;
+        string? path = next.Url == null ? LocalTempFile.Write(new MemoryStream(next.Data ?? [], writable: false), next.ContentType) : null;
+        nint item = CreateItem(next.Url != null ? WebUrl(next.Url) : FileUrl(path!));
+        Send(_player, Sel("insertItem:afterItem:"), item, _item);
+        Send(_player, Sel("setActionAtItemEnd:"), AtEndAdvance);
+        (_nextItem, _next, _nextFile) = (item, next, path);
+    }
+
+    private void ClearNext(bool remove)
+    {
+        if (_nextItem == 0) return;
+        Send(_player, Sel("setActionAtItemEnd:"), AtEndPause);
+        if (remove) Send(_player, Sel("removeItem:"), _nextItem);
+        Send(_nextItem, Sel("release"));
+        LocalTempFile.Delete(_nextFile);
+        (_nextItem, _next, _nextFile) = (0, null, null);
+    }
+
+    private bool MovedOn()
+    {
+        if (_nextItem == 0 || Send(_player, Sel("currentItem")) != _nextItem) return false;
+        Send(_player, Sel("setActionAtItemEnd:"), AtEndPause);
+        ReleaseItem();
+        LocalTempFile.Delete(_tempFile);
+        var arrived = _next!;
+        (_item, _tempFile) = (_nextItem, _nextFile);
+        (_nextItem, _next, _nextFile) = (0, null, null);
+        Advanced?.Invoke(arrived);
+        return true;
+    }
+
+    private void SetItem(nint url, string? tempFile)
+    {
+        nint item = CreateItem(url);
+        ClearNext(remove: true);
+        Send(_player, Sel("removeAllItems"));
+        Send(_player, Sel("setActionAtItemEnd:"), AtEndPause);
+        Send(_player, Sel("insertItem:afterItem:"), item, 0);
         ReleaseItem();
         _item = item;
         LocalTempFile.Delete(_tempFile);
@@ -158,7 +211,8 @@ sealed class MacLocalPlayer : ILocalPlayer
     public void Stop()
     {
         Send(_player, Sel("pause"));
-        Send(_player, Sel("replaceCurrentItemWithPlayerItem:"), 0);
+        ClearNext(remove: true);
+        Send(_player, Sel("removeAllItems"));
         ReleaseItem();
         _wantsPlay = false;
         _poll.Stop();
@@ -176,7 +230,8 @@ sealed class MacLocalPlayer : ILocalPlayer
 
     private void Poll()
     {
-        if (_item == 0) return;
+        if (_item == 0 || MovedOn()) return;
+        if (_nextItem != 0 && Send(_nextItem, Sel("status")) == ItemFailed) ClearNext(remove: true);
         if (Send(_item, Sel("status")) == ItemFailed)
         {
             string text = "macOS couldn't play it";
@@ -199,7 +254,8 @@ sealed class MacLocalPlayer : ILocalPlayer
     {
         _poll.Stop();
         Send(_player, Sel("pause"));
-        Send(_player, Sel("replaceCurrentItemWithPlayerItem:"), 0);
+        ClearNext(remove: true);
+        Send(_player, Sel("removeAllItems"));
         ReleaseItem();
         Send(_player, Sel("release"));
         LocalTempFile.Delete(_tempFile);

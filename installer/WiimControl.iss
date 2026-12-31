@@ -14,6 +14,7 @@
 #expr RequireFile("libHarfBuzzSharp.dll")
 #expr RequireFile("av_libglesv2.dll")
 #expr RequireFile("SMBLibrary.dll")
+#expr RequireFile("TagLibSharp.dll")
 
 [Setup]
 AppId={{B6C1E9C4-6E3A-4B7B-9C4E-3A6E1F2B5A10}
@@ -60,6 +61,7 @@ Filename: "{app}\{#MyAppExeName}"; Flags: nowait; Check: WizardSilent
 
 [UninstallDelete]
 Type: files; Name: "{app}\wiim.cfg"
+Type: files; Name: "{app}\music.json"
 
 [Code]
 var

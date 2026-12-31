@@ -461,6 +461,13 @@ sealed partial class WiimController
                 await ShowDetailAsync(item);
             }
 
+            public bool StepBack()
+            {
+                if (_history.Count == 0 || !_backButton.IsEffectivelyVisible) return false;
+                _ = GoBackAsync();
+                return true;
+            }
+
             private async Task GoBackAsync()
             {
                 if (_history.Count == 0) return;

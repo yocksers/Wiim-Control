@@ -27,7 +27,7 @@ sealed partial class WiimController
             _savedGroups = await savedGroups;
             await barTheaters;
             UpdateNowPlayingMenuLabels();
-            UpdateDisplayNav();
+            UpdateDeviceNav();
             RebuildMultiroom();
             RebuildDeviceCards();
             await RefreshChannelsAsync();

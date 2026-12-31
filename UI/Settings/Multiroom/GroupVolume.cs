@@ -44,7 +44,7 @@ sealed partial class WiimController
         private Grid BuildGroupVolumeRow(string leader, List<string> members)
         {
             var (mute, muteIcon) = IconButton(Icons.Volume);
-            var slider = new LevelSlider { Margin = new Thickness(6, 0, 12, 0), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, WheelChangesValue = false };
+            var slider = new LevelSlider { Margin = new Thickness(6, 0, 12, 0), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
             var value = new TextBlock
             {
                 Text = "–", Classes = { "muted" }, MinWidth = 34, TextAlignment = Avalonia.Media.TextAlignment.Right,
@@ -114,8 +114,18 @@ sealed partial class WiimController
                 row = VolumeRow(controls);
             }
             row.IsEnabled = !_owner.IsDeviceLocked(ip);
-            row.Margin = new Thickness(0, 4, 0, 0);
-            return row;
+            var settings = DeviceSettingsButton(ip);
+            settings.Margin = new Thickness(4, 0, -8, 0);
+            settings.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
+            if (!IsWiim(ip))
+            {
+                settings.IsVisible = true;
+                settings.IsEnabled = false;
+                settings.Opacity = 0;
+            }
+            row.Margin = new Thickness(0);
+            Grid.SetColumn(settings, 1);
+            return new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 4, 0, 0), Children = { row, settings } };
         }
 
         private void QueueVolume(string ip, int volume)

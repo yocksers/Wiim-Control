@@ -16,7 +16,7 @@ sealed partial class WiimController
         private const double CompactArtSize = 48;
         private const double CompactGap = 12;
         private const double CompactInputWidth = 112;
-        private const double CompactLinkRoom = 30;
+        private const double CompactLinkRoom = 60;
         private static readonly IBrush MemberVolumeShade = new SolidColorBrush(Color.FromArgb(56, 0, 0, 0));
         private readonly HashSet<string> _openGroupVolumes = [];
 
@@ -139,12 +139,22 @@ sealed partial class WiimController
             link.IsEnabled = !locked;
             link.IsVisible = abilities.Grouping;
             var linkShift = new TranslateTransform();
-            link.RenderTransform = linkShift;
             lockButton.SizeChanged += (_, e) => linkShift.Y = e.NewSize.Height;
+            var (gear, gearIcon) = IconButton(Icons.Settings);
+            gearIcon.Width = gearIcon.Height = 16;
+            gear.IsVisible = IsWiim(d.Ip);
+            ToolTip.SetTip(gear, "Settings for this device");
+            gear.Click += (_, _) => ShowDeviceSettings(d.Ip);
+            var second = new StackPanel
+            {
+                Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, RenderTransform = linkShift, Children = { link, gear }
+            };
+            lockButton.HorizontalAlignment = HorizontalAlignment.Right;
+            lockButton.SizeChanged += (_, e) => second.Margin = new Thickness(-e.NewSize.Width, 0, 0, 0);
             var tools = new StackPanel
             {
                 Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, -4, -6, -4),
-                Children = { input, new Panel { Children = { lockButton, link } } }
+                Children = { input, new Panel { Children = { lockButton, second } } }
             };
             DockPanel.SetDock(tools, Dock.Right);
             var header = new DockPanel { Children = { tools } };

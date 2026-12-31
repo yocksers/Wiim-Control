@@ -11,11 +11,11 @@ sealed partial class WiimController
                 int check = ++_librarySearchCheck;
                 if (server.IsShare)
                 {
-                    _librarySearchRow.IsVisible = false;
+                    _txtLibrarySearch.IsVisible = false;
                     return;
                 }
                 bool can = await window._owner.CanSearchLibraryAsync(server);
-                if (check == _librarySearchCheck) _librarySearchRow.IsVisible = can;
+                if (check == _librarySearchCheck) _txtLibrarySearch.IsVisible = can;
             }
 
             private async Task<BrowsePage?> SearchLibraryPageAsync(MediaServer server, string query, int start, int count, bool fresh)

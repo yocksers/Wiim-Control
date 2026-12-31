@@ -13,9 +13,11 @@ Amp Pro, Amp Ultra and other WiiM/LinkPlay devices) from your PC.
 - Your own hotkeys that work in every program, a sleep timer, and a tray menu with presets, device switching and more.
 - Shows the device in the system's media controls (Windows, Linux MPRIS, macOS Now Playing), with optional song
   notifications showing the cover and title when the song changes.
-- Windows and Linux: play everything you hear on the computer on a WiiM device with the cast button on its card (or
-  the tray menu), in full quality with about a second of delay. On Linux this needs `parec` (the pulseaudio-utils
-  package, also used with PipeWire).
+- Play the computer's sound on a WiiM device with "Stream from computer" in the input menu on its card, in full quality
+  with less than a second of delay at 48 kHz. On Windows (10 version 2004 or newer) and Linux you can also choose which
+  apps to stream.
+  On Linux this needs `parec` (the pulseaudio-utils package, also used with PipeWire). On macOS it needs version 14.2 or
+  newer, and macOS asks once for permission to record the sound.
 
 **Devices and playback**
 - Finds your devices automatically (rename and reorder them as you like) and shows what each one plays, with play/pause, next/previous, position, volume,
@@ -23,9 +25,9 @@ Amp Pro, Amp Ultra and other WiiM/LinkPlay devices) from your PC.
   a resizable mini player that can pop up by itself when the device switches to Wi-Fi. The cover of what's playing
   can also be shown blurred as the window's background.
 - Plays from DLNA/UPnP servers, shared network folders (SMB), Lyrion Music Server, Roon, internet radio and network streams,
-  with Queue and Recent pages.
+  with Queue and Recent pages. The Browse page can show your music as a list or as big covers you press to play.
 - Multiroom: link devices, choose the group leader, set left/right channels, home theater (center and surround speakers)
-  and group audio delay.
+  and group audio delay. A connection test shows how quickly and steadily each device answers.
 - WiiM Bar Home Theater page: surround and height speakers, surround and height levels for TV and music, turning the home theater on or off, and aligning the Bar with its surrounds.
 
 **Sound and device settings**

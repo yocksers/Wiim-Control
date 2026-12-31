@@ -64,7 +64,10 @@ sealed partial class WiimController : IDisposable
 
     public async Task StartAsync()
     {
+        bool configFound = File.Exists(_cfgPath);
         LoadConfig();
+        bool firstRun = NeedsSetup(configFound, _setupDone, _deviceIp);
+        if (firstRun) _setupDone = false;
         RenderInfo.Changed += OnRenderInfoChanged;
         Loc.IsName = name => _knownDevices.Any(d => d.Name == name) || OtherDevices.Any(o => o.AsKnown.Name == name);
         Loc.Load(_language.Length > 0 ? _language : Loc.SystemLanguage());
@@ -77,7 +80,7 @@ sealed partial class WiimController : IDisposable
         if (_knownDevices.Count == 0 && !string.IsNullOrWhiteSpace(_deviceIp) && !IsOtherDevice(_deviceIp))
             _knownDevices.Add(new KnownDevice("WiiM device", _deviceIp, _deviceUuid));
 
-        if (string.IsNullOrWhiteSpace(_deviceIp))
+        if (string.IsNullOrWhiteSpace(_deviceIp) && !firstRun)
         {
             var picked = await PickOrEnterDevicesAsync(await TryDiscoverDevicesAsync());
             if (picked is not [var device, ..])
@@ -98,6 +101,20 @@ sealed partial class WiimController : IDisposable
             try { _outputMonitor = new OutputDeviceMonitor(_disabledOutputIds); }
             catch (Exception) { _outputMonitor = null; }
         }
+        else
+        {
+            _outputMonitor = new SystemOutputMonitor(_disabledOutputIds);
+            _outputMonitor.DefaultDeviceChanged += () => Dispatcher.UIThread.Post(() =>
+            {
+                OnDefaultOutputChanged();
+                OnComputerOutputChanged();
+            });
+            _outputMonitor.StatusChanged += _ => Dispatcher.UIThread.Post(() =>
+            {
+                UpdateTrayStatus();
+                OnComputerOutputChanged();
+            });
+        }
 
         BuildTrayIcon();
         StartNowPlayingUpdates();
@@ -105,9 +122,10 @@ sealed partial class WiimController : IDisposable
         UpdateMediaSession();
         StartFirmwareChecks();
         StartLoudnessWatch();
-        StartUpdateChecks();
+        if (!firstRun) StartUpdateChecks();
         StartComputerPlayback();
         StartSurroundRoutes();
+        StartMusicServer();
         CommandChannel.StartServer(cmd => Dispatcher.UIThread.InvokeAsync(() => HandleCommandLineAsync(cmd)), _shutdown.Token);
 
         if (OperatingSystem.IsWindows())
@@ -137,20 +155,29 @@ sealed partial class WiimController : IDisposable
             _linuxShortcuts = new LinuxShortcuts(cmd => Dispatcher.UIThread.Post(() => HandleMediaKey(cmd)));
             if (_linuxPortalShortcuts) _ = _linuxShortcuts.RegisterAsync(_forwardMediaKeys);
         }
-        else if (OperatingSystem.IsMacOS() &&
-                 Avalonia.Application.Current?.TryGetFeature(typeof(IActivatableLifetime)) is IActivatableLifetime activatable)
+        else if (OperatingSystem.IsMacOS())
         {
-            activatable.Activated += (_, e) =>
+            MacMenuBar.Watch(_lifetime.Windows);
+            if (Avalonia.Application.Current?.TryGetFeature(typeof(IActivatableLifetime)) is IActivatableLifetime activatable)
             {
-                if (e.Kind == ActivationKind.Reopen) Dispatcher.UIThread.Post(ShowSettingsWindow);
-            };
+                activatable.Activated += (_, e) =>
+                {
+                    if (e.Kind == ActivationKind.Reopen) Dispatcher.UIThread.Post(ShowSettingsWindow);
+                };
+            }
         }
 
         StartHotkeys();
         Dispatcher.UIThread.Post(WarmUpVolumeOsd, DispatcherPriority.Background);
         _ = FillMissingDeviceIdsAsync();
         if (_roonTokens.Count > 0) _ = GetRoonAsync();
-        if (_startFullScreen || (!_startMinimized && _lifetime.Args?.Contains(AutoStart.MinimizedArgument) != true)) ShowSettingsWindow();
+        if (firstRun)
+        {
+            await RunFirstSetupAsync();
+            if (!_setupDone) return;
+            StartUpdateChecks();
+        }
+        else if (_startFullScreen || (!_startMinimized && _lifetime.Args?.Contains(AutoStart.MinimizedArgument) != true)) ShowSettingsWindow();
         if (OperatingSystem.IsLinux()) _ = CheckLinuxSetupAsync();
     }
 
@@ -223,6 +250,7 @@ sealed partial class WiimController : IDisposable
         _osd?.Close();
         StopComputerPlayback();
         DisposeLocalPlayer();
+        DisposeMusicServer();
         _trackToast?.Close();
         CloseSleepWarnings();
         StopPcAudio();

@@ -23,14 +23,18 @@ sealed partial class WiimController
 
             private readonly ComboBox _cboLibraryServer = new FitComboBox { PlaceholderText = "No music server" };
             private readonly ComboBox _cboLibraryAmp = new FitComboBox();
-            private readonly TextBlock _lblLibraryStatus = Subtitle();
+            private const double LibraryPathMinRoom = 360, LibraryStatusRoom = 150;
+            private readonly TextBlock _lblLibraryStatus = new()
+            {
+                Classes = { "muted", "small" }, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxLines = 2,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            };
             private readonly WrapPanel _libraryCrumbs = new() { VerticalAlignment = VerticalAlignment.Center };
             private readonly StackPanel _libraryRows = new();
             private readonly Button _btnLibraryPlayAll = Pill("Play all", accent: true);
             private readonly Button _btnLibraryMore = Pill("Load more");
             private readonly ScrollViewer _libraryScroll = new() { Padding = new Thickness(0, 0, 12, 0) };
-            private readonly TextBox _txtLibrarySearch = new() { PlaceholderText = "Search for an artist, album or track", MinWidth = 340 };
-            private readonly StackPanel _librarySearchRow = new() { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 0, 0, 12), IsVisible = false };
+            private readonly TextBox _txtLibrarySearch = new() { PlaceholderText = "Search for an artist, album or track", IsVisible = false };
             private (string Key, Task<List<MediaEntry>?> Search)? _librarySearch;
             private int _librarySearchCheck;
             private readonly List<(string Id, string Title)> _libraryPath = [];
@@ -83,11 +87,13 @@ sealed partial class WiimController
                 window._owner.LocalPlayerProblem += ShowLocalProblem;
                 window.Closed += (_, _) => window._owner.LocalPlayerProblem -= ShowLocalProblem;
                 ToolTip.SetTip(_cboLibraryServer, "The music server to browse");
-                var btnFind = Pill("Find servers / USB");
-                btnFind.Click += async (_, _) => await FindLibraryServersAsync(force: true);
-                var btnAddShare = Pill("Add shared folder");
-                ToolTip.SetTip(btnAddShare, "Play music from a shared network folder (SMB), for example on a NAS or another computer");
-                btnAddShare.Click += async (_, _) => await AddSharedFolderAsync();
+                var add = PlusPill("Add");
+                ToolTip.SetTip(add, "Find music servers and USB drives, or add a shared network folder (SMB), for example on a NAS or another computer");
+                add.Click += (_, _) => window.ShowDropdown(add,
+                [
+                    DropdownAction("Find servers / USB", () => FindLibraryServersAsync(force: true)),
+                    DropdownAction("Add shared folder", AddSharedFolderAsync)
+                ]);
                 ToolTip.SetTip(_btnRemoveShare, "Remove this server or shared folder from the list");
                 _btnRemoveShare.Click += async (_, _) => await RemoveLibraryServerAsync();
                 _btnRemoveShare.IsVisible = false;
@@ -103,7 +109,11 @@ sealed partial class WiimController
                 };
                 _btnLibraryPlayAll.Click += async (_, _) => await PlayLibraryFolderAsync();
                 _btnLibraryMore.Click += async (_, _) => await LoadMoreLibraryAsync(auto: false);
-                _libraryScroll.ScrollChanged += (_, _) => MaybeLoadMoreLibrary();
+                _libraryScroll.ScrollChanged += (_, _) =>
+                {
+                    MaybeLoadMoreLibrary();
+                    LibraryTileArt.Update();
+                };
                 _btnLibraryPlayAll.IsVisible = _btnLibraryMore.IsVisible = false;
                 _btnLibraryMore.Margin = new Thickness(0, 10, 0, 0);
                 _btnLibraryMore.HorizontalAlignment = HorizontalAlignment.Center;
@@ -117,44 +127,54 @@ sealed partial class WiimController
                     try { await RefreshLibraryFolderAsync(); }
                     finally { refresh.IsEnabled = true; }
                 };
-                var top = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 0, 0, 12) };
+                var top = new Grid
+                {
+                    ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), RowDefinitions = new RowDefinitions("Auto,Auto"), Margin = new Thickness(0, 0, 0, 12)
+                };
                 top.Children.Add(_libraryCrumbs);
+                top.Children.Add(_lblLibraryStatus);
                 var actions = new StackPanel
                 {
                     Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center,
-                    Children = { _cboLibraryView, _cboLibrarySort, _btnLibraryPlayAll, BuildLibraryPinButton(), refresh }
+                    Children = { _cboLibraryView, _cboLibrarySort, BuildLibraryLayoutButton(), _btnLibraryPlayAll, BuildLibraryPinButton(), refresh }
                 };
-                Grid.SetColumn(actions, 1);
+                Grid.SetColumn(actions, 2);
                 top.Children.Add(actions);
-                _libraryScroll.Content = new StackPanel { Children = { _libraryRows, _btnLibraryMore } };
-                var btnSearch = Pill("Search", accent: true);
-                btnSearch.Click += async (_, _) => await SearchLibraryAsync();
-                _txtLibrarySearch.KeyDown += async (_, e) =>
+                void FitPath()
                 {
-                    if (e.Key != Key.Enter) return;
-                    e.Handled = true;
-                    await SearchLibraryAsync();
+                    double room = Math.Max(0, top.Bounds.Width - actions.DesiredSize.Width - 12);
+                    bool below = room < LibraryPathMinRoom;
+                    _libraryCrumbs.MaxWidth = below ? room : room - LibraryStatusRoom;
+                    Grid.SetRow(_lblLibraryStatus, below ? 1 : 0);
+                    Grid.SetColumn(_lblLibraryStatus, below ? 0 : 1);
+                    Grid.SetColumnSpan(_lblLibraryStatus, below ? 3 : 1);
+                    _lblLibraryStatus.Margin = below ? new Thickness(4, 4, 0, 0) : new Thickness(12, 0);
+                }
+                top.SizeChanged += (_, _) => FitPath();
+                actions.SizeChanged += (_, _) => FitPath();
+                _lblLibraryStatus.PropertyChanged += (_, e) =>
+                {
+                    if (e.Property == TextBlock.TextProperty) ToolTip.SetTip(_lblLibraryStatus, _lblLibraryStatus.Text is { Length: > 0 } text ? text : null);
                 };
-                _librarySearchRow.Children.Add(_txtLibrarySearch);
-                _librarySearchRow.Children.Add(btnSearch);
-                var body = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,Auto,*,Auto") };
-                body.Children.Add(_librarySearchRow);
-                Grid.SetRow(_libraryPinRow, 1);
-                body.Children.Add(_libraryPinRow);
-                Grid.SetRow(top, 2);
-                body.Children.Add(top);
-                Grid.SetRow(_libraryScroll, 3);
-                body.Children.Add(_libraryScroll);
-                window.HostLibraryPlayer(body, 4);
+                _libraryScroll.Content = new StackPanel { Children = { _libraryRows, _btnLibraryMore } };
+                MakeSearchBox(_txtLibrarySearch, SearchLibraryAsync);
+                ToolTip.SetTip(_txtLibrarySearch, "Search for an artist, album or track");
+                var body = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto"), Children = { _libraryPinRow, top, _libraryScroll } };
+                Grid.SetRow(top, 1);
+                Grid.SetRow(_libraryScroll, 2);
+                window.HostLibraryPlayer(body, 3);
                 UpdateLibraryPins();
 
+                Control? page = null;
                 HookRoonStatus();
-                var page = window.Page("Browse", _lblLibraryStatus, [window.AppFullScreenButton(), window.IdleBigPlayerButton(), btnFind, btnAddShare, _btnRemoveShare, _btnUsbDrive], body,
-                    scroll: false, subtitleBelow: true, secondRow: [_cboLibraryAmp, _cboLibraryServer]);
+                HookOwnMusicServer(() => page?.IsVisible == true);
+                page = window.Page("Browse", null,
+                    [window.AppFullScreenButton(), window.IdleBigPlayerButton(), add, _btnRemoveShare, _btnUsbDrive, _cboLibraryAmp, _cboLibraryServer], body,
+                    scroll: false, search: _txtLibrarySearch);
                 page.PropertyChanged += async (_, e) =>
                 {
                     if (e.Property != IsVisibleProperty || !page.IsVisible) return;
-                    window.HostLibraryPlayer(body, 4);
+                    window.HostLibraryPlayer(body, 3);
                     window.ShowLibraryPlayer(AmpOf(_cboLibraryAmp), OnComputer);
                     _ = window.RefreshDeviceStatusesAsync();
                     if (!_librarySearched) await FindLibraryServersAsync(force: false);
@@ -162,6 +182,21 @@ sealed partial class WiimController
                 window.Closed += (_, _) => ClearLibraryRows();
                 window._idlePlayerDevices.Add(() => page.IsVisible && !OnComputer ? AmpOf(_cboLibraryAmp) : null);
                 return page;
+            }
+
+            private Button FindServersButton()
+            {
+                var button = Pill("Find servers / USB");
+                button.HorizontalAlignment = HorizontalAlignment.Left;
+                button.Click += async (_, _) => await FindLibraryServersAsync(force: true);
+                return button;
+            }
+
+            private Button AddShareButton()
+            {
+                var button = Pill("Add shared folder");
+                button.Click += async (_, _) => await AddSharedFolderAsync();
+                return button;
             }
 
             private static int LibraryPageSizeOf(MediaServer server) => server.IsShare ? int.MaxValue : LibraryPageSize;
@@ -199,7 +234,7 @@ sealed partial class WiimController
                         .ToList();
                     window._owner._mediaServers = servers;
                 }
-                servers = await WithUsbDrivesAsync(window._owner.ShareServers.Concat(servers).ToList());
+                servers = await WithUsbDrivesAsync(window._owner.ShareServers.Concat(window._owner.WithOwnMusicServer(servers)).ToList());
                 string selected = SelectedLibraryServer?.Udn ?? window._owner.LibraryServer;
                 _libraryFilling = true;
                 _cboLibraryServer.Items.Clear();
@@ -213,7 +248,7 @@ sealed partial class WiimController
                 if (SelectedLibraryServer is not { } server)
                 {
                     _librarySearchCheck++;
-                    _librarySearchRow.IsVisible = false;
+                    _txtLibrarySearch.IsVisible = false;
                     HideLibraryViews();
                     ClearLibraryRows();
                     _libraryPath.Clear();
@@ -224,10 +259,37 @@ sealed partial class WiimController
                         "media streaming, MinimServer, Plex, Jellyfin or a NAS media server, a Lyrion Music Server or Roon, and click Find servers / USB. " +
                         "You can also click Add shared folder to play music from a shared network folder. " +
                         "Plex, Emby and Jellyfin have their own pages under Music Services."));
+                    _libraryRows.Children.Add(new StackPanel
+                    {
+                        Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 6, 0, 0), Children = { FindServersButton(), AddShareButton() }
+                    });
                     return;
                 }
                 window._owner.SetLibraryServer(server.Udn);
                 await OpenLibraryRootAsync(server);
+            }
+
+            private void HookOwnMusicServer(Func<bool> visible)
+            {
+                var owner = window._owner;
+                async void ServerChanged()
+                {
+                    _librarySearched = false;
+                    if (visible()) await FindLibraryServersAsync(force: false);
+                }
+                async void MusicChanged()
+                {
+                    if (SelectedLibraryServer?.Udn != OwnMusicServerUdn) return;
+                    if (SelectedLibraryServer is { } own) _ = ShowLibraryViewsAsync(own);
+                    if (_libraryPath.Count > 0) await RefreshLibraryFolderAsync();
+                }
+                owner.MusicServerChanged += ServerChanged;
+                owner.MusicLibraryChanged += MusicChanged;
+                window.Closed += (_, _) =>
+                {
+                    owner.MusicServerChanged -= ServerChanged;
+                    owner.MusicLibraryChanged -= MusicChanged;
+                };
             }
 
             private Task OpenLibraryRootAsync(MediaServer server) => OpenLibraryPathAsync(server, [("0", server.Name)]);
@@ -276,6 +338,7 @@ sealed partial class WiimController
             {
                 if (SelectedLibraryServer is not { } server || _libraryPath.Count == 0) return;
                 int version = ++_libraryFolderVersion;
+                _libraryLoadingVersion = version;
                 int level = _libraryPath.Count - 1;
                 LibraryPlace? place = _libraryPlaces.Remove(level, out var saved) && saved.FolderId == _libraryPath[level].Id ? saved : null;
                 foreach (int deeper in _libraryPlaces.Keys.Where(k => k > level).ToList()) _libraryPlaces.Remove(deeper);
@@ -319,6 +382,7 @@ sealed partial class WiimController
                     _libraryRows.Children.Add(Muted(server.IsShare
                         ? "The shared folder couldn't be opened. Check that the computer or NAS is switched on and that the user name and password still work."
                         : "The music server didn't answer. Check that it's running, then click Find servers / USB."));
+                    if (!server.IsShare) _libraryRows.Children.Add(FindServersButton());
                     UpdateLibraryButtons();
                     return;
                 }

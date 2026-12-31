@@ -42,7 +42,7 @@ sealed partial class WiimController
             private static readonly TimeSpan VolumeHold = TimeSpan.FromSeconds(4);
             private readonly LevelSlider _barVolume = new()
             {
-                Width = BarVolumeWidth, MinWidth = 0, Margin = new Thickness(4, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center, WheelChangesValue = false
+                Width = BarVolumeWidth, MinWidth = 0, Margin = new Thickness(4, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center
             };
             private readonly TextBlock _barVolumeValue = new() { Classes = { "muted", "small" }, MinWidth = 26, VerticalAlignment = VerticalAlignment.Center };
             private StackPanel? _barVolumeRow;

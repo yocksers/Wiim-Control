@@ -20,14 +20,14 @@ sealed partial class WiimController
     private static readonly TimeSpan ShareListingLifetime = TimeSpan.FromMinutes(2);
     private readonly Dictionary<string, (DateTime At, List<FileDirectoryInformation> Entries)> _shareListings = new(StringComparer.OrdinalIgnoreCase);
 
-    private static readonly Dictionary<string, string> ShareAudioTypes = new(StringComparer.OrdinalIgnoreCase)
+    internal static readonly Dictionary<string, string> ShareAudioTypes = new(StringComparer.OrdinalIgnoreCase)
     {
         [".mp3"] = "audio/mpeg", [".flac"] = "audio/flac", [".m4a"] = "audio/mp4", [".aac"] = "audio/aac", [".wav"] = "audio/wav",
         [".aif"] = "audio/aiff", [".aiff"] = "audio/aiff", [".ogg"] = "audio/ogg", [".oga"] = "audio/ogg", [".opus"] = "audio/opus",
         [".wma"] = "audio/x-ms-wma", [".ape"] = "audio/ape", [".wv"] = "audio/wavpack", [".dsf"] = "audio/dsf", [".dff"] = "audio/dff"
     };
 
-    private static readonly string[] ShareCoverNames =
+    internal static readonly string[] ShareCoverNames =
         ["folder.jpg", "cover.jpg", "front.jpg", "album.jpg", "folder.png", "cover.png", "front.png", "album.png", "folder.jpeg", "cover.jpeg"];
 
     private List<SharedFolder> _sharedFolders = [];

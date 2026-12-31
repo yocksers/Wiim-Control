@@ -18,11 +18,13 @@ sealed class WindowsComputerPlayback : IComputerPlayback
     internal static bool IsOwnSession(string? appId) =>
         appId?.Contains("WiimControl", StringComparison.OrdinalIgnoreCase) == true;
 
-    public async Task<ComputerTrack?> ReadAsync()
+    public async Task<ComputerTrack?> ReadAsync(Func<string, bool>? accepts = null)
     {
         _manager ??= await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
-        var all = _manager.GetSessions();
-        var session = new[] { _manager.GetCurrentSession() }.Concat(all).FirstOrDefault(s => s != null && !IsOwnSession(s.SourceAppUserModelId) &&
+        var all = _manager.GetSessions().Where(s => accepts?.Invoke(s.SourceAppUserModelId) != false).ToList();
+        var current = _manager.GetCurrentSession();
+        if (current != null && accepts?.Invoke(current.SourceAppUserModelId) == false) current = null;
+        var session = new[] { current }.Concat(all).FirstOrDefault(s => s != null && !IsOwnSession(s.SourceAppUserModelId) &&
             s.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing && SoundsHere(s, playing: true));
         bool playing = session != null;
         if (session == null && _shown != null)

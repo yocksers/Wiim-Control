@@ -120,7 +120,7 @@ sealed record SharedFolder(string Name, string Host, string Share, string Folder
 sealed record SqueezeliteState(string State, string ConnectedServer, string DefaultServer, List<string> Found, bool AutoConnect);
 
 sealed record MediaEntry(string Id, string Title, bool IsContainer, int? ChildCount, string Class, string Artist, string Album,
-    string ArtUrl, string Url, string ProtocolInfo, TimeSpan Duration)
+    string ArtUrl, string Url, string ProtocolInfo, TimeSpan Duration, string LargeArtUrl = "")
 {
     public bool IsAudio => !IsContainer && Url.Length > 0 &&
         (Class.StartsWith("object.item.audioItem", StringComparison.Ordinal) || ProtocolInfo.Contains(":audio/", StringComparison.OrdinalIgnoreCase));

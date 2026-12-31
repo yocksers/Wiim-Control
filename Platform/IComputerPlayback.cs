@@ -8,7 +8,7 @@ sealed record ComputerTrack(string Key, string Title, string Artist, string Albu
 
 interface IComputerPlayback : IDisposable
 {
-    Task<ComputerTrack?> ReadAsync();
+    Task<ComputerTrack?> ReadAsync(Func<string, bool>? accepts = null);
 
     Task<bool> ControlAsync(string action);
 

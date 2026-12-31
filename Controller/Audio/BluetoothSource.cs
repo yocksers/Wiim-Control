@@ -32,9 +32,15 @@ sealed partial class WiimController
 
     private void HandleMediaKey(string cmd)
     {
-        if (cmd is "vol++" or "vol--" or "mute" && IsBluetoothInput(_deviceIp) && !IsBluetoothFromThisComputer(_deviceIp))
+        if (cmd is "vol++" or "vol--" or "mute" &&
+            (!OutputControlsWiim || IsBluetoothInput(_deviceIp) && !IsBluetoothFromThisComputer(_deviceIp)))
         {
             _ = ChangeComputerVolumeAsync(cmd);
+            return;
+        }
+        if (cmd is "playpause" or "next" or "prev" && !OutputControlsWiim && !LocalPlayerActive)
+        {
+            _ = ControlOtherPlayerAsync(cmd);
             return;
         }
         HandleCommand(cmd);

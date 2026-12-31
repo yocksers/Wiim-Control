@@ -31,9 +31,7 @@ sealed class LevelSlider : Control, IRangeSlider
     public bool FillFromCenter { get; set; }
     public double KnobSize { get => _knobSize; set { _knobSize = value; InvalidateVisual(); } }
     public double TrackThickness { get => _trackThickness; set { _trackThickness = value; InvalidateVisual(); } }
-    public bool WheelChangesValue { get; set; } = true;
     public IBrush? TrackBrush { get => _trackBrush; set { _trackBrush = value; InvalidateVisual(); } }
-
     public IBrush? FillBrush { get => _fillBrush; set { _fillBrush = value; InvalidateVisual(); } }
 
     int IRangeSlider.SmallStep => 1;
@@ -105,26 +103,29 @@ sealed class LevelSlider : Control, IRangeSlider
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        if (_dragging) Value = ValueAt(e.GetPosition(this).X);
+        if (!_dragging) return;
+        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) Value = ValueAt(e.GetPosition(this).X);
+        else EndDrag();
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
-        bool wasDragging = _dragging;
-        _dragging = false;
+        EndDrag();
         e.Pointer.Capture(null);
-        if (wasDragging) ValueCommitted?.Invoke(this, EventArgs.Empty);
     }
 
-    protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
     {
-        base.OnPointerWheelChanged(e);
-        if (!WheelChangesValue) return;
-        int before = _value;
-        Value += Math.Sign(e.Delta.Y) * 2;
-        e.Handled = true;
-        if (_value != before) ValueCommitted?.Invoke(this, EventArgs.Empty);
+        base.OnPointerCaptureLost(e);
+        EndDrag();
+    }
+
+    private void EndDrag()
+    {
+        if (!_dragging) return;
+        _dragging = false;
+        ValueCommitted?.Invoke(this, EventArgs.Empty);
     }
 
     protected override void OnKeyDown(KeyEventArgs e)

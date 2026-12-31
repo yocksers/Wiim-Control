@@ -18,13 +18,19 @@ sealed partial class WiimController
             private const string RadioFavorites = "favorites", RadioLocal = "local", RadioPopular = "popular",
                 RadioParadise = "paradise", RadioCountries = "countries", RadioSearch = "search";
 
+            private const double RadioSearchWidth = 300, RadioGenresWidth = 420;
+
             private readonly ComboBox _cboRadioAmp = new FitComboBox();
             private readonly TextBlock _lblRadioStatus = Subtitle();
-            private readonly TextBlock _lblRadioResults = new() { Classes = { "heading" }, Margin = new Thickness(0, 0, 0, 8) };
+            private readonly TextBlock _lblRadioResults = new() { Classes = { "heading" }, Margin = new Thickness(8, 0, 0, 8), IsVisible = false };
             private readonly StackPanel _radioResults = new();
+            private readonly TilePanel _radioGrid = new();
+            private readonly ScrollViewer _radioScroll = new() { Padding = new Thickness(0, 0, 12, 0) };
             private readonly Button _btnRadioMore = Pill("Show more");
-            private readonly TextBox _txtRadioSearch = new() { PlaceholderText = "Search stations by name, for example DR P1 or BBC", MinWidth = 340 };
+            private readonly TextBox _txtRadioSearch = new() { PlaceholderText = "Search stations", Width = RadioSearchWidth, Margin = new Thickness(0, 0, 8, 8) };
             private readonly Dictionary<string, Button> _radioPills = new();
+            private readonly Button _btnRadioGenre = Pill(string.Empty);
+            private readonly TextBlock _lblRadioGenre = new() { Text = "Genre", VerticalAlignment = VerticalAlignment.Center };
             private readonly List<Bitmap> _radioBitmaps = [];
             private readonly List<(RadioStation Station, PathIcon Star)> _radioStars = [];
             private readonly List<(RadioStation Station, Control Row)> _radioRows = [];
@@ -32,6 +38,8 @@ sealed partial class WiimController
             private string _radioQuery = string.Empty;
             private int _radioOffset;
             private int _radioVersion;
+            private int _radioArtVersion;
+            private TileArt? _tileArt;
             private bool _radioLoaded;
             private bool _radioPlaying;
 
@@ -65,46 +73,42 @@ sealed partial class WiimController
                 {
                     if (!_fillingDevices) window._owner.RadioOnComputer = OnComputer;
                 };
-                var btnSearch = Pill("Search", accent: true);
-                btnSearch.Click += async (_, _) => await SearchRadioAsync();
-                _txtRadioSearch.KeyDown += async (_, e) =>
-                {
-                    if (e.Key != Key.Enter) return;
-                    e.Handled = true;
-                    await SearchRadioAsync();
-                };
-                var searchRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _txtRadioSearch, btnSearch } };
+                MakeSearchBox(_txtRadioSearch, SearchRadioAsync);
+                ToolTip.SetTip(_txtRadioSearch, "Search stations by name, for example DR P1 or BBC");
 
-                var browse = new WrapPanel();
+                var choices = new WrapPanel { Children = { _txtRadioSearch } };
                 foreach (var (key, label) in new[]
                          {
                              (RadioFavorites, "Favourites"), (RadioLocal, "Local"), (RadioPopular, "Popular"),
                              (RadioParadise, "Radio Paradise"), (RadioCountries, "By country")
                          })
-                    browse.Children.Add(RadioPill(key, label));
-                var genres = new WrapPanel();
-                foreach (var (label, tag) in RadioDirectory.Genres) genres.Children.Add(RadioPill("tag:" + tag, label));
+                    choices.Children.Add(RadioPill(key, label));
+                choices.Children.Add(BuildGenreButton());
+
+                var layout = window.LayoutButton(() => window._owner.RadioTiles, tiles =>
+                {
+                    window._owner.RadioTiles = tiles;
+                    RebuildStations();
+                });
+                layout.VerticalAlignment = VerticalAlignment.Top;
+                var top = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 0, 12, 6), Children = { choices, layout } };
+                Grid.SetColumn(layout, 1);
 
                 _btnRadioMore.Margin = new Thickness(0, 10, 0, 0);
                 _btnRadioMore.HorizontalAlignment = HorizontalAlignment.Center;
                 _btnRadioMore.IsVisible = false;
                 _btnRadioMore.Click += async (_, _) => await LoadRadioPageAsync(append: true);
 
-                var body = new StackPanel
-                {
-                    Spacing = 12,
-                    Children =
-                    {
-                        Card(null, searchRow, RadioSection("Browse"), browse, RadioSection("Genres"), genres),
-                        BuildStreamCard(),
-                        Card(null, _lblRadioResults, _radioResults, _btnRadioMore,
-                            Muted("Stations come from radio-browser.info, a free directory run by the community. " +
-                                  "Click the star next to a station to keep it in Favourites."))
-                    }
-                };
+                var source = Muted("Stations come from radio-browser.info, a free directory run by the community. " +
+                                   "Click the star next to a station to keep it in Favourites.");
+                source.Margin = new Thickness(8, 12, 0, 6);
+                _radioScroll.Content = new StackPanel { Children = { _lblRadioResults, _radioResults, _btnRadioMore, source } };
+                _radioScroll.ScrollChanged += (_, _) => StationTiles.Update();
+                var body = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Children = { top, _radioScroll } };
+                Grid.SetRow(_radioScroll, 1);
 
-                var host = PlayerBarHost(body);
-                var page = window.Page("Radio", _lblRadioStatus, [_cboRadioAmp], host, scroll: false);
+                var host = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Children = { body } };
+                var page = window.Page("Radio", _lblRadioStatus, [BuildStreamButton(), _cboRadioAmp], host, scroll: false);
                 window.HookPlayerBar(page, host, _cboRadioAmp, () => OnComputer);
                 page.PropertyChanged += async (_, e) =>
                 {
@@ -116,15 +120,39 @@ sealed partial class WiimController
                 return page;
             }
 
-            private static TextBlock RadioSection(string text) => new()
+            private TileArt StationTiles => _tileArt ??= new TileArt(window._owner, _radioScroll);
+
+            private Button BuildGenreButton()
             {
-                Text = text, Classes = { "small", "muted" }, Margin = new Thickness(0, 14, 0, 6)
-            };
+                _btnRadioGenre.Content = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal, Spacing = 6,
+                    Children =
+                    {
+                        _lblRadioGenre,
+                        new PathIcon { Data = Icons.ChevronDown, Width = 14, Height = 14, VerticalAlignment = VerticalAlignment.Center }
+                    }
+                };
+                _btnRadioGenre.Margin = new Thickness(0, 0, 6, 8);
+                ToolTip.SetTip(_btnRadioGenre, "Choose a genre");
+                var genres = new WrapPanel { Width = RadioGenresWidth, Margin = new Thickness(6, 6, 0, 0) };
+                var popup = window.ScaledPopup(genres);
+                var flyout = new Flyout { Placement = PlacementMode.BottomEdgeAlignedLeft, Content = popup };
+                flyout.Opening += (_, _) => popup.Scale = window._scale;
+                foreach (var (label, tag) in RadioDirectory.Genres)
+                {
+                    var pill = RadioPill("tag:" + tag, label);
+                    pill.Click += (_, _) => flyout.Hide();
+                    genres.Children.Add(pill);
+                }
+                _btnRadioGenre.Flyout = flyout;
+                return _btnRadioGenre;
+            }
 
             private Button RadioPill(string key, string label)
             {
                 var pill = Pill(label);
-                pill.Margin = new Thickness(0, 0, 6, 6);
+                pill.Margin = new Thickness(0, 0, 6, 8);
                 pill.Click += async (_, _) => await ShowRadioCategoryAsync(key);
                 _radioPills[key] = pill;
                 return pill;
@@ -132,14 +160,8 @@ sealed partial class WiimController
 
             private string RadioTitle(string category) => category switch
             {
-                RadioFavorites => "Favourites",
                 RadioLocal => $"Local stations in {RadioCountryName}",
-                RadioPopular => "Most popular",
-                RadioParadise => "Radio Paradise",
-                RadioCountries => "Countries",
                 RadioSearch => $"Results for “{_radioQuery}”",
-                _ when category.StartsWith("tag:", StringComparison.Ordinal) =>
-                    RadioDirectory.Genres.FirstOrDefault(g => g.Tag == category[4..]).Label ?? category[4..],
                 _ when category.StartsWith("country:", StringComparison.Ordinal) => $"Stations in {RadioDirectory.CountryName(category[8..])}",
                 _ => string.Empty
             };
@@ -154,10 +176,15 @@ sealed partial class WiimController
 
             private async Task ShowRadioCategoryAsync(string category)
             {
+                if (category != _radioCategory || category == RadioSearch) _radioScroll.Offset = default;
                 _radioCategory = category;
                 string pill = category.StartsWith("country:", StringComparison.Ordinal) ? RadioCountries : category;
                 foreach (var (key, button) in _radioPills) button.Classes.Set("accent", key == pill);
+                bool genre = category.StartsWith("tag:", StringComparison.Ordinal);
+                _btnRadioGenre.Classes.Set("accent", genre);
+                _lblRadioGenre.Text = genre ? RadioDirectory.Genres.First(g => g.Tag == category[4..]).Label : "Genre";
                 _lblRadioResults.Text = RadioTitle(category);
+                _lblRadioResults.IsVisible = _lblRadioResults.Text.Length > 0;
                 _radioOffset = 0;
 
                 switch (category)
@@ -260,22 +287,95 @@ sealed partial class WiimController
 
             private int ClearRadioResults()
             {
+                RemoveStations();
+                _btnRadioMore.IsVisible = false;
+                return ++_radioVersion;
+            }
+
+            private void RemoveStations()
+            {
+                StationTiles.Clear();
+                _radioGrid.Children.Clear();
                 _radioResults.Children.Clear();
                 foreach (var bitmap in _radioBitmaps) bitmap.Dispose();
                 _radioBitmaps.Clear();
                 _radioStars.Clear();
                 _radioRows.Clear();
-                _btnRadioMore.IsVisible = false;
-                return ++_radioVersion;
+                _radioArtVersion++;
             }
 
             private void AddStations(IEnumerable<RadioStation> stations)
             {
+                bool tiles = window._owner.RadioTiles;
                 foreach (var station in stations)
-                    if (!_radioRows.Any(r => r.Station.Url == station.Url)) _radioRows.Add((station, StationRow(station)));
+                    if (!_radioRows.Any(r => r.Station.Url == station.Url)) _radioRows.Add((station, tiles ? StationTile(station) : StationRow(station)));
                 _radioRows.Sort((a, b) => StringComparer.CurrentCultureIgnoreCase.Compare(a.Station.Name.Trim(), b.Station.Name.Trim()));
+                _radioGrid.Children.Clear();
                 _radioResults.Children.Clear();
-                foreach (var (_, row) in _radioRows) _radioResults.Children.Add(row);
+                Panel host = _radioResults;
+                if (tiles) _radioResults.Children.Add(host = _radioGrid);
+                foreach (var (_, row) in _radioRows) host.Children.Add(row);
+                StationTiles.Queue();
+            }
+
+            private void RebuildStations()
+            {
+                if (_radioRows.Count == 0) return;
+                var content = (Visual)_radioScroll.Content!;
+                double offset = _radioScroll.Offset.Y;
+                var stations = _radioRows.Select(r => r.Station).ToList();
+                string? top = offset > 0
+                    ? _radioRows.FirstOrDefault(r => r.Row.TranslatePoint(new Point(0, r.Row.Bounds.Height / 2), content) is { } p && p.Y >= offset).Station?.Url
+                    : null;
+                RemoveStations();
+                AddStations(stations);
+                _radioScroll.UpdateLayout();
+                _radioScroll.Offset = _radioRows.FirstOrDefault(r => r.Station.Url == top).Row?.TranslatePoint(default, content) is { } place
+                    ? new Vector(0, place.Y)
+                    : default;
+            }
+
+            private Border StationTile(RadioStation station)
+            {
+                var (cover, art, icon) = TileCoverOf(Icons.Radio, Stretch.Uniform, plays: true);
+                var text = StationText(station);
+                text.Background = Brushes.Transparent;
+                foreach (Control part in new Control[] { cover, text })
+                {
+                    ToolTip.SetTip(part, $"Play {station.Name}");
+                    part.Tapped += async (_, _) => await PlayStationAsync(station);
+                }
+                var view = TileView(cover, text, StationStar(station));
+                if (station.ArtUrl.Length > 0) StationTiles.Add(view, art, icon, station.ArtUrl, station.ArtUrl);
+                return view;
+            }
+
+            private static StackPanel StationText(RadioStation station)
+            {
+                var text = new StackPanel
+                {
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Children = { new ContentText { Text = station.Name, TextTrimming = TextTrimming.CharacterEllipsis } }
+                };
+                if (station.Detail.Length > 0)
+                    text.Children.Add(new ContentText { Text = station.Detail, Classes = { "muted", "small" }, TextTrimming = TextTrimming.CharacterEllipsis });
+                return text;
+            }
+
+            private Button StationStar(RadioStation station)
+            {
+                var (star, starIcon) = IconButton(window._owner.IsRadioFavorite(station) ? Icons.StarFilled : Icons.Star);
+                ToolTip.SetTip(star, "Add to or remove from Favourites");
+                _radioStars.Add((station, starIcon));
+                star.Click += (_, _) =>
+                {
+                    bool favorite = !window._owner.IsRadioFavorite(station);
+                    window._owner.SetRadioFavorite(station, favorite);
+                    foreach (var (_, i) in _radioStars.Where(s => s.Station.Url == station.Url))
+                        i.Data = favorite ? Icons.StarFilled : Icons.Star;
+                    if (_radioCategory == RadioFavorites) _ = ShowRadioCategoryAsync(RadioFavorites);
+                };
+                return star;
             }
 
             private Control StationRow(RadioStation station)
@@ -291,25 +391,9 @@ sealed partial class WiimController
                     Width = 40, Height = 40, CornerRadius = new CornerRadius(6), ClipToBounds = true, Background = Palette.Input,
                     Child = new Panel { Children = { icon, art } }
                 };
-                var text = new StackPanel
-                {
-                    VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0),
-                    Children = { new ContentText { Text = station.Name, TextTrimming = TextTrimming.CharacterEllipsis } }
-                };
-                if (station.Detail.Length > 0)
-                    text.Children.Add(new ContentText { Text = station.Detail, Classes = { "muted", "small" }, TextTrimming = TextTrimming.CharacterEllipsis });
-
-                var (star, starIcon) = IconButton(window._owner.IsRadioFavorite(station) ? Icons.StarFilled : Icons.Star);
-                ToolTip.SetTip(star, "Add to or remove from Favourites");
-                _radioStars.Add((station, starIcon));
-                star.Click += (_, _) =>
-                {
-                    bool favorite = !window._owner.IsRadioFavorite(station);
-                    window._owner.SetRadioFavorite(station, favorite);
-                    foreach (var (_, i) in _radioStars.Where(s => s.Station.Url == station.Url))
-                        i.Data = favorite ? Icons.StarFilled : Icons.Star;
-                    if (_radioCategory == RadioFavorites) _ = ShowRadioCategoryAsync(RadioFavorites);
-                };
+                var text = StationText(station);
+                text.Margin = new Thickness(12, 0);
+                var star = StationStar(station);
 
                 var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
                 grid.Children.Add(picture);
@@ -331,15 +415,15 @@ sealed partial class WiimController
                     if (e.Source is Visual v && (v as Button ?? v.FindAncestorOfType<Button>()) != null) return;
                     await PlayStationAsync(station);
                 };
-                if (station.ArtUrl.Length > 0) _ = LoadStationArtAsync(station.ArtUrl, art, icon, _radioVersion);
+                if (station.ArtUrl.Length > 0) _ = LoadStationArtAsync(station.ArtUrl, art, icon, _radioArtVersion);
                 return row;
             }
 
             private async Task LoadStationArtAsync(string url, Image art, PathIcon icon, int version)
             {
-                var bitmap = await window._owner.LoadThumbnailAsync(url, 80, () => version == _radioVersion);
+                var bitmap = await window._owner.LoadThumbnailAsync(url, 80, () => version == _radioArtVersion);
                 if (bitmap == null) return;
-                if (version != _radioVersion)
+                if (version != _radioArtVersion)
                 {
                     bitmap.Dispose();
                     return;

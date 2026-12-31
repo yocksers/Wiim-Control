@@ -15,7 +15,8 @@ sealed partial class WiimController
     private readonly DispatcherTimer _pcAudioWatch = new() { Interval = TimeSpan.FromSeconds(5) };
     private bool _pcAudioWatchHooked;
 
-    internal static readonly bool PcAudioSupported = OperatingSystem.IsWindows() || (OperatingSystem.IsLinux() && PulseMonitorCapture.Available);
+    internal static readonly bool PcAudioSupported = OperatingSystem.IsWindows() ||
+        (OperatingSystem.IsLinux() && PulseMonitorCapture.Available) || (OperatingSystem.IsMacOS() && MacSoundCapture.Available);
 
     internal bool IsPlayingPcAudio(string ip) => _pcAudioIp == ip;
 
@@ -43,7 +44,8 @@ sealed partial class WiimController
         StopPcAudio();
         if (LocalAddressFor(ip) is not { } local) return false;
         if (!StartPcCapture()) return false;
-        _pcServer!.AllowedClient = IPAddress.TryParse(ip, out var device) ? device : null;
+        _pcServer!.CatchesUp = !HasStreamDelay(ip);
+        _pcServer.AllowedClient = IPAddress.TryParse(ip, out var device) ? device : null;
         string url = $"http://{local}:{_pcServer.Port}{PcAudioServer.StreamPath}";
         if (!CommandSucceeded(await SendToDeviceAsync(ip, $"setPlayerCmd:play:{url}")))
         {
@@ -51,6 +53,7 @@ sealed partial class WiimController
             return false;
         }
         _pcAudioIp = ip;
+        if (_pcServer is { } listening) StartKeepingDelay(ip, listening);
         if (!_pcAudioWatchHooked)
         {
             _pcAudioWatchHooked = true;
@@ -60,8 +63,11 @@ sealed partial class WiimController
         return true;
     }
 
-    private static IPcAudioCapture CreatePcCapture() =>
-        OperatingSystem.IsWindows() ? new LoopbackCapture() : new PulseMonitorCapture();
+    private IPcAudioCapture CreatePcCapture() =>
+        StreamsOnlyApps ? new AppSoundCapture(AppSounds.System(), _streamApps.Select(a => a.Key))
+        : OperatingSystem.IsWindows() ? new LoopbackCapture()
+        : OperatingSystem.IsMacOS() ? new MacSoundCapture()
+        : new PulseMonitorCapture();
 
     private bool StartPcCapture(PcAudioServer? keep = null)
     {
@@ -97,6 +103,7 @@ sealed partial class WiimController
 
     internal void StopPcAudio()
     {
+        StopKeepingDelay();
         _pcAudioWatch.Stop();
         _pcCapture?.Dispose();
         _pcServer?.Dispose();
@@ -132,8 +139,7 @@ sealed partial class WiimController
         DispatcherTimer.RunOnce(async () =>
         {
             if (!ReferenceEquals(capture, _pcCapture) || _pcAudioIp != ip) return;
-            OnDefaultOutputChanged();
-            if (_pcAudioIp == ip && !ReferenceEquals(capture, _pcCapture)) return;
+            if (await RestartPcCaptureAsync()) return;
             StopPcAudio();
             SyncPcAudioUi();
             Notify("Casting this computer's sound stopped because its sound device is no longer available.");
@@ -143,19 +149,24 @@ sealed partial class WiimController
 
     private void OnDefaultOutputChanged()
     {
-        if (_pcAudioIp is not { } ip || _pcServer is not { } server) return;
-        int rate = server.SampleRate;
+        if (_pcCapture is not AppSoundCapture) _ = RestartPcCaptureAsync();
+    }
+
+    private async Task<bool> RestartPcCaptureAsync()
+    {
+        if (_pcAudioIp is not { } ip || _pcServer is not { } server) return false;
         if (!StartPcCapture(server))
         {
             SyncPcAudioUi();
-            return;
+            return false;
         }
-        if (_pcServer?.SampleRate != rate || !ReferenceEquals(_pcServer, server)) _ = SetPcAudioAsync(ip, true);
+        return ReferenceEquals(_pcServer, server) || await SetPcAudioAsync(ip, true);
     }
 
     private void SyncPcAudioUi()
     {
         _settingsWindow?.OnPcAudioChanged();
+        _ = ReadComputerPlaybackAsync();
     }
 
     private DeviceStatus WithPcAudioTitle(string ip, DeviceStatus status) =>
@@ -166,7 +177,7 @@ sealed partial class WiimController
         (status.Title.Length == 0 || status.Title.Contains(PcAudioServer.StreamPath.TrimStart('/'), StringComparison.OrdinalIgnoreCase))
             ? status with
             {
-                Title = PcAudioTitle, Artist = Environment.MachineName, Album = string.Empty, BitDepth = PcAudioServer.StreamBits, StreamFromComputer = true
+                Title = PcAudioTitle, Artist = StreamsOnlyApps ? StreamAppNames : Environment.MachineName, Album = string.Empty, BitDepth = PcAudioServer.StreamBits, StreamFromComputer = true
             }
             : status;
 }

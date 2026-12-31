@@ -78,6 +78,7 @@ sealed partial class WiimController
                     player.Muted = _localMuted;
                     player.Ended += () => Dispatcher.UIThread.Post(LocalTrackEnded);
                     player.Failed += message => Dispatcher.UIThread.Post(() => LocalTrackFailed(message));
+                    player.Advanced += next => Dispatcher.UIThread.Post(() => LocalTrackAdvanced(next));
                     player.StateChanged += () => Dispatcher.UIThread.Post(NotifyLocalPlayer);
                     _localPlayer = player;
                     _localPlayerFailed = false;
@@ -231,6 +232,7 @@ sealed partial class WiimController
         if (repeat != _localRepeat)
         {
             _localRepeat = repeat;
+            CheckLocalNext();
             SaveConfig();
             NotifyLocalPlayer();
         }
@@ -316,6 +318,7 @@ sealed partial class WiimController
         _localQueue.InsertRange(next ? _localIndex + 1 : _localQueue.Count, tracks);
         int original = _localOriginal.FindIndex(t => ReferenceEquals(t, current));
         _localOriginal.InsertRange(next && original >= 0 ? original + 1 : _localOriginal.Count, tracks);
+        CheckLocalNext();
         NotifyLocalPlayer();
         return true;
     }
@@ -336,6 +339,8 @@ sealed partial class WiimController
         if (LocalPlayer is not { } player || LocalNowPlaying is not { } track) return;
         int load = ++_localLoad;
         _localStopped = false;
+        _localPrepared = null;
+        _localWithdrawn = null;
         NotifyLocalPlayer();
         try
         {
@@ -345,10 +350,11 @@ sealed partial class WiimController
             }
             else if (IsShareUrl(track.Url))
             {
-                var bytes = await ReadShareTrackAsync(track.Url);
+                var bytes = await ShareBytesAsync(track);
                 if (load != _localLoad) return;
                 if (bytes == null)
                 {
+                    _localAhead = null;
                     LocalTrackFailed("The shared folder didn't send the file");
                     return;
                 }
@@ -365,6 +371,7 @@ sealed partial class WiimController
                 }
             }
             player.Play();
+            if (_localStation == null) WatchLocalEnd();
         }
         catch (Exception ex)
         {
@@ -459,8 +466,8 @@ sealed partial class WiimController
     private void LocalNext(bool byUser)
     {
         if (LocalNowPlaying == null) return;
-        if (_localIndex + 1 < _localQueue.Count) _localIndex++;
-        else if (_localRepeat == 2) _localIndex = 0;
+        int next = LocalOrder.Next(_localIndex, _localQueue.Count, _localRepeat, byUser: true);
+        if (next >= 0) _localIndex = next;
         else
         {
             if (byUser) return;
@@ -491,6 +498,7 @@ sealed partial class WiimController
         _localLoad++;
         _localStopped = true;
         _localRadioPaused = false;
+        ForgetLocalNext();
         _localPlayer?.Stop();
         StopLocalRelay();
         NotifyLocalPlayer();
@@ -516,6 +524,7 @@ sealed partial class WiimController
                 _localQueue.AddRange(_localOriginal);
                 _localIndex = Math.Max(0, _localQueue.FindIndex(t => ReferenceEquals(t, current)));
             }
+            CheckLocalNext();
         }
         NotifyLocalPlayer();
     }
@@ -523,6 +532,7 @@ sealed partial class WiimController
     internal void CycleLocalRepeat()
     {
         _localRepeat = _localRepeat switch { 0 => 2, 2 => 1, _ => 0 };
+        CheckLocalNext();
         SaveConfig();
         NotifyLocalPlayer();
     }
@@ -566,6 +576,7 @@ sealed partial class WiimController
     private void DisposeLocalPlayer()
     {
         StopLocalRelay();
+        ForgetLocalNext();
         _localPlayer?.Dispose();
         _localPlayer = null;
     }

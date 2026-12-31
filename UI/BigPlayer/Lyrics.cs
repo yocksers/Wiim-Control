@@ -184,12 +184,14 @@ sealed partial class WiimController
             double width = only ? Math.Clamp(_npOverlay.Bounds.Width * 0.7, 360, 1100) : Math.Clamp(_npOverlay.Bounds.Width * 0.36, 300, 640);
             double room = beside ? width + 32 : 0;
             if (NowPlayingSettingsOpen) room = Math.Max(room, SettingsPanelWidth + 16);
+            _npSideRoom = room;
+            ApplyStageMargin();
             double side = room > 0 && !IsSplit(NpStyle) ? LyricsGroupSide(room - 32) : 0;
             _npLyricsPanel.Width = width;
             _npLyricsPanel.Margin = only ? new Thickness(0, 76, 0, 40) : new Thickness(0, 76, 32 + side, 40);
             _npQueuePanel.Width = width;
             _npQueuePanel.Margin = new Thickness(0, 76, 32 + side, 40);
-            _npStageBox.Margin = new Thickness(side, 30, room > 0 ? room + side : 0, 0);
+            _npStageBox.Margin = new Thickness(side, StageTopRoom, room > 0 ? room + side : 0, 0);
             _npAmbient.Margin = new Thickness(side, 0, room > 0 ? room + 8 + side : 0, 0);
             LayoutSplitText(room);
         }
@@ -201,7 +203,7 @@ sealed partial class WiimController
             double contentHeight = ambient ? 900 : _npStage.Height + ShadowRoom.Top + ShadowRoom.Bottom;
             if (!ambient && _npStageBox.Child is { DesiredSize: { Width: > 0, Height: > 0 } size}) (contentWidth, contentHeight) = (size.Width, size.Height);
             double areaWidth = _npOverlay.Bounds.Width - panelWidth - (ambient ? 120 : 32);
-            double areaHeight = _npOverlay.Bounds.Height - NpPlayerBarHeight - (ambient ? 88 : 30);
+            double areaHeight = _npOverlay.Bounds.Height - NpPlayerBarHeight - (ambient ? 88 : StageTopRoom);
             if (areaWidth <= 0 || areaHeight <= 0 || double.IsNaN(contentWidth) || double.IsNaN(contentHeight)) return 0;
             double scale = Math.Min(areaWidth / contentWidth, areaHeight / contentHeight);
             return Math.Max(0, (areaWidth - contentWidth * scale) / 2);

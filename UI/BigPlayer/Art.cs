@@ -1,6 +1,7 @@
 ﻿using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 
 namespace WiimControl;
 
@@ -51,9 +52,16 @@ sealed partial class WiimController
                 _npPendingArt = null;
                 _npHasPendingArt = false;
             }
+            if (bitmap == null) FinishIconWait();
             var previous = _npCover.IsVisible ? _npCover.Source : null;
+            if (previous == null && bitmap != null && flip && fade && _npIconShown) previous = PlaceholderPicture();
             if (ReferenceEquals(previous, bitmap) && bitmap != null) return;
             if (fade && MascotBusy && NpStyle == NowPlayingStyle.Mascot)
+            {
+                ReplaceIncomingArt(bitmap);
+                return;
+            }
+            if (_npDevelop && fade && _npFadeTimer.IsEnabled && bitmap != null && previous is Bitmap developing && LooksAlike(developing, bitmap))
             {
                 ReplaceIncomingArt(bitmap);
                 return;
@@ -69,11 +77,15 @@ sealed partial class WiimController
                 }
                 return;
             }
+            bool startsOver = _npDevelop, develops = fade && ShouldDevelop(previous, bitmap);
+            StopDevelop();
+            if (develops) StartDevelop(bitmap!);
             _npCoverOld.Source = previous;
             ReleaseNowPlayingBackdrop();
             _npBackdropOld.Source = _npBackdrop.Source;
             foreach (var (art, old) in _npArtShapes) old.Fill = art.Fill;
             _npCover.Source = bitmap;
+            if (bitmap != null) FinishIconWait();
             CoverflowArtPlaced(bitmap);
             _ = SetNowPlayingBackdropAsync(bitmap);
             _npCover.IsVisible = bitmap != null;
@@ -81,7 +93,7 @@ sealed partial class WiimController
             IBrush artFill = NowPlayingArtFill(bitmap);
             foreach (var (art, _) in _npArtShapes) art.Fill = artFill;
             FitSplitArt();
-            _npFadeFromEmpty = previous == null;
+            _npFadeFromEmpty = previous == null || startsOver && develops;
             var style = NpStyle;
             _npFlip = flip && previous != null && (style is NowPlayingStyle.Cover or NowPlayingStyle.BigVinyl or NowPlayingStyle.Gatefold or NowPlayingStyle.Split || IsVuStyle(style) || IsAnalyzer(style) || IsAmbient(style));
             _npSwap = flip && previous != null && style is NowPlayingStyle.Vinyl or NowPlayingStyle.Cassette or NowPlayingStyle.Cd;
@@ -111,6 +123,7 @@ sealed partial class WiimController
         {
             if (_npBackdrop.Source is Bitmap blurred) _owner.DisposeWhenUnused([blurred]);
             _npCover.Source = bitmap;
+            if (bitmap != null) FinishIconWait();
             CoverflowArtPlaced(bitmap);
             _ = SetNowPlayingBackdropAsync(bitmap);
             _npCover.IsVisible = bitmap != null;
@@ -136,24 +149,80 @@ sealed partial class WiimController
         private IBrush NowPlayingArtFill(Bitmap? bitmap)
         {
             if (bitmap != null) return new ImageBrush(bitmap) { Stretch = Stretch.UniformToFill };
-            const double size = 100, iconSize = 34;
+            return new DrawingBrush(PlaceholderDrawing(new Size(100, 100), 34, Palette.Input)) { Stretch = Stretch.UniformToFill };
+        }
+
+        private DrawingImage PlaceholderPicture()
+        {
+            var size = _npCoverContent.Bounds.Size;
+            if (size.Width <= 0 || size.Height <= 0) size = new Size(StageCover, StageCover);
+            return new DrawingImage(PlaceholderDrawing(size, _npCoverPlaceholder.Width, Palette.Card));
+        }
+
+        private DrawingGroup PlaceholderDrawing(Size size, double iconSize, IBrush background)
+        {
             var drawing = new DrawingGroup();
-            drawing.Children.Add(new GeometryDrawing { Brush = Palette.Input, Geometry = new RectangleGeometry(new Rect(0, 0, size, size)) });
+            drawing.Children.Add(new GeometryDrawing { Brush = background, Geometry = new RectangleGeometry(new Rect(size)) });
             if (_npCoverPlaceholder.Data is { } icon && icon.Bounds is { Width: > 0, Height: > 0 } bounds)
             {
                 double scale = iconSize / Math.Max(bounds.Width, bounds.Height);
                 var place = Matrix.CreateTranslation(-bounds.X - bounds.Width / 2, -bounds.Y - bounds.Height / 2) *
-                    Matrix.CreateScale(scale, scale) * Matrix.CreateTranslation(size / 2, size / 2);
+                    Matrix.CreateScale(scale, scale) * Matrix.CreateTranslation(size.Width / 2, size.Height / 2);
                 drawing.Children.Add(new DrawingGroup
                 {
                     Transform = new MatrixTransform(place),
                     Children = { new GeometryDrawing { Brush = Palette.TextDim, Geometry = icon } }
                 });
             }
-            return new DrawingBrush(drawing) { Stretch = Stretch.UniformToFill };
+            return drawing;
         }
 
-        private void SetNowPlayingPlaceholder(StreamGeometry icon)
+        private static readonly TimeSpan IconWaitLimit = TimeSpan.FromSeconds(4);
+        private DispatcherTimer? _npIconWait;
+        private StreamGeometry? _npHeldIcon;
+        private bool _npIconShown;
+
+        private void SetNowPlayingPlaceholder(StreamGeometry icon, bool artComing)
+        {
+            if (artComing && _npIconShown && _npCover.Source == null && _npOverlay.IsVisible && !ReferenceEquals(_npCoverPlaceholder.Data, icon))
+            {
+                if (_npHeldIcon == null) StartIconWait();
+                _npHeldIcon = icon;
+                return;
+            }
+            ForgetIconWait();
+            if (!artComing) _npIconShown = true;
+            ShowPlaceholderIcon(icon);
+        }
+
+        private void StartIconWait()
+        {
+            if (_npIconWait == null)
+            {
+                _npIconWait = new DispatcherTimer { Interval = IconWaitLimit };
+                _npIconWait.Tick += (_, _) =>
+                {
+                    FinishIconWait();
+                    if (!NowPlayingTextWaits) ReleaseNowPlayingText();
+                };
+            }
+            _npIconWait.Start();
+        }
+
+        private void ForgetIconWait()
+        {
+            _npIconWait?.Stop();
+            _npHeldIcon = null;
+        }
+
+        private void FinishIconWait()
+        {
+            var icon = _npHeldIcon;
+            ForgetIconWait();
+            if (icon != null) ShowPlaceholderIcon(icon);
+        }
+
+        private void ShowPlaceholderIcon(StreamGeometry icon)
         {
             if (ReferenceEquals(_npCoverPlaceholder.Data, icon)) return;
             _npCoverPlaceholder.Data = icon;
@@ -164,7 +233,7 @@ sealed partial class WiimController
 
         private void StepArtFade()
         {
-            double seconds = _npSwap ? ArtSwapSeconds : _npFlip ? ArtFlipSeconds : ArtFadeSeconds;
+            double seconds = _npSwap ? ArtSwapSeconds : _npFlip ? ArtFlipSeconds : _npDevelop ? DevelopSeconds : ArtFadeSeconds;
             double progress = (DateTime.UtcNow - _npFadeStart).TotalSeconds / seconds;
             if (progress >= 1)
             {
@@ -220,6 +289,11 @@ sealed partial class WiimController
                 _npCover.Opacity = 1;
                 return;
             }
+            if (_npDevelop)
+            {
+                ApplyDevelop(progress);
+                return;
+            }
             _npCoverOld.Opacity = old;
             foreach (var (_, faded) in _npArtShapes) faded.Opacity = old;
             BlendBackdrops(old);
@@ -229,6 +303,7 @@ sealed partial class WiimController
         private void EndArtFade()
         {
             _npFadeTimer.Stop();
+            StopDevelop();
             bool swapped = _npSwap || _npFlip;
             _npFlip = _npSwap = false;
             _npCoverFlip.AngleY = _npAmbientFlip.AngleY = _npBigDiscFlip.AngleY = _npCaseFlip.AngleY = _npSplitFlip.AngleY = 0;

@@ -139,8 +139,15 @@ static class WiimDiscovery
         foreach (var c in clients) c.Dispose();
 
         var results = new ConcurrentDictionary<string, KnownDevice>();
-        foreach (var (ip, location) in confirmed)
-            results[ip] = new KnownDevice(await TryGetFriendlyNameAsync(location) ?? UnnamedDevice, ip, string.Empty);
+        await Task.WhenAll(confirmed.Select(async found =>
+        {
+            var description = await TryGetDescriptionAsync(found.Value);
+            if (description != null && IsServerOnly(description))
+            {
+                if (await IdentifyAsync(found.Key) is { } identified) results[found.Key] = identified;
+            }
+            else results[found.Key] = new KnownDevice(PlayerNameOf(description) ?? UnnamedDevice, found.Key, string.Empty);
+        }));
 
         var others = new ConcurrentDictionary<string, UpnpRenderer>();
         await ResolveUnconfirmedAsync(candidateLocations.Keys, results, others);
@@ -180,21 +187,34 @@ static class WiimDiscovery
         catch { }
     }
 
-    private static async Task<string?> TryGetFriendlyNameAsync(string? location)
+    private static async Task<KnownDevice?> IdentifyAsync(string ip) =>
+        IPAddress.TryParse(ip, out var address) ? await ProbeWiimApiAsync(address, CancellationToken.None) : null;
+
+    private static async Task<XDocument?> TryGetDescriptionAsync(string? location)
     {
         if (location is null || !Uri.TryCreate(location, UriKind.Absolute, out var uri)) return null;
-        try
-        {
-            var xml = await ProbeHttp.GetStringAsync(uri);
-            var doc = XDocument.Parse(xml);
-            var ns = doc.Root?.GetDefaultNamespace() ?? XNamespace.Get("urn:schemas-upnp-org:device-1-0");
-            var devices = doc.Descendants(ns + "device").ToList();
-            var player = devices.FirstOrDefault(d => (d.Element(ns + "deviceType")?.Value ?? string.Empty).Contains(":MediaRenderer:", StringComparison.Ordinal));
-            if (player == null && devices.Any(d => (d.Element(ns + "deviceType")?.Value ?? string.Empty).Contains(":MediaServer:", StringComparison.Ordinal)))
-                return null;
-            return (player ?? devices.FirstOrDefault())?.Element(ns + "friendlyName")?.Value;
-        }
+        try { return XDocument.Parse(await ProbeHttp.GetStringAsync(uri)); }
         catch { return null; }
+    }
+
+    private static XNamespace NamespaceOf(XDocument description) =>
+        description.Root?.GetDefaultNamespace() ?? XNamespace.Get("urn:schemas-upnp-org:device-1-0");
+
+    private static XElement? DeviceOfType(XDocument description, string type)
+    {
+        var ns = NamespaceOf(description);
+        return description.Descendants(ns + "device")
+            .FirstOrDefault(d => (d.Element(ns + "deviceType")?.Value ?? string.Empty).Contains(type, StringComparison.Ordinal));
+    }
+
+    internal static bool IsServerOnly(XDocument description) =>
+        DeviceOfType(description, ":MediaRenderer:") == null && DeviceOfType(description, ":MediaServer:") != null;
+
+    private static string? PlayerNameOf(XDocument? description)
+    {
+        if (description == null) return null;
+        var ns = NamespaceOf(description);
+        return (DeviceOfType(description, ":MediaRenderer:") ?? description.Descendants(ns + "device").FirstOrDefault())?.Element(ns + "friendlyName")?.Value;
     }
 
     private static async Task ResolveUnconfirmedAsync(IEnumerable<string> locations, ConcurrentDictionary<string, KnownDevice> results,
@@ -216,7 +236,8 @@ static class WiimDiscovery
                     || manufacturer.Contains("audio pro", StringComparison.OrdinalIgnoreCase)
                     || friendlyName.Contains("wiim", StringComparison.OrdinalIgnoreCase))
                 {
-                    results[uri.Host] = new KnownDevice(friendlyName, uri.Host, string.Empty);
+                    if (!IsServerOnly(doc)) results[uri.Host] = new KnownDevice(friendlyName, uri.Host, string.Empty);
+                    else if (await IdentifyAsync(uri.Host) is { } identified) results[uri.Host] = identified;
                 }
                 else if (RendererFrom(doc, uri) is { } renderer) others.TryAdd(renderer.Udn.Length > 0 ? renderer.Udn : location, renderer);
             }

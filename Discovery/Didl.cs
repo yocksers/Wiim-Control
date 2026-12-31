@@ -31,6 +31,9 @@ static class Didl
             var art = element.Elements(UpnpNs + "albumArtURI").ToList();
             string artUrl = (art.FirstOrDefault(e => (string?)e.Attribute(DlnaNs + "profileID") == "JPEG_TN") ?? art.FirstOrDefault())
                 ?.Value.Trim() ?? string.Empty;
+            string largeArt = (TileArtProfiles.Select(p => art.FirstOrDefault(e => (string?)e.Attribute(DlnaNs + "profileID") == p)).FirstOrDefault(e => e != null)
+                               ?? art.FirstOrDefault(e => (string?)e.Attribute(DlnaNs + "profileID") is not ("JPEG_TN" or "PNG_TN")))
+                ?.Value.Trim() ?? string.Empty;
 
             var resources = element.Elements(DidlNs + "res").ToList();
             var res = resources.FirstOrDefault(r => MimeOf((string?)r.Attribute("protocolInfo")).StartsWith("audio/", StringComparison.OrdinalIgnoreCase))
@@ -48,10 +51,13 @@ static class Didl
                 artUrl,
                 res?.Value.Trim() ?? string.Empty,
                 (string?)res?.Attribute("protocolInfo") ?? string.Empty,
-                ParseDuration((string?)res?.Attribute("duration"))));
+                ParseDuration((string?)res?.Attribute("duration")),
+                largeArt == artUrl ? string.Empty : largeArt));
         }
         return entries;
     }
+
+    private static readonly string[] TileArtProfiles = ["JPEG_SM", "JPEG_MED", "JPEG_LRG"];
 
     private static string MimeOf(string? protocolInfo) =>
         protocolInfo?.Split(':') is { Length: >= 3 } parts ? parts[2] : string.Empty;

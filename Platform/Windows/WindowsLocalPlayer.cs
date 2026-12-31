@@ -9,28 +9,37 @@ namespace WiimControl;
 sealed class WindowsLocalPlayer : ILocalPlayer
 {
     private readonly MediaPlayer _player = new() { AutoPlay = false, AudioCategory = MediaPlayerAudioCategory.Media };
-    private MediaSource? _source;
+    private readonly object _gate = new();
+    private IMediaPlaybackSource? _source;
+    private MediaPlaybackItem? _nextItem;
+    private LocalNextTrack? _next;
 
     public event Action? Ended;
     public event Action<string>? Failed;
     public event Action? StateChanged;
+    public event Action<LocalNextTrack>? Advanced;
 
     public WindowsLocalPlayer()
     {
         _player.CommandManager.IsEnabled = false;
         _player.MediaEnded += (_, _) => Ended?.Invoke();
-        _player.MediaFailed += (_, e) => Failed?.Invoke(Describe(e));
+        _player.MediaFailed += (_, e) => OnFailed(e);
         _player.MediaOpened += (_, _) => StateChanged?.Invoke();
         _player.PlaybackSession.PlaybackStateChanged += (_, _) => StateChanged?.Invoke();
     }
 
-    private static string Describe(MediaPlayerFailedEventArgs e) => e.Error switch
+    private void OnFailed(MediaPlayerFailedEventArgs e)
+    {
+        if (_source is not MediaPlaybackList) Failed?.Invoke(Describe(e.Error, e.ErrorMessage));
+    }
+
+    private static string Describe(MediaPlayerError error, string? details) => error switch
     {
         MediaPlayerError.NetworkError => "the music server didn't send the file",
         MediaPlayerError.DecodingError => "Windows can't decode this file",
         MediaPlayerError.SourceNotSupported => "Windows can't open this file, or doesn't support its format",
         MediaPlayerError.Aborted => "playback was stopped",
-        _ => e.ErrorMessage is { Length: > 0 } message ? message : "unknown error"
+        _ => details is { Length: > 0 } message ? message : "unknown error"
     };
 
     public bool Playing => _source != null && _player.PlaybackSession.PlaybackState is MediaPlaybackState.Playing or MediaPlaybackState.Opening
@@ -52,9 +61,80 @@ sealed class WindowsLocalPlayer : ILocalPlayer
         set => _player.IsMuted = value;
     }
 
-    public void Open(Uri url) => SetSource(MediaSource.CreateFromUri(url));
+    public void Open(Uri url) => OpenList(MediaSource.CreateFromUri(url));
 
-    public void Open(Stream stream, string contentType) => SetSource(MediaSource.CreateFromStream(stream.AsRandomAccessStream(), contentType));
+    public void Open(Stream stream, string contentType) => OpenList(MediaSource.CreateFromStream(stream.AsRandomAccessStream(), contentType));
+
+    private void OpenList(MediaSource source)
+    {
+        var list = new MediaPlaybackList();
+        list.Items.Add(new MediaPlaybackItem(source));
+        list.CurrentItemChanged += OnItemChanged;
+        list.ItemFailed += OnItemFailed;
+        SetSource(list);
+    }
+
+    public void SetNext(LocalNextTrack? next)
+    {
+        lock (_gate)
+        {
+            if (_source is not MediaPlaybackList list) return;
+            if (_nextItem is { } waiting)
+            {
+                (_nextItem, _next) = (null, null);
+                Drop(list, waiting);
+            }
+            if (next == null) return;
+            var source = next.Url != null
+                ? MediaSource.CreateFromUri(next.Url)
+                : MediaSource.CreateFromStream(new MemoryStream(next.Data ?? [], writable: false).AsRandomAccessStream(), next.ContentType);
+            (_nextItem, _next) = (new MediaPlaybackItem(source), next);
+            list.Items.Add(_nextItem);
+        }
+    }
+
+    private void OnItemChanged(MediaPlaybackList list, CurrentMediaPlaybackItemChangedEventArgs e)
+    {
+        LocalNextTrack? arrived;
+        lock (_gate)
+        {
+            if (!ReferenceEquals(list, _source) || e.OldItem == null || e.NewItem == null) return;
+            arrived = _nextItem != null && Equals(e.NewItem, _nextItem) ? _next : null;
+            if (arrived != null) (_nextItem, _next) = (null, null);
+            var old = e.OldItem;
+            Task.Run(() => { lock (_gate) { Drop(list, old); } });
+        }
+        if (arrived != null) Advanced?.Invoke(arrived);
+        else Ended?.Invoke();
+    }
+
+    private void OnItemFailed(MediaPlaybackList list, MediaPlaybackItemFailedEventArgs e)
+    {
+        lock (_gate)
+        {
+            if (!ReferenceEquals(list, _source)) return;
+            if (_nextItem != null && Equals(e.Item, _nextItem))
+            {
+                (_nextItem, _next) = (null, null);
+                Drop(list, e.Item);
+                return;
+            }
+        }
+        Failed?.Invoke(e.Error.ErrorCode switch
+        {
+            MediaPlaybackItemErrorCode.NetworkError => Describe(MediaPlayerError.NetworkError, null),
+            MediaPlaybackItemErrorCode.DecodeError => Describe(MediaPlayerError.DecodingError, null),
+            MediaPlaybackItemErrorCode.SourceNotSupportedError => Describe(MediaPlayerError.SourceNotSupported, null),
+            MediaPlaybackItemErrorCode.Aborted => Describe(MediaPlayerError.Aborted, null),
+            _ => Describe(MediaPlayerError.Unknown, e.Error.ExtendedError?.Message)
+        });
+    }
+
+    private static void Drop(MediaPlaybackList list, MediaPlaybackItem item)
+    {
+        list.Items.Remove(item);
+        item.Source.Dispose();
+    }
 
     public bool PlaysLiveFrames => true;
 
@@ -92,12 +172,20 @@ sealed class WindowsLocalPlayer : ILocalPlayer
         return true;
     }
 
-    private void SetSource(MediaSource? source)
+    private void SetSource(IMediaPlaybackSource? source)
     {
-        var old = _source;
-        _source = source;
-        _player.Source = source;
-        old?.Dispose();
+        lock (_gate)
+        {
+            var old = _source;
+            (_nextItem, _next) = (null, null);
+            _source = source;
+            _player.Source = source;
+            if (old is MediaSource single) single.Dispose();
+            if (old is not MediaPlaybackList list) return;
+            list.CurrentItemChanged -= OnItemChanged;
+            list.ItemFailed -= OnItemFailed;
+            foreach (var item in list.Items.ToList()) item.Source.Dispose();
+        }
     }
 
     public void Play() => _player.Play();

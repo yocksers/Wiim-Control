@@ -96,7 +96,7 @@ sealed partial class WiimController
                 await RefreshDeviceStatusesAsync();
             })).ToList();
             if (PcAudioSupported)
-                choices.Add(DropdownAction(sending ? "Stop streaming from computer" : "Stream from computer", () => SetPcAudioAsync(ip, !sending)));
+                choices.AddRange(StreamChoices(ip, sending));
             ShowDropdown(button, choices);
             return true;
         }

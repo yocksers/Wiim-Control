@@ -76,7 +76,7 @@ sealed partial class WiimController
             private readonly Button _accept = Pill("I understand", accent: true);
             private Border? _warning;
 
-            private string? Ip => AmpOf(_cboDevice);
+            public string? Ip => AmpOf(_cboDevice);
 
             public Control Build()
             {
@@ -278,7 +278,7 @@ sealed partial class WiimController
 
             private void FillDevices()
             {
-                string? selected = Ip ?? window._owner._deviceIp;
+                string? selected = window._openFor ?? Ip ?? window._owner._deviceIp;
                 _filling = true;
                 _cboDevice.Items.Clear();
                 foreach (var d in window._owner._knownDevices) _cboDevice.Items.Add(ComboItem(d.Ip, d.Name));

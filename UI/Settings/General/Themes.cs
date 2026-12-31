@@ -42,7 +42,7 @@ sealed partial class WiimController
 
             private static IBrush BrushOf(string hex) => new SolidColorBrush(ThemeEngine.ColorOf(hex, Colors.Gray));
 
-            private Control ThemeTile(Theme theme, bool active)
+            internal static Control ThemeTile(Theme theme, bool active, Action<Theme> use)
             {
                 var accent = new Border { Width = 34, Height = 10, CornerRadius = new CornerRadius(5), Background = BrushOf(theme.Accent) };
                 var lines = new StackPanel
@@ -77,7 +77,7 @@ sealed partial class WiimController
                     Children = { frame, caption }
                 };
                 ToolTip.SetTip(tile, active ? $"{theme.Name} (in use)" : $"Use {theme.Name}");
-                tile.Tapped += (_, _) => { if (!active) window._owner.UseTheme(theme); };
+                tile.Tapped += (_, _) => { if (!active) use(theme); };
                 return tile;
             }
 
@@ -120,7 +120,7 @@ sealed partial class WiimController
             {
                 var current = ThemeEngine.Current;
                 var tiles = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
-                foreach (var theme in window._owner.AllThemes) tiles.Children.Add(ThemeTile(theme, theme.Name == current.Name));
+                foreach (var theme in window._owner.AllThemes) tiles.Children.Add(ThemeTile(theme, theme.Name == current.Name, window._owner.UseTheme));
                 var cards = new List<Control>
                 {
                     Card("Themes", Muted("Click a theme to use it."), tiles)

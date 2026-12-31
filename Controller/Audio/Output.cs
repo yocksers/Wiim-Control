@@ -264,14 +264,22 @@ sealed partial class WiimController
     }
 
     private static readonly TimeSpan BluetoothSettleStep = TimeSpan.FromSeconds(2);
-    private const int BluetoothSettleTries = 10;
+    private const int BluetoothSettleTries = 10, BluetoothMissedReads = 3;
 
     internal async Task<bool> ConnectBluetoothSpeakerAsync(string ip, string address)
     {
-        if (!CommandSucceeded(await SendToDeviceAsync(ip, $"connectbta2dpsynk:{address}").ConfigureAwait(false))) return false;
-        await WaitForBluetoothSpeakerAsync(ip, speakers => speakers.Any(s => s.Connected && s.Address.Equals(address, StringComparison.OrdinalIgnoreCase)))
+        return await ChangeBluetoothAsync(ip, $"connectbta2dpsynk:{address}", speakers => speakers.Any(s => s.Connected && s.Address.Equals(address, StringComparison.OrdinalIgnoreCase)))
             .ConfigureAwait(false);
-        return true;
+    }
+
+    private async Task<bool> ChangeBluetoothAsync(string ip, string command, Func<List<BluetoothSpeaker>, bool> settled)
+    {
+        var started = DateTime.UtcNow;
+        string? answer = await SendToDeviceAsync(ip, command).ConfigureAwait(false);
+        bool stillBusy = answer == null && DateTime.UtcNow - started > _http.Timeout - TimeSpan.FromMilliseconds(500);
+        if (!stillBusy && !CommandSucceeded(answer)) return false;
+        bool done = await WaitForBluetoothSpeakerAsync(ip, settled).ConfigureAwait(false);
+        return done || answer != null;
     }
 
     internal async Task<bool> ForgetBluetoothSpeakerAsync(string ip, BluetoothSpeaker speaker)
@@ -283,20 +291,26 @@ sealed partial class WiimController
         return true;
     }
 
-    private async Task WaitForBluetoothSpeakerAsync(string ip, Func<List<BluetoothSpeaker>, bool> settled)
+    private Task<bool> WaitForBluetoothSpeakerAsync(string ip, Func<List<BluetoothSpeaker>, bool> settled) =>
+        WaitForBluetoothAsync(() => SendToDeviceAsync(ip, "getbthistory"), settled, BluetoothSettleStep);
+
+    internal static async Task<bool> WaitForBluetoothAsync(Func<Task<string?>> read, Func<List<BluetoothSpeaker>, bool> settled, TimeSpan step)
     {
-        for (int i = 0; i < BluetoothSettleTries; i++)
+        int missed = 0;
+        for (int i = 0; i < BluetoothSettleTries && missed < BluetoothMissedReads; i++)
         {
-            await Task.Delay(BluetoothSettleStep).ConfigureAwait(false);
-            if (settled(await GetPairedSpeakersAsync(ip).ConfigureAwait(false))) return;
+            await Task.Delay(step).ConfigureAwait(false);
+            string? list = await read().ConfigureAwait(false);
+            missed = list == null ? missed + 1 : 0;
+            if (list != null && settled(ParseBluetoothList(list))) return true;
         }
+        return false;
     }
 
     internal async Task<bool> DisconnectBluetoothSpeakerAsync(string ip)
     {
         var connected = (await GetPairedSpeakersAsync(ip).ConfigureAwait(false)).FirstOrDefault(s => s.Connected);
-        if (connected == null || !CommandSucceeded(await SendToDeviceAsync(ip, $"disconnectbta2dpsynk:{connected.Address}").ConfigureAwait(false))) return false;
-        await WaitForBluetoothSpeakerAsync(ip, speakers => !speakers.Any(s => s.Connected)).ConfigureAwait(false);
-        return true;
+        if (connected == null) return false;
+        return await ChangeBluetoothAsync(ip, $"disconnectbta2dpsynk:{connected.Address}", speakers => !speakers.Any(s => s.Connected)).ConfigureAwait(false);
     }
 }

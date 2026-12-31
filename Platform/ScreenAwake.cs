@@ -5,48 +5,64 @@ namespace WiimControl;
 
 static class ScreenAwake
 {
-    private const string Reason = "Wiim Control shows the big player in full screen";
-    private static bool _wanted;
-    private static bool _held;
-    private static readonly SemaphoreSlim Gate = new(1, 1);
+    private static readonly AwakeRequest Request = new("Wiim Control shows the big player in full screen", screen: true);
 
-    public static void Keep(bool on)
+    public static void Keep(bool on) => Request.Keep(on);
+}
+
+static class ComputerAwake
+{
+    private static readonly AwakeRequest Request = new("Wiim Control is playing music from this computer", screen: false);
+
+    public static void Keep(bool on) => Request.Keep(on);
+}
+
+sealed class AwakeRequest(string reason, bool screen)
+{
+    private bool _wanted;
+    private bool _held;
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly WindowsRequest _windows = new(reason, screen);
+    private readonly MacAssertion _mac = new(reason, screen);
+    private readonly LinuxInhibit _linux = new(reason, screen);
+
+    public void Keep(bool on)
     {
         if (on == _wanted) return;
         _wanted = on;
         _ = ApplyAsync();
     }
 
-    private static async Task ApplyAsync()
+    private async Task ApplyAsync()
     {
-        await Gate.WaitAsync().ConfigureAwait(false);
+        await _gate.WaitAsync().ConfigureAwait(false);
         try
         {
             bool on = _wanted;
             if (on == _held) return;
-            if (OperatingSystem.IsWindows()) WindowsRequest.Set(on);
-            else if (OperatingSystem.IsMacOS()) MacAssertion.Set(on);
-            else if (OperatingSystem.IsLinux()) await LinuxInhibit.SetAsync(on).ConfigureAwait(false);
+            if (OperatingSystem.IsWindows()) _windows.Set(on);
+            else if (OperatingSystem.IsMacOS()) _mac.Set(on);
+            else if (OperatingSystem.IsLinux()) await _linux.SetAsync(on).ConfigureAwait(false);
             _held = on;
         }
         catch (Exception ex)
         {
-            ErrorLog.Unexpected("Keep the screen awake", ex);
+            ErrorLog.Unexpected(screen ? "Keep the screen awake" : "Keep the computer awake", ex);
         }
         finally
         {
-            Gate.Release();
+            _gate.Release();
         }
     }
 
-    private static class WindowsRequest
+    private sealed class WindowsRequest(string reason, bool screen)
     {
         private const int DisplayRequired = 0;
         private const int SystemRequired = 1;
         private const uint ContextVersion = 0;
         private const uint SimpleString = 1;
-        private static IntPtr _request;
-        private static IntPtr _reason;
+        private IntPtr _request;
+        private IntPtr _reason;
 
         [StructLayout(LayoutKind.Sequential)]
         private struct ReasonContext
@@ -67,12 +83,12 @@ static class ScreenAwake
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool PowerClearRequest(IntPtr request, int type);
 
-        public static void Set(bool on)
+        public void Set(bool on)
         {
             if (_request == IntPtr.Zero)
             {
                 if (!on) return;
-                _reason = Marshal.StringToHGlobalUni(Reason);
+                _reason = Marshal.StringToHGlobalUni(reason);
                 var context = new ReasonContext { Version = ContextVersion, Flags = SimpleString, SimpleReasonString = _reason };
                 _request = PowerCreateRequest(ref context);
                 if (_request == IntPtr.Zero || _request == new IntPtr(-1))
@@ -83,25 +99,25 @@ static class ScreenAwake
             }
             if (on)
             {
-                PowerSetRequest(_request, DisplayRequired);
+                if (screen) PowerSetRequest(_request, DisplayRequired);
                 PowerSetRequest(_request, SystemRequired);
             }
             else
             {
-                PowerClearRequest(_request, DisplayRequired);
+                if (screen) PowerClearRequest(_request, DisplayRequired);
                 PowerClearRequest(_request, SystemRequired);
             }
         }
     }
 
-    private static class MacAssertion
+    private sealed class MacAssertion(string reason, bool screen)
     {
         private const string IoKit = "/System/Library/Frameworks/IOKit.framework/IOKit";
         private const string CoreFoundation = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation";
         private const uint Utf8 = 0x08000100;
         private const uint LevelOn = 255;
-        private const string PreventDisplaySleep = "PreventUserIdleDisplaySleep";
-        private static uint _assertion;
+        private const string PreventDisplaySleep = "PreventUserIdleDisplaySleep", PreventSystemSleep = "PreventUserIdleSystemSleep";
+        private uint _assertion;
 
         [DllImport(CoreFoundation)]
         private static extern IntPtr CFStringCreateWithCString(IntPtr allocator, [MarshalAs(UnmanagedType.LPUTF8Str)] string text, uint encoding);
@@ -115,7 +131,7 @@ static class ScreenAwake
         [DllImport(IoKit)]
         private static extern int IOPMAssertionRelease(uint assertion);
 
-        public static void Set(bool on)
+        public void Set(bool on)
         {
             if (!on)
             {
@@ -125,8 +141,8 @@ static class ScreenAwake
                 return;
             }
             if (_assertion != 0) return;
-            IntPtr type = CFStringCreateWithCString(IntPtr.Zero, PreventDisplaySleep, Utf8);
-            IntPtr name = CFStringCreateWithCString(IntPtr.Zero, Reason, Utf8);
+            IntPtr type = CFStringCreateWithCString(IntPtr.Zero, screen ? PreventDisplaySleep : PreventSystemSleep, Utf8);
+            IntPtr name = CFStringCreateWithCString(IntPtr.Zero, reason, Utf8);
             try
             {
                 int result = IOPMAssertionCreateWithName(type, LevelOn, name, out uint assertion);
@@ -141,18 +157,18 @@ static class ScreenAwake
         }
     }
 
-    private static class LinuxInhibit
+    private sealed class LinuxInhibit(string reason, bool screen)
     {
         private const string ScreenSaverService = "org.freedesktop.ScreenSaver";
         private const string ScreenSaverPath = "/org/freedesktop/ScreenSaver";
         private const string PortalService = "org.freedesktop.portal.Desktop";
         private const string PortalPath = "/org/freedesktop/portal/desktop";
-        private const uint PortalIdle = 8;
-        private static DBusConnection? _connection;
-        private static uint _cookie;
-        private static string _portalRequest = string.Empty;
+        private const uint PortalSuspend = 4, PortalIdle = 8;
+        private DBusConnection? _connection;
+        private uint _cookie;
+        private string _portalRequest = string.Empty;
 
-        public static async Task SetAsync(bool on)
+        public async Task SetAsync(bool on)
         {
             if (!on)
             {
@@ -165,11 +181,13 @@ static class ScreenAwake
             _connection ??= await Connect(address).ConfigureAwait(false);
             try
             {
-                _cookie = await ScreenSaverInhibitAsync(_connection).ConfigureAwait(false);
+                if (screen) _cookie = await ScreenSaverInhibitAsync(_connection).ConfigureAwait(false);
+                else _portalRequest = await PortalInhibitAsync(_connection).ConfigureAwait(false);
             }
             catch (DBusErrorReplyException)
             {
-                _portalRequest = await PortalInhibitAsync(_connection).ConfigureAwait(false);
+                if (screen) _portalRequest = await PortalInhibitAsync(_connection).ConfigureAwait(false);
+                else _cookie = await ScreenSaverInhibitAsync(_connection).ConfigureAwait(false);
             }
         }
 
@@ -180,7 +198,7 @@ static class ScreenAwake
             return connection;
         }
 
-        private static Task<uint> ScreenSaverInhibitAsync(DBusConnection connection)
+        private Task<uint> ScreenSaverInhibitAsync(DBusConnection connection)
         {
             MessageBuffer message;
             var writer = connection.GetMessageWriter();
@@ -188,7 +206,7 @@ static class ScreenAwake
             {
                 writer.WriteMethodCallHeader(ScreenSaverService, ScreenSaverPath, ScreenSaverService, "Inhibit", "ss", MessageFlags.None);
                 writer.WriteString("Wiim Control");
-                writer.WriteString(Reason);
+                writer.WriteString(reason);
                 message = writer.CreateMessage();
             }
             finally
@@ -198,7 +216,7 @@ static class ScreenAwake
             return connection.CallMethodAsync(message, (Message m, object? _) => m.GetBodyReader().ReadUInt32(), null);
         }
 
-        private static Task<string> PortalInhibitAsync(DBusConnection connection)
+        private Task<string> PortalInhibitAsync(DBusConnection connection)
         {
             MessageBuffer message;
             var writer = connection.GetMessageWriter();
@@ -206,11 +224,11 @@ static class ScreenAwake
             {
                 writer.WriteMethodCallHeader(PortalService, PortalPath, "org.freedesktop.portal.Inhibit", "Inhibit", "sua{sv}", MessageFlags.None);
                 writer.WriteString(string.Empty);
-                writer.WriteUInt32(PortalIdle);
+                writer.WriteUInt32(screen ? PortalIdle : PortalSuspend);
                 var options = writer.WriteDictionaryStart();
                 writer.WriteDictionaryEntryStart();
                 writer.WriteString("reason");
-                writer.WriteVariantString(Reason);
+                writer.WriteVariantString(reason);
                 writer.WriteDictionaryEnd(options);
                 message = writer.CreateMessage();
             }
@@ -221,7 +239,7 @@ static class ScreenAwake
             return connection.CallMethodAsync(message, (Message m, object? _) => m.GetBodyReader().ReadObjectPathAsString(), null);
         }
 
-        private static void Release()
+        private void Release()
         {
             if (_connection == null) return;
             var writer = _connection.GetMessageWriter();

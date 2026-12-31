@@ -196,11 +196,18 @@ sealed partial class WiimController
 
     private void ShowSettingsWindow()
     {
+        if (_setupWizard is { } wizard)
+        {
+            wizard.Activate();
+            MacWindows.BringToFront(wizard);
+            return;
+        }
         if (_settingsWindow != null)
         {
             if (!_settingsWindow.IsVisible) _settingsWindow.Show();
             if (_settingsWindow.WindowState == WindowState.Minimized) _settingsWindow.WindowState = WindowState.Normal;
             _settingsWindow.Activate();
+            MacWindows.BringToFront(_settingsWindow);
             return;
         }
         if (_openingSettings) return;
@@ -217,6 +224,7 @@ sealed partial class WiimController
             };
             _settingsWindow = window;
             window.Show();
+            MacWindows.BringToFront(window);
         }
         finally
         {
@@ -370,7 +378,7 @@ sealed partial class WiimController
         if (_mnuOutputs == null) return;
         _mnuOutputs.Items.Clear();
         _mnuOutputs.Add(Disabled("Check outputs the Wiim should take over:"));
-        _mnuOutputs.Add(Disabled("(none checked = the volume keys are left alone)"));
+        if (!OperatingSystem.IsMacOS()) _mnuOutputs.Add(Disabled("(none checked = the volume keys are left alone)"));
         _mnuOutputs.Add(new NativeMenuItemSeparator());
 
         var devices = ActiveOutputDevices();

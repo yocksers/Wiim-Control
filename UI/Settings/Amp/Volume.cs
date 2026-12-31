@@ -14,6 +14,8 @@ sealed partial class WiimController
             private int _ampVolumeVersion;
             private readonly Panel _dynamicBassHost = new();
 
+            public string? Ip => AmpOf(_cboVolumeAmp);
+
             public void FillDevices() => window.FillAmpCombo(_cboVolumeAmp);
 
             public Control Build()

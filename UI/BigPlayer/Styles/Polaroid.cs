@@ -93,7 +93,11 @@ sealed partial class WiimController
             _npCoverShadow.IsVisible = !on;
             ApplyPolaroidCaption();
             ApplyPolaroidSnapshot();
-            if (!on) return;
+            if (!on)
+            {
+                if (_npDevelop) EndArtFade();
+                return;
+            }
             _npCoverCard.Width = _npCoverCard.Height = StageCover;
             Canvas.SetLeft(_npCoverCard, PolaroidFrameLeft + PolaroidBorder);
             Canvas.SetTop(_npCoverCard, PolaroidFrameTop + PolaroidBorder);

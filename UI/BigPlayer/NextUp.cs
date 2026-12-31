@@ -28,13 +28,14 @@ sealed partial class WiimController
         private readonly TextBlock _npNextArtist = Loc.Keep(new TextBlock { FontSize = 14, Foreground = NpQueueMuted, TextTrimming = TextTrimming.CharacterEllipsis });
         private StackPanel? _npNextCard;
         private Border? _npNextPicture;
-        private string? _npNextReason;
-        private readonly TextBlock _npNextReasonText = new() { FontSize = 14, Foreground = NpQueueText, TextWrapping = TextWrapping.Wrap, IsVisible = false };
         private QueueEntry? _npNextEntry;
         private string _npNextArtUrl = string.Empty;
         private Bitmap? _npNextBitmap;
         private int _npNextArtVersion;
+        private const double StageTopRoom = 30;
         private bool _npNextMargin;
+        private bool _npNextAreaHooked;
+        private double _npSideRoom;
         private double _npStageHeadroom;
         private const double NextUpFlipSeconds = 0.7;
         private const double NextUpFastestFrame = 0.008;
@@ -74,7 +75,7 @@ sealed partial class WiimController
             _npNextCard = new StackPanel
             {
                 Width = NextUpSize, Spacing = 2, IsVisible = false,
-                Children = { label, _npNextTitle, _npNextArtist, _npNextReasonText, new Border { Height = 8 }, shadow }
+                Children = { label, _npNextTitle, _npNextArtist, new Border { Height = 8 }, shadow }
             };
             _npNextPicture = shadow;
             Canvas.SetBottom(_npNextCard, 0);
@@ -88,14 +89,8 @@ sealed partial class WiimController
             return Task.CompletedTask;
         }
 
-        private void SetNextUp(QueueEntry? entry, string? reason = null)
+        private void SetNextUp(QueueEntry? entry)
         {
-            string? why = entry == null ? reason : null;
-            if (why != _npNextReason)
-            {
-                _npNextReason = why;
-                if (entry == null && _npNextEntry == null) ApplyNextUp();
-            }
             _npNextTarget = entry;
             if (_npNextFlipTimer.IsEnabled) return;
             if (entry == _npNextEntry)
@@ -179,7 +174,6 @@ sealed partial class WiimController
 
         private void ClearNextUp()
         {
-            _npNextReason = null;
             EndNextUpFlip();
             _npNextLoadVersion++;
             _npNextTarget = null;
@@ -191,18 +185,12 @@ sealed partial class WiimController
         {
             if (_npNextCard == null) return;
             var entry = NextUpShown ? _npNextEntry : null;
-            string? reason = NextUpShown && entry == null ? _npNextReason : null;
-            bool show = entry != null || reason != null;
-            _npNextMargin = show;
+            _npNextMargin = entry != null;
             ApplyStageMargin();
-            _npNextCard.IsVisible = show;
+            _npNextCard.IsVisible = entry != null;
             Canvas.SetLeft(_npNextCard, _npStage.Width + NextUpGap);
-            _npNextReasonText.IsVisible = reason != null;
-            _npNextTitle.IsVisible = _npNextArtist.IsVisible = entry != null;
-            if (_npNextPicture != null) _npNextPicture.IsVisible = entry != null;
             if (entry == null)
             {
-                _npNextReasonText.Text = reason == null ? string.Empty : Loc.T(reason);
                 ToolTip.SetTip(_npNextCard, null);
                 ShowNextUpArt(string.Empty);
                 return;
@@ -216,14 +204,30 @@ sealed partial class WiimController
 
         private void ApplyStageMargin()
         {
-            double room = _npNextMargin ? NextUpRoom : 0;
-            var margin = new Thickness(ShadowRoom.Left + room, ShadowRoom.Top + _npStageHeadroom, ShadowRoom.Right + room, ShadowRoom.Bottom);
+            if (!_npNextAreaHooked)
+            {
+                _npNextAreaHooked = true;
+                _npStageFade.PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) ApplyStageMargin(); };
+                _npUnder.PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) ApplyStageMargin(); };
+            }
+            double left = _npNextMargin ? NextUpLeftRoom() : 0, right = _npNextMargin ? NextUpRoom : 0;
+            var margin = new Thickness(ShadowRoom.Left + left, ShadowRoom.Top + _npStageHeadroom, ShadowRoom.Right + right, ShadowRoom.Bottom);
             if (_npStage.Margin == margin) return;
-            bool wide = _npStage.Margin.Left != margin.Left;
+            bool wide = _npStage.Margin.Left != margin.Left || _npStage.Margin.Right != margin.Right;
             _npStage.Margin = margin;
             if (!wide) return;
             PlaceUnderControls();
             Dispatcher.UIThread.Post(LayoutLyrics, DispatcherPriority.Background);
+        }
+
+        private double NextUpLeftRoom()
+        {
+            double width = _npStageFade.Bounds.Width - _npSideRoom, height = _npStageFade.Bounds.Height - StageTopRoom;
+            if (width <= 0 || height <= 0) return NextUpRoom;
+            double contentHeight = _npStage.Height + ShadowRoom.Top + ShadowRoom.Bottom + _npStageHeadroom;
+            if (_npUnder.IsVisible) contentHeight += _npUnder.DesiredSize.Height;
+            double spare = width * contentHeight / height - _npStage.Width - ShadowRoom.Left - ShadowRoom.Right;
+            return Math.Clamp(spare - NextUpRoom, 0, NextUpRoom);
         }
 
         private void ShowNextUpArt(string url)

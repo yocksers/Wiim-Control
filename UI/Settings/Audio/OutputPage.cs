@@ -14,6 +14,8 @@ sealed partial class WiimController
             private readonly SemaphoreSlim _outputGate = new(1, 1);
             private int _outputVersion;
 
+            public string? Ip => AmpOf(_cboOutputAmp);
+
             public void FillDevices() => window.FillAmpCombo(_cboOutputAmp);
 
             public bool ShowsDevice(string ip) => AmpOf(_cboOutputAmp) == ip;
@@ -89,10 +91,10 @@ sealed partial class WiimController
                 foreach (var (output, name, resolution) in new[] { (OpticalOut, "Optical", page.Optical), (CoaxOut, "Coaxial", page.Coax) })
                 {
                     if (resolution is not { } current) continue;
-                    var rate = new ComboBox { Width = (FieldWidth - FieldGap) / 2 };
+                    var rate = new SteadyComboBox { Width = (FieldWidth - FieldGap) / 2 };
                     foreach (int r in DigitalOutRates.Append(current.Rate).Distinct().Order()) rate.Items.Add(ComboItem(r, RateText(r)));
                     rate.SelectedItem = rate.Items.OfType<ComboBoxItem>().First(i => i.Tag is int v && v == current.Rate);
-                    var depth = new ComboBox { Width = (FieldWidth - FieldGap) / 2 };
+                    var depth = new SteadyComboBox { Width = (FieldWidth - FieldGap) / 2 };
                     foreach (int b in DigitalOutBits.Append(current.Bits).Distinct().Order()) depth.Items.Add(ComboItem(b, $"{b}-bit"));
                     depth.SelectedItem = depth.Items.OfType<ComboBoxItem>().First(i => i.Tag is int v && v == current.Bits);
                     var fixedToggle = new ToggleSwitch { IsChecked = current.Fixed };

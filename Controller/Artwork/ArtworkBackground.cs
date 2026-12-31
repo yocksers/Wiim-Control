@@ -88,6 +88,44 @@ sealed partial class WiimController
         }
     }
 
+    private const int PalePhotoWidth = 480;
+
+    private static readonly float[] PaleColors =
+    [
+        0.18f, 0.22f, 0.02f, 0, 0.27f,
+        0.07f, 0.33f, 0.02f, 0, 0.33f,
+        0.07f, 0.22f, 0.13f, 0, 0.33f,
+        0, 0, 0, 1, 0
+    ];
+
+    internal static Bitmap? PalePhoto(Bitmap source)
+    {
+        try
+        {
+            var size = source.PixelSize;
+            double scale = Math.Min(1, (double)PalePhotoWidth / Math.Max(1, Math.Min(size.Width, size.Height)));
+            var small = new PixelSize(Math.Max(1, (int)(size.Width * scale)), Math.Max(1, (int)(size.Height * scale)));
+            using var scaled = source.CreateScaledBitmap(small, BitmapInterpolationMode.MediumQuality);
+            using var pixels = ReadPixels(scaled);
+            if (pixels == null) return null;
+            var info = new SKImageInfo(small.Width, small.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
+            using var surface = SKSurface.Create(info);
+            if (surface == null) return null;
+            using var filter = SKColorFilter.CreateColorMatrix(PaleColors);
+            using var paint = new SKPaint { ColorFilter = filter };
+            surface.Canvas.DrawBitmap(pixels, 0, 0, paint);
+            var result = new WriteableBitmap(small, new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
+            using (var buffer = result.Lock())
+                if (surface.ReadPixels(info, buffer.Address, buffer.RowBytes, 0, 0)) return result;
+            result.Dispose();
+            return null;
+        }
+        catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException or ArgumentException or NullReferenceException)
+        {
+            return null;
+        }
+    }
+
     private static SKBitmap? ReadPixels(Bitmap source)
     {
         var size = source.PixelSize;

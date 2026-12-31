@@ -58,7 +58,7 @@ sealed partial class WiimController
             bar.Next.Click += (_, _) => _owner.LocalNext();
 
             var (mute, muteIcon) = IconButton(Icons.Volume);
-            var slider = new LevelSlider { VerticalAlignment = VerticalAlignment.Center, WheelChangesValue = false };
+            var slider = new LevelSlider { VerticalAlignment = VerticalAlignment.Center };
             var value = new TextBlock { Classes = { "muted", "small" }, VerticalAlignment = VerticalAlignment.Center };
             slider.ValueChanged += (_, _) =>
             {

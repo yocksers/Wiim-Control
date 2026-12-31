@@ -93,7 +93,7 @@ sealed partial class WiimController
             public void FillRoomFitAmpCombo()
             {
                 string? chosen = AmpOf(_cboRoomFitAmp);
-                string selected = chosen == null || window._followActive ? window._owner._deviceIp : chosen;
+                string selected = window._openFor ?? (chosen == null || window._followActive ? window._owner._deviceIp : chosen);
                 _cboRoomFitAmp.Items.Clear();
                 foreach (var d in window._owner._knownDevices) _cboRoomFitAmp.Items.Add(ComboItem(d.Ip, d.Name));
                 int index = window._owner._knownDevices.FindIndex(d => d.Ip == selected);

@@ -222,7 +222,7 @@ sealed partial class WiimController
                         HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
                     }
                 };
-                var filter = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
+                var filter = new SteadyComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
                 foreach (var (f, label) in PeqFilterLabels) filter.Items.Add(ComboItem(f, label));
                 var frequency = new NumberBox(PeqGraph.MinFrequency, PeqGraph.MaxFrequency, FormatFrequency,
                     (f, d) => PeqGraph.RoundFrequency(f * Math.Pow(2, d / 24.0)));

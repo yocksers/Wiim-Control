@@ -57,7 +57,7 @@ sealed partial class WiimController
             private void ShowUsbNotScanned(MediaServer server)
             {
                 _librarySearchCheck++;
-                _librarySearchRow.IsVisible = false;
+                _txtLibrarySearch.IsVisible = false;
                 HideLibraryViews();
                 ClearLibraryRows();
                 _libraryPath.Clear();

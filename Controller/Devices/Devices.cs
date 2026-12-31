@@ -8,12 +8,15 @@ sealed partial class WiimController
         catch (Exception) { return []; }
     }
 
-    internal static List<(string Id, string Name)> ActiveOutputDevices()
+    internal List<(string Id, string Name)> ActiveOutputDevices()
     {
-        if (!OperatingSystem.IsWindows()) return [];
+        if (!OperatingSystem.IsWindows()) return (_outputMonitor as SystemOutputMonitor)?.Outputs ?? [];
         try { return OutputDeviceMonitor.GetActiveOutputDevices(); }
         catch (Exception) { return []; }
     }
+
+    internal Task RefreshOutputDevicesAsync() =>
+        _outputMonitor is SystemOutputMonitor monitor ? Task.Run(monitor.Check) : Task.CompletedTask;
 
     internal void SwitchDevice(KnownDevice d)
     {

@@ -107,15 +107,4 @@ sealed class NumberBox : TextBox
         }
         e.Handled = true;
     }
-
-    protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
-    {
-        if (e.Delta.Y == 0 || !IsEffectivelyEnabled || !IsFocused)
-        {
-            base.OnPointerWheelChanged(e);
-            return;
-        }
-        Nudge(Math.Sign(e.Delta.Y));
-        e.Handled = true;
-    }
 }

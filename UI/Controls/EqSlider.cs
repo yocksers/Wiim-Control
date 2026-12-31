@@ -108,7 +108,9 @@ sealed class EqSlider : Control, IRangeSlider
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        if (_dragging) Value = ValueAt(e.GetPosition(this).Y);
+        if (!_dragging) return;
+        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) Value = ValueAt(e.GetPosition(this).Y);
+        else _dragging = false;
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
@@ -118,11 +120,10 @@ sealed class EqSlider : Control, IRangeSlider
         e.Pointer.Capture(null);
     }
 
-    protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
     {
-        base.OnPointerWheelChanged(e);
-        Value += Math.Sign(e.Delta.Y) * Step;
-        e.Handled = true;
+        base.OnPointerCaptureLost(e);
+        _dragging = false;
     }
 
     protected override void OnKeyDown(KeyEventArgs e)

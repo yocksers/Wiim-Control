@@ -144,6 +144,10 @@ sealed partial class WiimController
                 window.Width = bounds.Width;
                 window.Height = bounds.Height;
             }
+            window.AddHandler(PointerPressedEvent, (_, e) =>
+            {
+                if (IsMouseBack(window, e) && CloseNowPlayingSettings()) e.Handled = true;
+            }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
             window.KeyDown += (_, e) =>
             {
                 if (e.Key == Key.F11) SetNowPlayingFullScreen(_npRestoreState == null);
@@ -180,6 +184,7 @@ sealed partial class WiimController
             _npWindow = window;
             ApplyPopOutButton();
             window.Show();
+            MacWindows.BringToFront(window);
             WakeNowPlaying();
             Avalonia.Threading.Dispatcher.UIThread.Post(RestartStageMotion, Avalonia.Threading.DispatcherPriority.Loaded);
         }

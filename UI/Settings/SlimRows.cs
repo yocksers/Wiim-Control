@@ -153,6 +153,7 @@ sealed partial class WiimController
             bigPlayer.Classes.Add("flat");
             bigPlayer.Click += (_, _) => ShowNowPlayingView(d.Ip);
             actions.Children.Add(bigPlayer);
+            actions.Children.Add(GroupSettingsButton(d.Ip, members));
             var (more, _) = IconPill(Icons.More, "More for this device");
             more.Classes.Add("flat");
             more.Click += async (_, _) =>

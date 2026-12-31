@@ -194,7 +194,7 @@ sealed partial class WiimController
                     if (ip == _npQueueIp && QueueBlip()) return;
                     _npQueueIp = ip;
                     _npQueueView = QueueView.Empty;
-                    ShowQueueMessage($"none|{mode}", why, reason: why);
+                    ShowQueueMessage($"none|{mode}", why);
                     return;
                 }
                 if (!force && ip == _npQueueIp && _npQueueView.Kind != QueueKind.None)
@@ -216,7 +216,7 @@ sealed partial class WiimController
                     _npQueueIp = ip;
                     _npQueueView = view;
                     string? reason = NoQueueReason(mode);
-                    ShowQueueMessage($"none|{mode}", reason ?? "This source has no queue.", reason: reason);
+                    ShowQueueMessage($"none|{mode}", reason ?? "This source has no queue.");
                     return;
                 }
                 _npQueueIp = ip;
@@ -252,7 +252,7 @@ sealed partial class WiimController
             }
             _npQueueIp = ip;
             _npQueueView = QueueView.Empty;
-            ShowQueueMessage($"computer|{name}", why, reason: why);
+            ShowQueueMessage($"computer|{name}", why);
         }
 
         private async Task RefreshSpotifyQueueAsync(string ip, DeviceStatus? status, bool now, string? otherReason = null)
@@ -261,7 +261,7 @@ sealed partial class WiimController
             {
                 _npQueueIp = ip;
                 _npQueueView = QueueView.Empty;
-                ShowQueueMessage("spotify|login", SpotifyLoginReason, reason: SpotifyLoginReason);
+                ShowQueueMessage("spotify|login", SpotifyLoginReason);
                 return;
             }
             bool spotifyShown = _npQueueIp == ip && _npQueueView.Kind == QueueKind.None && _npQueueListShown;
@@ -283,7 +283,7 @@ sealed partial class WiimController
                 }
                 _npQueueIp = ip;
                 _npQueueView = QueueView.Empty;
-                ShowQueueMessage(queue == null ? "spotify|error" : "spotify|other", problem, reason: problem);
+                ShowQueueMessage(queue == null ? "spotify|error" : "spotify|other", problem);
                 return;
             }
             var current = queue!.Current!;
@@ -313,13 +313,13 @@ sealed partial class WiimController
             _ => null
         };
 
-        private void ShowQueueMessage(string key, string text, bool clearNext = true, string? reason = null)
+        private void ShowQueueMessage(string key, string text, bool clearNext = true)
         {
             if (clearNext)
             {
                 _npQueueListShown = false;
                 _npQueueMisses = 0;
-                SetNextUp(null, reason);
+                SetNextUp(null);
                 ShowGlanceNext(null);
                 ShowCoverflowQueue([], -1);
             }

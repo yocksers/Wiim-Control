@@ -235,7 +235,8 @@ sealed partial class WiimController
             private async Task PlayRecentLibraryAsync(string? ip, RecentItem item, RecentLibrary library)
             {
                 _lblRecentStatus.Text = $"Loading {item.Title}…";
-                var server = RecentServer(library);
+                var own = window._owner.OwnMusicServer;
+                var server = own?.Udn == library.ServerUdn ? own : RecentServer(library);
                 var collected = await window._library.CollectFolderTracksAsync(server, library.FolderId, library.FolderIndex);
                 if (collected == null && library.IsShare && await window._library.AskSharedFolderLoginAsync(server))
                     collected = await window._library.CollectFolderTracksAsync(server, library.FolderId, library.FolderIndex);
@@ -249,7 +250,7 @@ sealed partial class WiimController
                     var upnp = Upnp.DiscoverMediaServersAsync(TimeSpan.FromSeconds(3));
                     var lyrion = Lms.DiscoverAsync(TimeSpan.FromSeconds(3));
                     await Task.WhenAll(upnp, lyrion);
-                    window._owner._mediaServers = upnp.Result.Concat(lyrion.Result).ToList();
+                    window._owner._mediaServers = window._owner.WithOwnMusicServer(upnp.Result.Concat(lyrion.Result));
                     if (window._owner._mediaServers.FirstOrDefault(s => s.Udn == library.ServerUdn) is { } found)
                     {
                         server = found;

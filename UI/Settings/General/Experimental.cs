@@ -16,14 +16,14 @@ sealed partial class WiimController
             private bool _experimentalUnlocked;
             private DateTime _lastDeviceInfoClick;
 
-            public void CountDeviceInfoClick(Control ampPage)
+            private void CountDeviceInfoClick()
             {
                 var now = DateTime.UtcNow;
                 _deviceInfoClicks = now - _lastDeviceInfoClick < ExperimentalClickWindow ? _deviceInfoClicks + 1 : 1;
                 _lastDeviceInfoClick = now;
                 if (_deviceInfoClicks < ExperimentalClicks) return;
                 _deviceInfoClicks = 0;
-                window.ShowPage(ampPage, SectionExperimental);
+                if (window._ampPageRef is { } page) window.ShowPage(page, SectionExperimental);
             }
 
             private Border LoudnessTimingCard(string ip)

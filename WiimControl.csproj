@@ -43,6 +43,7 @@
     <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.2" />
     <PackageReference Include="Avalonia.Controls.ColorPicker" Version="12.2.2" />
     <PackageReference Include="SMBLibrary" Version="1.5.8.1" />
+    <PackageReference Include="TagLibSharp" Version="2.3.0" />
     <PackageReference Include="Tmds.DBus.Protocol" Version="0.94.1" />
     <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
@@ -63,7 +64,7 @@
 
   <Target Name="KeepSmbLibraryReplaceable" AfterTargets="ComputeResolvedFilesToPublishList">
     <ItemGroup>
-      <ResolvedFileToPublish Condition="'%(Filename)%(Extension)' == 'SMBLibrary.dll' or '%(ResolvedFileToPublish.AssetType)' == 'native'">
+      <ResolvedFileToPublish Condition="'%(Filename)%(Extension)' == 'SMBLibrary.dll' or '%(Filename)%(Extension)' == 'TagLibSharp.dll' or '%(ResolvedFileToPublish.AssetType)' == 'native'">
         <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
       </ResolvedFileToPublish>
     </ItemGroup>

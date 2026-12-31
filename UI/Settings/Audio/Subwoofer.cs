@@ -26,6 +26,8 @@ sealed partial class WiimController
             private string _subSection = SectionSubOut;
             private SubwooferState? _subCache;
 
+            public string? Ip => AmpOf(_cboSubAmp);
+
             public void FillDevices() => FillSubwooferCombo(followActive: window._followActive);
 
             public Control Build()
@@ -120,7 +122,7 @@ sealed partial class WiimController
             {
                 var devices = window._owner._knownDevices
                     .Where(d => (_subSection == SectionHighPass ? window._owner.HighPassSupport(d.Ip) : window._owner.SubwooferSupport(d.Ip)) != false).ToList();
-                string? selected = (followActive ? null : AmpOf(_cboSubAmp)) ?? window._owner._deviceIp;
+                string? selected = window._openFor ?? (followActive ? null : AmpOf(_cboSubAmp)) ?? window._owner._deviceIp;
                 if (!devices.Any(d => d.Ip == selected))
                     selected = devices.Any(d => d.Ip == window._owner._deviceIp) ? window._owner._deviceIp : devices.Select(d => d.Ip).FirstOrDefault();
                 bool wasLoading = window._loading;

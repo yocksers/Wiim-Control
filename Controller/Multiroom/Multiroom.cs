@@ -40,8 +40,17 @@ sealed partial class WiimController
     {
         if (!_unreachableLogged.TryAdd(ip, 0)) return;
         string model = _deviceModels.GetValueOrDefault(ip) ?? "unknown model";
-        ErrorLog.Write($"Device connection ({model}, {command.Split(':')[0]})", ex);
+        ErrorLog.Write($"Device connection ({model}, {command.Split(':')[0]})", ex, ConnectionProblem(ip, ex));
     }
+
+    internal static string? ConnectionProblem(string ip, Exception ex) => ex switch
+    {
+        TaskCanceledException { InnerException: TimeoutException { InnerException: null } } => $"{ip} couldn't be reached in time",
+        TaskCanceledException => $"{ip} didn't answer in time",
+        HttpRequestException { StatusCode: { } code } => $"{ip} answered with HTTP {(int)code}",
+        HttpRequestException { InnerException: System.Net.Sockets.SocketException socket } => $"{ip}: {socket.Message}",
+        _ => null
+    };
 
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _deviceModels = new();
 

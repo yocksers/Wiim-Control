@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Layout;
 
 namespace WiimControl;
 
@@ -11,10 +12,12 @@ sealed partial class WiimController
         private sealed partial class RadioPage
         {
             private static readonly string[] StreamSchemes = ["http", "https", "rtsp", "mms", "rtmp"];
-            private readonly TextBox _txtStreamUrl = new() { PlaceholderText = "Stream address, for example https://example.com/live.mp3", MinWidth = 340 };
-            private readonly TextBox _txtStreamName = new() { PlaceholderText = "Name (optional)", Width = 200 };
+            private readonly TextBox _txtStreamUrl = new() { PlaceholderText = "Stream address, for example https://example.com/live.mp3", Width = 380 };
+            private readonly TextBox _txtStreamName = new() { PlaceholderText = "Name (optional)", Width = 380 };
 
-            private Border BuildStreamCard()
+            private readonly Flyout _streamPopup = new() { Placement = PlacementMode.BottomEdgeAlignedRight };
+
+            private Button BuildStreamButton()
             {
                 var play = Pill("Play", accent: true);
                 var save = Pill("☆  Save to Favourites");
@@ -29,9 +32,23 @@ sealed partial class WiimController
                     e.Handled = true;
                     await PlayStreamAsync();
                 };
-                var row = new WrapPanel { Children = { _txtStreamUrl, _txtStreamName, play, save } };
-                foreach (var child in row.Children.OfType<Control>()) child.Margin = new Thickness(0, 0, 8, 8);
-                return Card("Network stream", row);
+                var popup = window.ScaledPopup(new StackPanel
+                {
+                    Spacing = 10, Margin = new Thickness(4, 6),
+                    Children =
+                    {
+                        new TextBlock { Text = "Network stream", Classes = { "heading" } },
+                        _txtStreamUrl, _txtStreamName,
+                        new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { play, save } }
+                    }
+                });
+                _streamPopup.Content = popup;
+                _streamPopup.Opening += (_, _) => popup.Scale = window._scale;
+                _streamPopup.Opened += (_, _) => _txtStreamUrl.Focus();
+                var button = PlusPill("Add stream");
+                button.Flyout = _streamPopup;
+                ToolTip.SetTip(button, "Play or save an internet stream by its address");
+                return button;
             }
 
             private async Task<RadioStation?> StreamFromFieldsAsync()
@@ -48,7 +65,9 @@ sealed partial class WiimController
 
             private async Task PlayStreamAsync()
             {
-                if (await StreamFromFieldsAsync() is { } station) await PlayStationAsync(station);
+                if (await StreamFromFieldsAsync() is not { } station) return;
+                _streamPopup.Hide();
+                await PlayStationAsync(station);
             }
 
             private async Task SaveStreamAsync()
@@ -59,6 +78,7 @@ sealed partial class WiimController
                     await Dialogs.MessageAsync(window, "This stream is already in Favourites.", window._scale);
                     return;
                 }
+                _streamPopup.Hide();
                 window._owner.SetRadioFavorite(station, true);
                 _lblRadioStatus.Text = $"Saved {station.Name} to Favourites";
                 if (_radioCategory == RadioFavorites) await ShowRadioCategoryAsync(RadioFavorites);

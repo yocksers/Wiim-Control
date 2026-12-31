@@ -16,6 +16,8 @@ sealed partial class WiimController
             private readonly SemaphoreSlim _inputsGate = new(1, 1);
             private int _inputsVersion;
 
+            public string? Ip => AmpOf(_cboInputsAmp);
+
             public void FillDevices() => window.FillAmpCombo(_cboInputsAmp);
 
             public Control Build()

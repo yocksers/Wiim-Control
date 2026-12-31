@@ -109,7 +109,7 @@ sealed partial class WiimController
                 var duration = RoutineCombo();
                 foreach (var (choiceSeconds, text) in DurationChoices) duration.Items.Add(ComboItem(choiceSeconds, text));
                 duration.Items.Add(ComboItem(CustomDuration, "Custom"));
-                var minutes = new NumericUpDown
+                var minutes = new SteadyNumericUpDown
                 {
                     Minimum = 1, Maximum = 1440, Increment = 5, FormatString = "0", Width = FieldWidth,
                     Value = savedDuration is > 0 ? Math.Max(1, savedDuration.Value / 60) : 45

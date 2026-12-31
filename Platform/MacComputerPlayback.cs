@@ -49,7 +49,7 @@ sealed class MacComputerPlayback : IComputerPlayback
         : $"macOS doesn't allow Wiim Control to read {string.Join(" and ", _denied.Order())}. Allow it under System Settings → Privacy & Security → " +
           "Automation → Wiim Control, then switch the app on there.";
 
-    public async Task<ComputerTrack?> ReadAsync()
+    public async Task<ComputerTrack?> ReadAsync(Func<string, bool>? accepts = null)
     {
         ComputerTrack? paused = null;
         foreach (var (process, script) in Players)

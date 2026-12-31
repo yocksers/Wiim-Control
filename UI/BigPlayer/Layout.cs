@@ -186,7 +186,7 @@ sealed partial class WiimController
 
         private void PlaceUnderControls()
         {
-            double left = ShadowRoom.Left + (NpStyle == NowPlayingStyle.Mascot ? MascotCoverLeft : 0) + (_npNextMargin ? NextUpRoom : 0);
+            double left = _npStage.Margin.Left + (NpStyle == NowPlayingStyle.Mascot ? MascotCoverLeft : 0);
             _npUnder.Margin = new Thickness(left, UnderControlsGap - ShadowRoom.Bottom, ShadowRoom.Right, ShadowRoom.Bottom);
         }
 
