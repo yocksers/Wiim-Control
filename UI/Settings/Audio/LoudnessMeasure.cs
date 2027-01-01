@@ -81,7 +81,7 @@ sealed partial class WiimController
                 private IMicCapture? _capture;
                 private SplMeter? _meter;
                 private string? _micId;
-                private double? _belowMaximum;
+                private double? _levelOffset;
                 private DateTime _volumeRead = DateTime.MinValue;
                 private int? _deviceVolume;
                 private double? _spl;
@@ -269,9 +269,11 @@ sealed partial class WiimController
                     _capture = null;
                     _micId = (_microphones.SelectedItem as ComboBoxItem)?.Tag as string;
                     if (_micId != null) _capture = MicInputs.Open(_micId);
-                    _belowMaximum = _micId != null ? MicInputs.BelowMaximum(_micId) : null;
+                    ReadInputVolume();
                     ShowCalibration();
                 }
+
+                private void ReadInputVolume() => _levelOffset = _micId != null ? MicInputs.LevelOffset(_micId, _settings._owner.MicCalibration) : null;
 
                 private async Task ChooseCalibrationAsync()
                 {
@@ -287,11 +289,12 @@ sealed partial class WiimController
                         if (MicCalibration.Parse(await reader.ReadToEndAsync()) is { } calibration)
                         {
                             _settings._owner.MicCalibration = calibration;
+                            ReadInputVolume();
                             ShowCalibration();
                             return;
                         }
-                        await Dialogs.MessageAsync(Window, "This file isn't a microphone calibration file with a sensitivity. It needs a “Sens Factor” line, " +
-                                                           "like the files miniDSP supplies for each microphone.", _settings._scale);
+                        await Dialogs.MessageAsync(Window, "This file doesn't contain the microphone's sensitivity. Use the calibration file made for your microphone, " +
+                                                           "like the ones miniDSP and Dayton Audio supply.", _settings._scale);
                     }
                     catch (Exception ex)
                     {
@@ -312,14 +315,14 @@ sealed partial class WiimController
                             if (_inputDbfs != null)
                             {
                                 _meter.Feed(_buffer, Tick.TotalSeconds);
-                                _spl = _meter.Spl(_belowMaximum ?? 0);
+                                _spl = _meter.Spl(_levelOffset ?? 0);
                             }
                             else _spl = null;
                         }
                         if (DateTime.UtcNow - _volumeRead >= VolumeEvery)
                         {
                             _volumeRead = DateTime.UtcNow;
-                            if (_micId != null) _belowMaximum = MicInputs.BelowMaximum(_micId);
+                            ReadInputVolume();
                             if (DateTime.UtcNow - _volumeTouched >= VolumeHold)
                             {
                                 _deviceVolume = (await _settings._owner.GetDeviceVolumeAsync(_ip))?.Volume;
@@ -348,7 +351,7 @@ sealed partial class WiimController
                         : _capture == null ? "Couldn't open the microphone. Check that Wiim Control is allowed to use it."
                         : _spl == null ? "Waiting for sound from the microphone…"
                         : _meter?.Clipping == true ? "The microphone is overloaded. Turn the volume down."
-                        : _belowMaximum == null ? "Couldn't read the microphone's input volume. Set it to 100 % in the system's sound settings."
+                        : _levelOffset == null ? "Couldn't read the microphone's input volume. Set it to 100 % in the system's sound settings."
                         : string.Empty;
                     _warning.IsVisible = _warning.Text.Length > 0;
                     _useButton.IsEnabled = _spl != null && _deviceVolume != null && _meter?.Clipping != true;

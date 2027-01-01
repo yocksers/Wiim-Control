@@ -85,6 +85,21 @@ sealed class MacMicCapture : IMicCapture
         return 0;
     }
 
+    internal static double? Gain(string? uid)
+    {
+        string? wanted = uid is { Length: > 0 } ? uid : MacAudioOutputs.DefaultInputId();
+        if (wanted == null) return null;
+        uint device = MacAudioOutputs.DeviceOf(wanted);
+        if (device == 0) return null;
+        foreach (uint element in new uint[] { 0, 1 })
+        {
+            var level = new PropertyAddress { Selector = VolumeDecibels, Scope = ScopeInput, Element = element };
+            uint size = sizeof(float);
+            if (AudioObjectGetPropertyData(device, ref level, 0, IntPtr.Zero, ref size, out float db) == 0) return db;
+        }
+        return 0;
+    }
+
     private bool Start(uint device)
     {
         _device = device;

@@ -63,6 +63,39 @@ static class MicInputs
         return null;
     }
 
+    internal static double? Gain(string? id)
+    {
+        try
+        {
+            if (OperatingSystem.IsWindows()) return EndpointVolume.InputGain(id);
+            if (OperatingSystem.IsMacOS()) return MacMicCapture.Gain(id);
+            if (OperatingSystem.IsLinux()) return PulseGain(ComputerOutputs.Pactl("list", "sources"), id is { Length: > 0 } ? id : DefaultId());
+        }
+        catch (Exception) { }
+        return null;
+    }
+
+    internal static double? LevelOffset(string? id, MicCalibration? calibration) =>
+        calibration?.AtUnityGain == true ? -Gain(id) : BelowMaximum(id);
+
+    internal static double? PulseGain(string? sources, string? id)
+    {
+        bool wanted = false;
+        double? volume = null;
+        foreach (string raw in (sources ?? string.Empty).Split('\n'))
+        {
+            string line = raw.Trim();
+            if (line.StartsWith("Source #", StringComparison.Ordinal))
+            {
+                if (wanted) break;
+            }
+            else if (line.StartsWith("Name:", StringComparison.Ordinal)) wanted = line[5..].Trim() == id;
+            else if (wanted && line.StartsWith("Volume:", StringComparison.Ordinal)) volume = -PulseBelowMaximum(line);
+            else if (wanted && line.StartsWith("Base Volume:", StringComparison.Ordinal)) return volume + (PulseBelowMaximum(line) ?? 0);
+        }
+        return volume;
+    }
+
     internal static double? PulseBelowMaximum(string? volumeText) =>
         volumeText != null && PulseDb.Match(volumeText) is { Success: true } match &&
         double.TryParse(match.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double db)

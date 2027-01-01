@@ -56,6 +56,9 @@ static class EndpointVolume
         v.GetVolumeRange(out _, out float max, out _) == 0 && v.GetMasterVolumeLevel(out float level) == 0 ? Math.Max(0, max - level) : null,
         deviceId, input: true);
 
+    internal static double? InputGain(string? deviceId) =>
+        Use<double?>(v => v.GetMasterVolumeLevel(out float level) == 0 ? level : null, deviceId, input: true);
+
     private static T? Use<T>(Func<IAudioEndpointVolume, T> action, string? deviceId = null, bool input = false)
     {
         IMMDeviceEnumerator? enumerator = null;

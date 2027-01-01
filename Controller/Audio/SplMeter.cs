@@ -3,12 +3,15 @@ using System.Text.RegularExpressions;
 
 namespace WiimControl;
 
-sealed record MicCalibration(double Sensitivity, double? AnalogGain, string Serial, IReadOnlyList<(double Frequency, double Db)> Points, bool Literal = false)
+sealed record MicCalibration(double Sensitivity, double? AnalogGain, string Serial, IReadOnlyList<(double Frequency, double Db)> Points, bool Literal = false,
+    bool AtUnityGain = false)
 {
     private const double MiniDspNominal = -30;
+    private const double SineBelowFullScale = 3.01;
+    private static readonly Regex DaytonPattern = new(@"^\s*\*\s*1000\s*Hz\s+([-+]?\d+(?:\.\d+)?)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Multiline);
     private static readonly Regex LiteralPattern = new(@"^\W*Sensitivity\s+([-+]?\d+(?:\.\d+)?)\s*dBFS", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Multiline);
 
-    internal double ReferenceDbfs => Literal || AnalogGain != null ? Sensitivity : MiniDspNominal + Sensitivity;
+    internal double ReferenceDbfs => AtUnityGain ? Sensitivity - SineBelowFullScale : Literal || AnalogGain != null ? Sensitivity : MiniDspNominal + Sensitivity;
 
     private static readonly Regex SensitivityPattern = new(@"Sens\s*Factor\s*=\s*([-+]?\d+(?:\.\d+)?)\s*dB", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex GainPattern = new(@"AGain\s*=\s*([-+]?\d+(?:\.\d+)?)\s*dB", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -20,6 +23,12 @@ sealed record MicCalibration(double Sensitivity, double? AnalogGain, string Seri
         var sensitivity = SensitivityPattern.Match(text);
         bool literal = !sensitivity.Success;
         if (literal) sensitivity = LiteralPattern.Match(text);
+        bool atUnityGain = !sensitivity.Success;
+        if (atUnityGain)
+        {
+            literal = false;
+            sensitivity = DaytonPattern.Match(text);
+        }
         if (!sensitivity.Success || !double.TryParse(sensitivity.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double sens)) return null;
         double? gain = GainPattern.Match(text) is { Success: true } g && double.TryParse(g.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double a)
             ? a : null;
@@ -37,7 +46,7 @@ sealed record MicCalibration(double Sensitivity, double? AnalogGain, string Seri
             if (points.Count > 0 && frequency <= points[^1].Item1) continue;
             points.Add((frequency, db));
         }
-        return points.Count >= 2 ? new MicCalibration(sens, gain, serial, points, literal) : null;
+        return points.Count >= 2 ? new MicCalibration(sens, gain, serial, points, literal, atUnityGain) : null;
     }
 
     internal string Serialize() => string.Join('|',
@@ -45,7 +54,7 @@ sealed record MicCalibration(double Sensitivity, double? AnalogGain, string Seri
         AnalogGain?.ToString("R", CultureInfo.InvariantCulture) ?? string.Empty,
         Serial,
         string.Join(';', Points.Select(p => string.Create(CultureInfo.InvariantCulture, $"{p.Frequency:R}:{p.Db:R}"))),
-        Literal ? "1" : "0");
+        AtUnityGain ? "2" : Literal ? "1" : "0");
 
     internal static MicCalibration? Deserialize(string? text)
     {
@@ -59,7 +68,7 @@ sealed record MicCalibration(double Sensitivity, double? AnalogGain, string Seri
             if (fd.Length == 2 && double.TryParse(fd[0], NumberStyles.Float, CultureInfo.InvariantCulture, out double f) &&
                 double.TryParse(fd[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double d)) points.Add((f, d));
         }
-        return points.Count >= 2 ? new MicCalibration(sens, gain, parts[2], points, parts.Length == 5 && parts[4] == "1") : null;
+        return points.Count >= 2 ? new MicCalibration(sens, gain, parts[2], points, parts.Length == 5 && parts[4] == "1", parts.Length == 5 && parts[4] == "2") : null;
     }
 
     internal double ResponseAt(double frequency)
