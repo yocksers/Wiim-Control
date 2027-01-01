@@ -168,22 +168,6 @@ sealed partial class WiimController
                         CommandList()));
                 }
 
-                var scale = new FitComboBox();
-                foreach (int percent in new[] { 80, 90, 100, 110, 125, 150, 175, 200 }) scale.Items.Add(ComboItem(percent, $"{percent}%"));
-                var current = scale.Items.OfType<ComboBoxItem>().FirstOrDefault(i => i.Tag is int p && p == window._owner._uiScalePercent);
-                if (current == null)
-                {
-                    current = ComboItem(window._owner._uiScalePercent, $"{window._owner._uiScalePercent}%");
-                    scale.Items.Add(current);
-                }
-                scale.SelectedItem = current;
-                scale.SelectionChanged += (_, _) =>
-                {
-                    if ((scale.SelectedItem as ComboBoxItem)?.Tag is not int percent || percent == window._owner._uiScalePercent) return;
-                    window._owner.SetUiScale(percent);
-                    window.ApplyScale(percent);
-                };
-                cards.Children.Add(Card("Appearance", Described(LabeledRow("Scale", scale), "Makes this window bigger or smaller.")));
                 if (TouchKeyboard.Supported) cards.Children.Add(BuildTabletCard());
                 var holidays = new ToggleSwitch { IsChecked = window._owner.MascotHolidays };
                 holidays.IsCheckedChanged += (_, _) => window._owner.MascotHolidays = holidays.IsChecked == true;

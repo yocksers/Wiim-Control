@@ -116,6 +116,26 @@ sealed partial class WiimController
                 return button;
             }
 
+            private FitComboBox BuildScaleChoice()
+            {
+                var scale = new FitComboBox();
+                foreach (int percent in new[] { 80, 90, 100, 110, 125, 150, 175, 200 }) scale.Items.Add(ComboItem(percent, $"{percent}%"));
+                var current = scale.Items.OfType<ComboBoxItem>().FirstOrDefault(i => i.Tag is int p && p == window._owner._uiScalePercent);
+                if (current == null)
+                {
+                    current = ComboItem(window._owner._uiScalePercent, $"{window._owner._uiScalePercent}%");
+                    scale.Items.Add(current);
+                }
+                scale.SelectedItem = current;
+                scale.SelectionChanged += (_, _) =>
+                {
+                    if ((scale.SelectedItem as ComboBoxItem)?.Tag is not int percent || percent == window._owner._uiScalePercent) return;
+                    window._owner.SetUiScale(percent);
+                    window.ApplyScale(percent);
+                };
+                return scale;
+            }
+
             private void RebuildThemes()
             {
                 var current = ThemeEngine.Current;
@@ -185,7 +205,7 @@ sealed partial class WiimController
                     window._owner.BorderlessWindow = borderless.IsChecked == true;
                     window.ApplyBorderless();
                 };
-                cards.Add(Card("Window", ToggleRow("Borderless window", borderless)));
+                cards.Add(Card("Window", LabeledRow("Scale", BuildScaleChoice()), ToggleRow("Borderless window", borderless)));
                 SetRows(_themeRows, cards);
             }
         }
