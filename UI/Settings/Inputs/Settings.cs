@@ -21,7 +21,7 @@ sealed partial class WiimController
                     var toggle = new ToggleSwitch { IsChecked = preGainOn };
                     toggle.IsCheckedChanged += async (_, _) => await ChangeInputsAsync(() => window._owner.SetPreGainAsync(ip, toggle.IsChecked == true, gains));
                     var row = ToggleRow("Pre-gain", toggle);
-                    ToolTip.SetTip(row, "Balance the level of the inputs, so they all play about as loud. Raising it too much can distort.");
+                    Described(row, "Balance the level of the inputs, so they all play about as loud. Raising it too much can distort.");
                     rows.Add(row);
                     if (preGainOn)
                         foreach (var gain in gains.ToList())
@@ -47,14 +47,14 @@ sealed partial class WiimController
                     if (!combined && inputs != null && !inputs.Any(i => i.Mode == input)) continue;
                     string mode = input;
                     var row = InputToggle($"Auto-sensing of {window._owner.InputName(ip, mode)}", on, enabled => window._owner.SetAutoSenseAsync(ip, mode, enabled, combined));
-                    ToolTip.SetTip(row, "Switch to this input automatically when a signal arrives on it");
+                    Described(row, "Switch to this input automatically when a signal arrives on it");
                     rows.Add(row);
                 }
 
                 if (s.ReduceNoise is bool reduceNoise && ReduceNoiseInputs(inputs?.Where(i => i.Shown).Select(i => i.Mode)) is { } noisyInputs)
                 {
                     var row = InputToggle($"Reduce noise from {noisyInputs}", reduceNoise, on => window._owner.SetReduceNoiseAsync(ip, on));
-                    ToolTip.SetTip(row, $"Adds a small buffer to the {noisyInputs} input to remove noise. The sound can lag the picture by about 10 ms more.");
+                    Described(row, $"Adds a small buffer to the {noisyInputs} input to remove noise. The sound can lag the picture by about 10 ms more.");
                     rows.Add(row);
                 }
 
@@ -80,7 +80,7 @@ sealed partial class WiimController
                     {
                         Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 8, Children = { rate, depth }
                     });
-                    ToolTip.SetTip(row, "The sample rate and bit depth the line input is recorded at");
+                    Described(row, "The sample rate and bit depth the line input is recorded at");
                     rows.Add(row);
                 }
 
@@ -98,7 +98,7 @@ sealed partial class WiimController
                             await ChangeInputsAsync(() => window._owner.SetBluetoothLatencyAsync(ip, chosen));
                     };
                     var row = LabeledRow("Bluetooth latency", latency);
-                    ToolTip.SetTip(row, "How much sound the device buffers from a Bluetooth source. Low keeps video in sync; high gives fewer dropouts " +
+                    Described(row, "How much sound the device buffers from a Bluetooth source. Low keeps video in sync; high gives fewer dropouts " +
                                         "when the connection is weak.");
                     rows.Add(row);
                 }
@@ -108,7 +108,7 @@ sealed partial class WiimController
                     var slider = AmpSlider(1, 10, Math.Clamp(tvStep, 1, 10), v => v.ToString(), false, out var sliderRow);
                     slider.ValueCommitted += async (_, _) => await ChangeInputsAsync(() => window._owner.SetTvRemoteStepAsync(ip, slider.Value));
                     var row = LabeledRow("TV remote volume step", sliderRow);
-                    ToolTip.SetTip(row, "How much the volume changes per press of the TV remote's volume button (HDMI ARC)");
+                    Described(row, "How much the volume changes per press of the TV remote's volume button (HDMI ARC)");
                     rows.Add(row);
                 }
 
@@ -116,7 +116,7 @@ sealed partial class WiimController
                 if (s.HdmiAudioOnly is bool hdmiOnly && hasHdmi)
                 {
                     var row = InputToggle("Use HDMI audio only in HDMI mode", hdmiOnly, on => window._owner.SetHdmiAudioOnlyAsync(ip, on));
-                    ToolTip.SetTip(row, "The device only acts as the TV's speaker when it's already in HDMI mode");
+                    Described(row, "The device only acts as the TV's speaker when it's already in HDMI mode");
                     rows.Add(row);
                 }
                 if (s.TvSpeakers is bool tvSpeakers && hasHdmi)
@@ -125,8 +125,7 @@ sealed partial class WiimController
                     bool available = s.HdmiAudioOnly != false;
                     row.IsEnabled = available;
                     row.Opacity = available ? 1 : 0.45;
-                    ToolTip.SetShowOnDisabled(row, true);
-                    ToolTip.SetTip(row, available
+                    Described(row, available
                         ? "When the device switches away from HDMI, the TV turns its own speakers on"
                         : "Switch on “Use HDMI audio only in HDMI mode” to use this");
                     rows.Add(row);
@@ -148,7 +147,7 @@ sealed partial class WiimController
                             await ChangeInputsAsync(() => window._owner.SetStandbySourceAsync(ip, source.Length > 0 ? source : null));
                         };
                         var row = LabeledRow("Standby mode source", combo);
-                        ToolTip.SetTip(row, "The input that still plays while the device is in standby, so sound from it starts at once");
+                        Described(row, "The input that still plays while the device is in standby, so sound from it starts at once");
                         rows.Add(row);
                     }
                 }
@@ -156,7 +155,7 @@ sealed partial class WiimController
                 if (s.PerSourceVolume is bool perSource)
                 {
                     var row = InputToggle("Per-source volume", perSource, on => window._owner.SetPerSourceVolumeAsync(ip, on));
-                    ToolTip.SetTip(row, "Remembers a separate volume for each input, so switching input brings back the volume it had last time");
+                    Described(row, "Remembers a separate volume for each input, so switching input brings back the volume it had last time");
                     rows.Add(row);
                 }
 

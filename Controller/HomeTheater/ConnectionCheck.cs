@@ -8,7 +8,9 @@ enum ConnectionVerdict { Ready, NeedsImprovement, Weak, NoSpeakers, Failed }
 sealed record WeakSpeaker(string Name, int Rssi);
 
 sealed record ConnectionCheckResult(ConnectionVerdict Verdict, int SuggestedMs, int? NetworkType, double LossPercent, double RoundTripMs,
-    double JitterMs, List<WeakSpeaker> WeakSpeakers);
+    double JitterMs, List<WeakSpeaker> WeakSpeakers, List<TestedDevice>? Devices = null);
+
+sealed record TestedDevice(string Name, double LossPercent, double RoundTripMs, double JitterMs);
 
 sealed partial class WiimController
 {
@@ -54,9 +56,23 @@ sealed partial class WiimController
         var verdict = weak.Count > 0 ? ConnectionVerdict.Weak
             : suggested < 0 || suggested >= UnstableDelayMs ? ConnectionVerdict.NeedsImprovement
             : ConnectionVerdict.Ready;
-        return new ConnectionCheckResult(verdict, suggested, networkType, Number("loss_rate_percent"), Number("avg_rtt_ms"), Number("max_jitter_ms"), weak);
+        return new ConnectionCheckResult(verdict, suggested, networkType, Number("loss_rate_percent"), Number("avg_rtt_ms"), Number("max_jitter_ms"), weak,
+            TestedDevices(r, speakers));
 
         static ConnectionCheckResult Failed(ConnectionVerdict verdict = ConnectionVerdict.Failed) => new(verdict, -1, null, 0, 0, 0, []);
+    }
+
+    internal static List<TestedDevice> TestedDevices(JsonElement result, IReadOnlyList<(string Ip, string Name)> speakers)
+    {
+        var list = Prop(result, "slave_list");
+        if (list.ValueKind != JsonValueKind.Array) return [];
+        return list.EnumerateArray().Where(s => s.ValueKind == JsonValueKind.Object).Select(s =>
+        {
+            double Number(string name) => double.TryParse(Prop(s, name).ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out double v) ? v : 0;
+            string ip = Prop(s, "ip").ToString();
+            string name = speakers.FirstOrDefault(d => d.Ip == ip).Name ?? Prop(s, "name").ToString();
+            return new TestedDevice(name, Number("loss_rate_percent"), Number("avg_rtt_ms"), Number("max_jitter_ms"));
+        }).ToList();
     }
 
     private static JsonElement? ReadPingResult(string? json)
@@ -74,12 +90,7 @@ sealed partial class WiimController
         catch (JsonException) { return null; }
     }
 
-    internal async Task<bool> ApplySuggestedGroupDelayAsync(string hostIp, int milliseconds)
-    {
-        var current = ParseGroupDelays(await SendToDeviceAsync(hostIp, "multiroom:get_source_cache_time").ConfigureAwait(false));
-        var inputs = new[] { "HDMI", "optical" }.Where(i => current == null || current.Any(d => d.Input.Equals(i, StringComparison.OrdinalIgnoreCase))).ToList();
-        bool ok = inputs.Count > 0;
-        foreach (var input in inputs) ok &= await SetGroupDelayAsync(hostIp, input, milliseconds).ConfigureAwait(false);
-        return ok;
-    }
+    internal async Task<List<GroupDelay>> GetTvDelaysAsync(string hostIp) =>
+        (ParseGroupDelays(await SendToDeviceAsync(hostIp, "multiroom:get_source_cache_time").ConfigureAwait(false)) ?? [])
+            .Where(d => d.Input.Equals("HDMI", StringComparison.OrdinalIgnoreCase) || d.Input.Equals("optical", StringComparison.OrdinalIgnoreCase)).ToList();
 }

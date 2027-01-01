@@ -75,7 +75,7 @@ sealed partial class WiimController
                         await ChangeOutputAsync(() => window._owner.SetDigitalFilterAsync(ip, mode, index));
                 };
                 var row = LabeledRow("Digital filter", combo);
-                ToolTip.SetTip(row, "How the device's DAC filters the sound");
+                Described(row, "How the device's DAC filters the sound");
                 return Card("Digital filter", row);
             }
 
@@ -85,7 +85,7 @@ sealed partial class WiimController
             {
                 var rows = new List<Control>
                 {
-                    Muted("Fixed resolution: everything sent out of this output is converted to the chosen sample rate and bit depth, so the " +
+                    new About("Fixed resolution: everything sent out of this output is converted to the chosen sample rate and bit depth, so the " +
                           "connected DAC or receiver always gets the same format. Off: the output follows the music, up to the chosen sample rate and bit depth.")
                 };
                 foreach (var (output, name, resolution) in new[] { (OpticalOut, "Optical", page.Optical), (CoaxOut, "Coaxial", page.Coax) })
@@ -112,7 +112,7 @@ sealed partial class WiimController
                     {
                         Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = FieldGap, Children = { rate, depth }
                     });
-                    ToolTip.SetTip(resolutionRow, $"The sample rate and bit depth of the {name.ToLowerInvariant()} digital output");
+                    Described(resolutionRow, $"The sample rate and bit depth of the {name.ToLowerInvariant()} digital output");
                     rows.Add(resolutionRow);
                     rows.Add(ToggleRow($"Fixed {name.ToLowerInvariant()} resolution", fixedToggle));
                 }

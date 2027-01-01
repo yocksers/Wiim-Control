@@ -39,6 +39,7 @@ sealed partial class WiimController
                     {
                         _deviceIp = string.Empty;
                         _deviceUuid = string.Empty;
+                        UseOutputsOfActiveDevice();
                     }
                 }
             }

@@ -27,7 +27,8 @@ Amp Pro, Amp Ultra and other WiiM/LinkPlay devices) from your PC.
 - Plays from DLNA/UPnP servers, shared network folders (SMB), Lyrion Music Server, Roon, internet radio and network streams,
   with Queue and Recent pages. The Browse page can show your music as a list or as big covers you press to play.
 - Multiroom: link devices, choose the group leader, set left/right channels, home theater (center and surround speakers)
-  and group audio delay. A connection test shows how quickly and steadily each device answers.
+  and group audio delay. A connection test shows how quickly and steadily each device answers,
+  and tests the connection inside the groups and home theaters that are switched on.
 - WiiM Bar Home Theater page: surround and height speakers, surround and height levels for TV and music, turning the home theater on or off, and aligning the Bar with its surrounds.
 
 **Sound and device settings**
@@ -76,5 +77,5 @@ first start, open **System Settings → Privacy & Security** and click **Open An
 app and choose **Open**).
 
 WiiM and the WiiM logo are trademarks of their owner, Linkplay Technology. Wiim Control is an independent project and isn't
-made, endorsed or supported by WiiM; the logo in the app only links to [wiimhome.com](https://www.wiimhome.com/). The screen style
+made, endorsed or supported by WiiM; the logo in the app only links to [the WiiM forum](https://forum.wiimhome.com/). The screen style
 previews on the Screen page come from the WiiM Home app and are used with WiiM's permission.

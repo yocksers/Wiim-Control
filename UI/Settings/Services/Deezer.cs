@@ -118,7 +118,9 @@ sealed partial class WiimController
                     if (window.BigPlayerDevice() is { } ip) window.ShowNowPlayingView(ip);
                 };
                 window._idlePlayerDevices.Add(() => _pageShown ? PlayerDevice : null);
-                var page = window.Page("Deezer", _status, [window.AppFullScreenButton(), bigPlayer, window.IdleBigPlayerButton(), _cboAmp], body, scroll: false);
+                var page = window.Page("Deezer", _status, [window.AppFullScreenButton(), bigPlayer, window.IdleBigPlayerButton(), _cboAmp], body, scroll: false,
+                    about: "The music plays from the Deezer account that's signed in on your WiiM device in the WiiM Home app. " +
+                                            "Your own Deezer favorites and playlists can't be shown here, because Deezer doesn't give other programs access to them.");
                 page.PropertyChanged += (_, e) =>
                 {
                     if (e.Property != IsVisibleProperty) return;
@@ -252,8 +254,6 @@ sealed partial class WiimController
                     _results.Children.Add(Heading(heading));
                     _results.Children.Add(CardGrid(items));
                 }
-                _results.Children.Add(Muted("The music plays from the Deezer account that's signed in on your WiiM device in the WiiM Home app. " +
-                                            "Your own Deezer favorites and playlists can't be shown here, because Deezer doesn't give other programs access to them."));
             }
 
             private void ShowAll(Dictionary<string, DeezerList> results)

@@ -41,23 +41,23 @@ sealed partial class WiimController
                 var rows = new List<Control>();
                 if (modes.DolbyModes.Count > 0)
                 {
-                    rows.AddRange(ModeChoice("Dolby sound mode", modes.DolbyModes, modes.DolbyMode, DolbyModeTexts,
+                    rows.Add(ModeChoice("Dolby sound mode", modes.DolbyModes, modes.DolbyMode, DolbyModeTexts,
                         mode => window._owner.SetDolbyModeAsync(ip, mode)));
-                    rows.Add(Muted("Dolby sound modes are used for HDMI and optical input."));
+                    rows.Add(new About("Dolby sound modes are used for HDMI and optical input."));
                 }
                 if (modes.SoundModes.Count > 0)
-                    rows.AddRange(ModeChoice("Sound mode", modes.SoundModes, modes.SoundMode, SoundModeTexts,
+                    rows.Add(ModeChoice("Sound mode", modes.SoundModes, modes.SoundMode, SoundModeTexts,
                         mode => window._owner.SetSoundModeAsync(ip, mode)));
                 if (modes.VoiceLevels.Count > 0)
                 {
                     var choice = ModeChoice("Voice level", modes.VoiceLevels, modes.VoiceLevel, NoModeTexts, level => window._owner.SetVoiceLevelAsync(ip, level));
-                    ToolTip.SetTip(choice[0], "How much speech and dialogue are lifted above the rest of the sound");
-                    rows.Add(choice[0]);
+                    Described(choice, "How much speech and dialogue are lifted above the rest of the sound");
+                    rows.Add(choice);
                 }
                 _soundModesHost.Children.Add(Card("Sound modes", rows.ToArray()));
             }
 
-            private List<Control> ModeChoice(string text, List<string> values, string? current,
+            private Grid ModeChoice(string text, List<string> values, string? current,
                 IReadOnlyDictionary<string, (string Name, string Description)> texts, Func<string, Task<bool>> apply)
             {
                 string Name(string value) => texts.TryGetValue(value, out var t) ? t.Name : ModeName(value);
@@ -67,16 +67,13 @@ sealed partial class WiimController
                 if (index < 0) combo.Items.Add(ComboItem(-1, "Unknown"));
                 for (int i = 0; i < values.Count; i++) combo.Items.Add(ComboItem(i, Name(values[i])));
                 combo.SelectedItem = combo.Items.OfType<ComboBoxItem>().First(item => item.Tag is int v && v == index);
-                var description = Muted(Description(current));
-                description.IsVisible = description.Text is { Length: > 0 };
                 combo.SelectionChanged += async (_, _) =>
                 {
                     if ((combo.SelectedItem as ComboBoxItem)?.Tag is not int selected || selected < 0 || selected == index) return;
-                    description.Text = Description(values[selected]);
-                    description.IsVisible = description.Text is { Length: > 0 };
                     await ChangeAmpVolumeAsync(() => apply(values[selected]));
                 };
-                return [LabeledRow(text, combo), description];
+                var row = LabeledRow(text, combo);
+                return Description(current) is { Length: > 0 } description ? Described(row, description) : row;
             }
         }
     }

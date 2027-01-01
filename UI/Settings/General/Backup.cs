@@ -35,10 +35,10 @@ sealed partial class WiimController
                 folder.Click += (_, _) => OpenSettingsFolder();
                 ToolTip.SetTip(folder, $"Opens the folder with Wiim Control's settings and its error log, {Path.GetFileName(ErrorLog.FilePath)}.");
                 return Card("Backup and restore",
-                    Muted("Saves Wiim Control's settings and each device's own EQ presets, parametric EQ presets and RoomFit profiles to a file. " +
+                    new About("Saves Wiim Control's settings and each device's own EQ presets, parametric EQ presets and RoomFit profiles to a file. " +
                           "Restore them after a reset or on a new PC, or copy presets from one device to another."),
                     new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 6, 0, 0), Children = { backup, restore, report, folder } },
-                    Muted("Device report is only needed if you're asked for it, to help improve Wiim Control for WiiM models the developer doesn't own. " +
+                    new About("Device report is only needed if you're asked for it, to help improve Wiim Control for WiiM models the developer doesn't own. " +
                           "No personal or identifiable details are shared."),
                     _lblBackupStatus, _lblReportStatus);
             }

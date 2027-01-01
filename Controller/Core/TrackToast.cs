@@ -42,7 +42,7 @@ sealed partial class WiimController
     private void NoteTrack(string ip, DeviceStatus? status)
     {
         if (status == null) return;
-        var shown = WithComputerPlayback(status);
+        var shown = WithComputerPlayback(ip, status);
         PlayHistory.Note(ip, new PlayedSong(shown.Title, shown.Artist, shown.Album, shown.ArtUrl), DateTime.UtcNow);
         bool playing = shown.IsPlaying && shown.Title.Trim().Length > 0;
         string key = TrackKey(shown);
@@ -56,7 +56,7 @@ sealed partial class WiimController
     private async Task PreviewTrackToastAsync()
     {
         string target = PlaybackTarget;
-        var status = await GetDeviceStatusAsync(target) is { } read ? WithComputerPlayback(read) : null;
+        var status = await GetDeviceStatusAsync(target) is { } read ? WithComputerPlayback(target, read) : null;
         if (status is { IsPlaying: true } && status.Title.Trim().Length > 0 && _trackToasts) await ShowTrackToastAsync(target, status);
     }
 

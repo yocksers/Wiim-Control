@@ -42,7 +42,7 @@ sealed partial class WiimController
 
     private DeviceStatus SessionStatus(DeviceStatus status, string target)
     {
-        var fromComputer = WithComputerPlayback(status);
+        var fromComputer = WithComputerPlayback(target, status);
         bool computer = !ReferenceEquals(fromComputer, status);
         var shown = WithOnlineArtwork(fromComputer);
         if (!computer && !IsNetworkMode(status.Mode)) shown = shown with { PositionMs = 0, DurationMs = 0 };

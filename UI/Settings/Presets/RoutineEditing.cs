@@ -34,7 +34,7 @@ sealed partial class WiimController
                 playOn.SelectedIndex = selected;
                 int initial = selected;
                 var row = LabeledRow("Play on", playOn);
-                ToolTip.SetTip(row, tip);
+                Described(row, tip);
                 content.Children.Add(row);
                 return () =>
                 {

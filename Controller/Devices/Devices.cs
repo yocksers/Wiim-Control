@@ -27,6 +27,7 @@ sealed partial class WiimController
         _cachedMuted  = null;
         _cachedIp     = string.Empty;
         _nowPlayingText  = string.Empty;
+        UseOutputsOfActiveDevice();
         RefreshDeviceStatusUi();
         SaveConfig();
         _ = RefreshNowPlayingAsync();
@@ -118,6 +119,7 @@ sealed partial class WiimController
             _cachedMuted = null;
             _cachedIp = string.Empty;
             _nowPlayingText = string.Empty;
+            UseOutputsOfActiveDevice();
         }
         RefreshDeviceStatusUi();
         SaveConfig();
@@ -168,29 +170,6 @@ sealed partial class WiimController
         if (moves.TryGetValue(_deviceIp, out var active)) _deviceIp = active;
         if (moves.TryGetValue(_groupLeaderIp, out var leader)) _groupLeaderIp = leader;
         return true;
-    }
-
-    internal bool IsOutputEnabled(string id) => !_disabledOutputIds.Contains(id);
-
-    internal void SetOutputDeviceEnabled(string id, bool enabled)
-    {
-        if (enabled) _disabledOutputIds.Remove(id);
-        else         _disabledOutputIds.Add(id);
-        _outputMonitor?.SetDisabledDevices(_disabledOutputIds);
-        SaveConfig();
-        UpdateTrayStatus();
-        UpdateVolumeKeyRegistration();
-        OnComputerOutputChanged();
-    }
-
-    internal void ClearOutputDevices()
-    {
-        _disabledOutputIds.Clear();
-        _outputMonitor?.SetDisabledDevices(_disabledOutputIds);
-        SaveConfig();
-        UpdateTrayStatus();
-        UpdateVolumeKeyRegistration();
-        OnComputerOutputChanged();
     }
 
     private void MigrateEnabledOutputs()

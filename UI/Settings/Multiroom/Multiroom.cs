@@ -91,6 +91,7 @@ sealed partial class WiimController
             if (devices.Count > 1 && snapshot != null) cards.Add(MakeGroupCard());
             if (devices.Count > 1) cards.Add(HomeTheaterCard());
             if (devices.Count > 1) cards.Add(GroupVolumeCard());
+            if (devices.Count > 0 && snapshot != null) cards.Add(ConnectionTestSection());
             SetRows(_groupList, cards);
         }
 
@@ -99,8 +100,8 @@ sealed partial class WiimController
             var toggle = new ToggleSwitch { IsChecked = _owner.UpnpGroupVolume };
             toggle.IsCheckedChanged += (_, _) => _owner.UpnpGroupVolume = toggle.IsChecked == true;
             return Card("Group volume",
-                ToggleRow("Use UPnP to control the group volume", toggle),
-                Muted("Makes volume changes faster, especially with Dynamic-EQ on, but the devices in a group can't be set individually: " +
+                Described(ToggleRow("Use UPnP to control the group volume", toggle),
+                    "Makes volume changes faster, especially with Dynamic-EQ on, but the devices in a group can't be set individually: " +
                       "changing the group leader's volume sets every device in the group to the same volume."));
         }
 
@@ -117,7 +118,7 @@ sealed partial class WiimController
                 _owner.SetGroupLeader(ip);
                 Dispatcher.UIThread.Post(RebuildMultiroom);
             };
-            return Card("Group leader", LabeledRow("Leader", combo), Muted("Linked devices play whatever the leader plays."));
+            return Card("Group leader", Described(LabeledRow("Leader", combo), "Linked devices play whatever the leader plays."));
         }
 
         private Border BuildLeaderGroupCard(MultiroomSnapshot snapshot, string leaderIp, List<KnownDevice> devices)
@@ -156,7 +157,7 @@ sealed partial class WiimController
                             return ok;
                         }));
                     var leaderRow = LabeledRow("Plays", leaderChannels);
-                    ToolTip.SetTip(leaderRow, $"Whether {leaderName} plays both channels or only the left or right one in this group, for example to use two devices as a stereo pair");
+                    Described(leaderRow, $"Whether {leaderName} plays both channels or only the left or right one in this group, for example to use two devices as a stereo pair");
                     leaderRow.Margin = new Thickness(0, 0, 0, 10);
                     rows.Add(leaderRow);
                 }
@@ -180,7 +181,7 @@ sealed partial class WiimController
                         channel is ChannelLeft or ChannelRight ? channel : ChannelStereo, FieldWidth,
                         value => ChangeGroupAsync(() => _owner.SetRoomChannelAsync(leaderIp, snapshot.AddressOf(o.Ip), value)));
                     var channelRow = LabeledRow("Plays", channels);
-                    ToolTip.SetTip(channelRow, $"Whether {o.Name} plays both channels or only the left or right one in this group, for example to use two devices as a stereo pair");
+                    Described(channelRow, $"Whether {o.Name} plays both channels or only the left or right one in this group, for example to use two devices as a stereo pair");
                     channelRow.Margin = new Thickness(0, 0, 0, 10);
                     rows.Add(channelRow);
                 }

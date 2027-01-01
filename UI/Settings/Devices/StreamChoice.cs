@@ -76,11 +76,9 @@ sealed partial class WiimController
                     Background = Palette.Card, CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 6), Margin = new Thickness(Indent, 6, 0, 0),
                     Child = new ScrollViewer { MaxHeight = ListHeight, Content = _list }
                 };
-                var note = Muted("Apps that aren't chosen are only heard on this computer. A browser counts as one app, with all its tabs.");
-                note.Classes.Add("small");
-                note.Margin = new Thickness(Indent, 10, 0, 0);
-                Children.Add(new ContentText { Text = Loc.F("Stream from computer to {0}", deviceName), Classes = { "heading" }, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) });
-                Children.AddRange([_everything, _only, _frame, note]);
+                Children.Add(WithInfo(new ContentText { Text = Loc.F("Stream from computer to {0}", deviceName), Classes = { "heading" }, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) },
+                    "Apps that aren't chosen are only heard on this computer. A browser counts as one app, with all its tabs."));
+                Children.AddRange([_everything, _only, _frame]);
                 foreach (var app in chosen) Add(app, true);
                 _only.IsCheckedChanged += (_, _) => Sync();
                 _timer.Tick += async (_, _) => await RefreshAsync();

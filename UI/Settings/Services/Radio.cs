@@ -99,16 +99,15 @@ sealed partial class WiimController
                 _btnRadioMore.IsVisible = false;
                 _btnRadioMore.Click += async (_, _) => await LoadRadioPageAsync(append: true);
 
-                var source = Muted("Stations come from radio-browser.info, a free directory run by the community. " +
-                                   "Click the star next to a station to keep it in Favourites.");
-                source.Margin = new Thickness(8, 12, 0, 6);
-                _radioScroll.Content = new StackPanel { Children = { _lblRadioResults, _radioResults, _btnRadioMore, source } };
+                _radioScroll.Content = new StackPanel { Children = { _lblRadioResults, _radioResults, _btnRadioMore } };
                 _radioScroll.ScrollChanged += (_, _) => StationTiles.Update();
                 var body = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Children = { top, _radioScroll } };
                 Grid.SetRow(_radioScroll, 1);
 
                 var host = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Children = { body } };
-                var page = window.Page("Radio", _lblRadioStatus, [BuildStreamButton(), _cboRadioAmp], host, scroll: false);
+                var page = window.Page("Radio", _lblRadioStatus, [BuildStreamButton(), _cboRadioAmp], host, scroll: false,
+                    about: "Stations come from radio-browser.info, a free directory run by the community. " +
+                                   "Click the star next to a station to keep it in Favourites.");
                 window.HookPlayerBar(page, host, _cboRadioAmp, () => OnComputer);
                 page.PropertyChanged += async (_, e) =>
                 {

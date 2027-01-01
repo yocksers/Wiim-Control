@@ -132,10 +132,10 @@ sealed partial class WiimController
                     Stretch = Stretch.UniformToFill
                 }
             };
-            ToolTip.SetTip(badge, "WiiM website");
+            ToolTip.SetTip(badge, "WiiM forum");
             badge.PointerEntered += (_, _) => badge.Opacity = 1;
             badge.PointerExited += (_, _) => badge.Opacity = 0.85;
-            badge.Tapped += (_, _) => OpenUrl("https://www.wiimhome.com/");
+            badge.Tapped += (_, _) => OpenUrl("https://forum.wiimhome.com/");
             return badge;
         }
 

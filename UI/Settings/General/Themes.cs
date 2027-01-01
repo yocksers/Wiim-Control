@@ -15,16 +15,16 @@ sealed partial class WiimController
             private readonly StackPanel _themeRows = new();
             private bool _themesHooked;
 
-            private static readonly (string Label, string Tip, Func<Theme, string> Get, Func<Theme, string, Theme> Set)[] ThemeColors =
+            private static readonly (string Label, Func<Theme, string> Get, Func<Theme, string, Theme> Set)[] ThemeColors =
             [
-                ("Window background", "The colour behind everything", t => t.Window, (t, v) => t with { Window = v }),
-                ("Menu", "The menu on the left", t => t.Sidebar, (t, v) => t with { Sidebar = v }),
-                ("Cards", "The boxes that hold the settings", t => t.Card, (t, v) => t with { Card = v }),
-                ("Buttons and fields", "Buttons, lists and text fields", t => t.Control, (t, v) => t with { Control = v }),
-                ("Text", "The main text colour", t => t.Text, (t, v) => t with { Text = v }),
-                ("Secondary text", "Descriptions and less important text", t => t.Muted, (t, v) => t with { Muted = v }),
-                ("Accent", "Switches, sliders, selections and highlighted buttons", t => t.Accent, (t, v) => t with { Accent = v }),
-                ("Menu scrollbar", "The scrollbar in the menu on the left when it doesn't all fit", t => ThemeEngine.Hex(ThemeEngine.ScrollbarColor(t)),
+                ("Window background", t => t.Window, (t, v) => t with { Window = v }),
+                ("Menu", t => t.Sidebar, (t, v) => t with { Sidebar = v }),
+                ("Cards", t => t.Card, (t, v) => t with { Card = v }),
+                ("Buttons and fields", t => t.Control, (t, v) => t with { Control = v }),
+                ("Text", t => t.Text, (t, v) => t with { Text = v }),
+                ("Secondary text", t => t.Muted, (t, v) => t with { Muted = v }),
+                ("Accent", t => t.Accent, (t, v) => t with { Accent = v }),
+                ("Menu scrollbar", t => ThemeEngine.Hex(ThemeEngine.ScrollbarColor(t)),
                     (t, v) => t with { Scrollbar = v })
             ];
 
@@ -123,26 +123,18 @@ sealed partial class WiimController
                 foreach (var theme in window._owner.AllThemes) tiles.Children.Add(ThemeTile(theme, theme.Name == current.Name, window._owner.UseTheme));
                 var cards = new List<Control>
                 {
-                    Card("Themes", Muted("Click a theme to use it."), tiles)
+                    Card("Themes", tiles)
                 };
 
                 var rows = new List<Control>();
-                if (current.BuiltIn)
-                    rows.Add(Muted($"{current.Name} is built in. Changing it saves your changes as a new theme."));
-                foreach (var (label, tip, get, set) in ThemeColors)
-                {
-                    var row = LabeledRow(label, ThemeColorButton(label, get(current), value => set(ThemeEngine.Current, value)));
-                    ToolTip.SetTip(row, tip);
-                    rows.Add(row);
-                }
+                foreach (var (label, get, set) in ThemeColors)
+                    rows.Add(LabeledRow(label, ThemeColorButton(label, get(current), value => set(ThemeEngine.Current, value))));
                 var roundness = AmpSlider(ThemeEngine.MinRoundness, ThemeEngine.MaxRoundness, current.Roundness, v => $"{v}%", false, out var roundnessRow);
                 roundness.ValueCommitted += (_, _) =>
                 {
                     if (roundness.Value != ThemeEngine.Current.Roundness) EditTheme(t => t with { Roundness = roundness.Value });
                 };
-                var roundnessLabel = LabeledRow("Rounded corners", roundnessRow);
-                ToolTip.SetTip(roundnessLabel, "How round the corners of cards, buttons and fields are. 100% is the normal look.");
-                rows.Add(roundnessLabel);
+                rows.Add(LabeledRow("Rounded corners", roundnessRow));
 
                 var saveAs = Pill("Save as new theme");
                 saveAs.Click += async (_, _) =>

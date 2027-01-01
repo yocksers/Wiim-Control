@@ -62,14 +62,14 @@ sealed partial class WiimController
         private async Task ToggleShuffleAsync(string ip)
         {
             if (!_statuses.TryGetValue(TargetOf(ip), out var status)) return;
-            var (shuffle, repeat) = ParseLoop(_owner.WithComputerPlayback(status).Loop);
+            var (shuffle, repeat) = ParseLoop(_owner.WithComputerPlayback(TargetOf(ip), status).Loop);
             await ChangeLoopAsync(ip, LoopMode(!shuffle, repeat));
         }
 
         private async Task CycleRepeatAsync(string ip)
         {
             if (!_statuses.TryGetValue(TargetOf(ip), out var status)) return;
-            var (shuffle, repeat) = ParseLoop(_owner.WithComputerPlayback(status).Loop);
+            var (shuffle, repeat) = ParseLoop(_owner.WithComputerPlayback(TargetOf(ip), status).Loop);
             await ChangeLoopAsync(ip, LoopMode(shuffle, repeat switch { 0 => 2, 2 => 1, _ => 0 }));
         }
 
@@ -101,7 +101,7 @@ sealed partial class WiimController
             ToolTip.SetTip(c.Shuffle, shuffle ? "Shuffle is on" : "Shuffle is off");
             ToolTip.SetTip(c.Repeat, repeat switch { 1 => "Repeat one", 2 => "Repeat all", _ => "Repeat is off" });
 
-            bool canSeek = (network || _owner.PlaysFromComputer(status.Mode)) && status.Transport;
+            bool canSeek = (network || _owner.PlaysFromComputer(TargetOf(ip), status.Mode)) && status.Transport;
             bool seekable = canSeek && status.DurationMs > 0;
             if (seekable) _seekableAt[ip] = (DateTime.UtcNow, status.Mode);
             bool bridging = !seekable && canSeek && _seekableAt.TryGetValue(ip, out var last) && last.Mode == status.Mode &&

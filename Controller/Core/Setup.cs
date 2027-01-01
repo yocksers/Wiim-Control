@@ -8,18 +8,6 @@ sealed partial class WiimController
     private bool _computerWired = true;
     private SettingsWindow.SetupWizard? _setupWizard;
 
-    internal bool ComputerWired
-    {
-        get => _computerWired;
-        set
-        {
-            if (_computerWired == value) return;
-            _computerWired = value;
-            SaveConfig();
-            OnComputerOutputChanged();
-        }
-    }
-
     internal static bool NeedsSetup(bool configFound, bool setupDone, string deviceIp) => configFound ? !setupDone : string.IsNullOrWhiteSpace(deviceIp);
 
     internal void UseSetupDevices(KnownDevice main, IEnumerable<KnownDevice> devices)

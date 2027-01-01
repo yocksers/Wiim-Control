@@ -22,11 +22,14 @@ sealed class OutputDeviceMonitor : IMMNotificationClient, IOutputDeviceMonitor
 
     private readonly IMMDeviceEnumerator _enumerator;
     private volatile bool _outputActive;
+    private volatile string? _defaultId;
     private HashSet<string> _disabledDeviceIds;
 
     public bool IsEnabledOutputActive => _outputActive;
 
     public bool IsCurrentDeviceEnabled() => CheckDefaultDevice();
+
+    public bool DefaultOutputIsAllowed(IReadOnlySet<string> disabledDeviceIds) => _defaultId is { } id && !disabledDeviceIds.Contains(id);
 
     public event Action<bool>? StatusChanged;
     public event Action? DefaultDeviceChanged;
@@ -115,26 +118,31 @@ sealed class OutputDeviceMonitor : IMMNotificationClient, IOutputDeviceMonitor
 
     private bool CheckDefaultDevice()
     {
+        _defaultId = ReadDefaultDevice();
+        return DefaultOutputIsAllowed(_disabledDeviceIds);
+    }
+
+    private string? ReadDefaultDevice()
+    {
         try
         {
             if (_enumerator.GetDefaultAudioEndpoint(eRender, eMultimedia, out var device) != 0
-                || device is null) return false;
+                || device is null) return null;
             try
             {
-                if (device.GetId(out var id) != 0) return false;
-                return !_disabledDeviceIds.Contains(id);
+                return device.GetId(out var id) == 0 ? id : null;
             }
             finally { Marshal.ReleaseComObject(device); }
         }
-        catch { return false; }
+        catch { return null; }
     }
 
     int IMMNotificationClient.OnDefaultDeviceChanged(int flow, int role, string id)
     {
         if (flow == eRender && role == eMultimedia)
         {
-            DefaultDeviceChanged?.Invoke();
             var active = CheckDefaultDevice();
+            DefaultDeviceChanged?.Invoke();
             if (active != _outputActive)
             {
                 _outputActive = active;

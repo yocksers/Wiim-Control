@@ -22,7 +22,7 @@ sealed partial class WiimController
                     var slider = AmpSlider(1, 10, Math.Clamp(remoteStep, 1, 10), v => v.ToString(CultureInfo.CurrentCulture), false, out var row);
                     slider.ValueCommitted += async (_, _) => await ChangeAmpAsync(() => window._owner.SetRemoteVolumeStepAsync(ip, slider.Value));
                     var label = LabeledRow("Volume step for the remote", row);
-                    ToolTip.SetTip(label, "How much the volume changes per press of the volume buttons on the WiiM remote");
+                    Described(label, "How much the volume changes per press of the volume buttons on the WiiM remote");
                     steps.Add(label);
                 }
                 if (s.TvRemoteVolumeStep is int tvStep)
@@ -30,7 +30,7 @@ sealed partial class WiimController
                     var slider = AmpSlider(1, 10, Math.Clamp(tvStep, 1, 10), v => v.ToString(CultureInfo.CurrentCulture), false, out var row);
                     slider.ValueCommitted += async (_, _) => await ChangeAmpAsync(() => window._owner.SetTvRemoteVolumeStepAsync(ip, slider.Value));
                     var label = LabeledRow("Volume step for the TV remote", row);
-                    ToolTip.SetTip(label, "How much the volume changes per press of the TV remote's volume buttons, when the TV is connected with HDMI");
+                    Described(label, "How much the volume changes per press of the TV remote's volume buttons, when the TV is connected with HDMI");
                     steps.Add(label);
                 }
                 if (steps.Count > 0) cards.Add(Card("Volume steps", steps.ToArray()));

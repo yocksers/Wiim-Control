@@ -46,11 +46,9 @@ sealed partial class WiimController
             private readonly ToggleSwitch _chkClear = new();
             private readonly ComboBox _cboMusicLevel = new FitComboBox();
             private readonly ComboBox _cboSetup = new FitComboBox();
-            private readonly TextBlock _byEarHint = new()
-            {
-                Text = "Too much bass when you listen quietly? Lower the reference volume a little. Too thin? Raise it.",
-                Classes = { "muted", "small" }, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4)
-            };
+            private const string ReferenceHelp = "How to find your reference volume";
+            private const string ByEarHint = "Too much bass when you listen quietly? Lower the reference volume a little. Too thin? Raise it.";
+            private Button? _referenceHelp;
             private Control? _measureRow;
             private Control? _musicLevelRow;
             private int _storedBassFrequency = LoudnessSettings.Default.BassFrequency;
@@ -94,7 +92,7 @@ sealed partial class WiimController
                 _speakerLow.VerticalAlignment = VerticalAlignment.Center;
                 speakers.Children.Add(_speakerLow);
                 _speakerLow.SizeChanged += (_, e) => speakers.MinHeight = Math.Max(speakers.MinHeight, e.NewSize.Height);
-                ToolTip.SetTip(speakers, $"The lowest frequency your speakers really play, {LoudnessMinSpeakerLow} to {LoudnessMaxSpeakerLow} Hz. " +
+                Described(speakers, $"The lowest frequency your speakers really play, {LoudnessMinSpeakerLow} to {LoudnessMaxSpeakerLow} Hz. " +
                                             "Dynamic-EQ doesn't try to add bass below it, and the deep bass shelf never starts lower than this. " +
                                             "It isn't a filter. You can turn it off if the WiiM's own high-pass filter already removes the low bass.");
                 _chkSpeakers.IsCheckedChanged += (_, _) => { ShowSpeakerLimit(); ShowPreview(); Save(); };
@@ -144,7 +142,6 @@ sealed partial class WiimController
                     window._owner.LoudnessAccepted = true;
                     ShowAccepted();
                 };
-                ShowAccepted();
                 _reference.ValueChanged += (_, _) => { ShowPreview(); Save(); };
                 _cboMusicLevel.SelectionChanged += (_, _) => { ShowPreview(); Save(); };
                 _cboSetup.SelectionChanged += (_, _) => { ShowSetupRows(); ShowPreview(); Save(); };
@@ -201,16 +198,14 @@ sealed partial class WiimController
                             },
                             _accept)),
                         Card(null,
-                            ToggleRow("Dynamic-EQ", _chkOn),
+                            Described(Described(ToggleRow("Dynamic-EQ", _chkOn),
+                                "Add bass and treble as the volume goes down, so music sounds balanced at low volume. " +
+                                "Please note that GEQ will not be available while this feature is enabled, unless the shelves use RoomFit bands."),
+                                "Wiim Control needs to keep running for Dynamic-EQ to work."),
                             Described(ToggleRow("Use for the whole group", _chkGroup),
                                 "When this device leads a group, the devices playing with it use these settings too. Each device follows its own volume. " +
                                 "Devices with Dynamic-EQ of their own, devices that aren't in your device list and WiiM subwoofers are left out."),
-                            _effect,
-                            new TextBlock
-                            {
-                                Text = "Wiim Control needs to keep running for Dynamic-EQ to work.", Classes = { "muted", "small" },
-                                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0)
-                            }),
+                            _effect),
                         Card("Sound",
                             LabeledRow("Dynamic-EQ follows", _cboMode),
                             LabeledRow("Setup", _cboSetup),
@@ -221,8 +216,7 @@ sealed partial class WiimController
                                     HelpRow("Reference volume", new StackPanel
                                     {
                                         Orientation = Orientation.Horizontal, Spacing = 12, Children = { (_measureRow = MeasureButton()), referenceRow }
-                                    }, ShowReferenceGuide),
-                                    _byEarHint
+                                    }, ShowReferenceGuide)
                                 }
                             }),
                             (_levelRow = LabeledRow("Listening level", levelRow)),
@@ -239,7 +233,7 @@ sealed partial class WiimController
                                 "It takes one more band from PEQ or RoomFit.")),
                         Card("Preview", (_graphVolumeRow = LabeledRow("Show at", graphVolumeRow)), _graph, _graphLegend, _preview),
                         Card("Input levels",
-                            Muted("If an input plays louder or quieter than the others at the same WiiM volume, set the difference here. " +
+                            new About("If an input plays louder or quieter than the others at the same WiiM volume, set the difference here. " +
                                   "Dynamic-EQ then adds less bass and treble for louder inputs and more for quieter ones."),
                             _inputRows),
                         SharedColumns(Card("EQ bands",
@@ -270,10 +264,7 @@ sealed partial class WiimController
                 bool accepted = window._owner.LoudnessAccepted;
                 if (_warning != null) _warning.IsVisible = !accepted;
                 _chkOn.IsEnabled = accepted;
-                ToolTip.SetTip(_chkOn, accepted
-                    ? "Add bass and treble as the volume goes down, so music sounds balanced at low volume. " +
-                      "Please note that GEQ will not be available while this feature is enabled, unless the shelves use RoomFit bands."
-                    : "Press \"I understand\" in the warning above first");
+                ToolTip.SetTip(_chkOn, accepted ? null : "Press \"I understand\" in the warning above first");
             }
 
             private void FillDevices()
@@ -380,12 +371,6 @@ sealed partial class WiimController
             }
 
 
-            private static Control Described(Control row, string description)
-            {
-                ToolTip.SetTip(row, description);
-                return row;
-            }
-
             private bool Measured() => (_cboSetup.SelectedItem as ComboBoxItem)?.Tag is true;
 
             private void ShowSetupRows()
@@ -393,7 +378,7 @@ sealed partial class WiimController
                 bool measured = Measured();
                 if (_musicLevelRow != null) _musicLevelRow.IsVisible = measured;
                 if (_measureRow != null) _measureRow.IsVisible = measured;
-                _byEarHint.IsVisible = !measured;
+                if (_referenceHelp != null) ToolTip.SetTip(_referenceHelp, measured ? ReferenceHelp : $"{Loc.T(ReferenceHelp)}\n\n{Loc.T(ByEarHint)}");
                 ShowModeRows();
             }
 
@@ -414,7 +399,8 @@ sealed partial class WiimController
                 icon.Width = icon.Height = 16;
                 button.Margin = new Thickness(4, 0, 0, 0);
                 button.VerticalAlignment = VerticalAlignment.Center;
-                ToolTip.SetTip(button, "How to find your reference volume");
+                ToolTip.SetTip(button, ReferenceHelp);
+                _referenceHelp = button;
                 button.Click += (_, _) => help();
                 var label = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 16, 0), VerticalAlignment = VerticalAlignment.Center };
                 label.Children.Add(new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap });

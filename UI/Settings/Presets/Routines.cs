@@ -43,12 +43,11 @@ sealed partial class WiimController
                 var context = editor.Context;
                 var routine = editor.Routine;
                 var content = new StackPanel { Width = 500, Spacing = 2 };
-                content.Children.Add(new TextBlock
+                content.Children.Add(WithInfo(new TextBlock
                 {
                     Text = editor.MusicKey ? $"Preset {number}: {editor.KeyName}" : $"Preset {number}", Classes = { "heading" },
                     TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 0, 4)
-                });
-                content.Children.Add(Muted(editor.MusicKey
+                }, editor.MusicKey
                     ? "These settings are applied when the preset starts playing."
                     : "Running the preset applies these settings. Anything left on Current or Any isn't changed."));
 
@@ -72,7 +71,7 @@ sealed partial class WiimController
                 Select(input, tag => tag as string == (savedInput ?? string.Empty),
                     savedInput is { Length: > 0 } ? () => ComboItem(savedInput, window._owner.InputName(ip, savedInput)) : null);
                 var inputRow = LabeledRow("Audio input", input);
-                ToolTip.SetTip(inputRow, "Choose the audio input for this preset");
+                Described(inputRow, "Choose the audio input for this preset");
                 content.Children.Add(inputRow);
 
                 var savedOutput = SceneStep(routine, "audioOutput");
@@ -86,7 +85,7 @@ sealed partial class WiimController
                     savedMode is { Length: > 0 } ? () => ComboItem(new RoutineOutput(savedMode, savedHex, RoutineOutputName(savedMode, savedHex)),
                         RoutineOutputName(savedMode, savedHex)) : null);
                 var outputRow = LabeledRow("Audio output", output);
-                ToolTip.SetTip(outputRow, "Choose the audio output for this preset");
+                Described(outputRow, "Choose the audio output for this preset");
                 content.Children.Add(outputRow);
 
                 var savedEq = SceneStep(routine, "EQ");
@@ -120,7 +119,7 @@ sealed partial class WiimController
                 minutesRow.IsVisible = (duration.SelectedItem as ComboBoxItem)?.Tag is CustomDuration;
                 duration.SelectionChanged += (_, _) => minutesRow.IsVisible = (duration.SelectedItem as ComboBoxItem)?.Tag is CustomDuration;
                 var durationRow = LabeledRow("Duration", duration);
-                ToolTip.SetTip(durationRow, "Stop playing after this long");
+                Described(durationRow, "Stop playing after this long");
                 content.Children.Add(durationRow);
                 content.Children.Add(minutesRow);
 

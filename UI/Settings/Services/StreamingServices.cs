@@ -44,10 +44,10 @@ sealed partial class WiimController
                     Grid.SetColumn(unlink, 1);
                     _spotifyLinkedRow.Children.Add(unlink);
                     _spotifyCard = Card("Wiim Control - Spotify",
-                        ToggleRow("Use Spotify in Wiim Control", toggle),
-                        _spotifyLinkedRow,
-                        Muted("Adds a Spotify page under Music Services in the menu. There you link your own Spotify developer account, then search, browse " +
-                              "and play Spotify on your WiiM devices or in the Spotify app on this computer. Playing needs Spotify Premium."));
+                        Described(ToggleRow("Use Spotify in Wiim Control", toggle),
+                            "Adds a Spotify page under Music Services in the menu. There you link your own Spotify developer account, then search, browse " +
+                              "and play Spotify on your WiiM devices or in the Spotify app on this computer. Playing needs Spotify Premium."),
+                        _spotifyLinkedRow);
                 }
                 ApplySpotifyLink();
                 return _spotifyCard;
@@ -79,10 +79,10 @@ sealed partial class WiimController
                     Grid.SetColumn(unlink, 1);
                     _tidalLinkedRow.Children.Add(unlink);
                     _tidalCard = Card("Wiim Control - TIDAL",
-                        ToggleRow("Use TIDAL in Wiim Control", toggle),
-                        _tidalLinkedRow,
-                        Muted("Adds a TIDAL page under Music Services in the menu. There you link your own TIDAL developer app, then search, browse " +
-                              "and play TIDAL on your WiiM devices. The device plays with the TIDAL account signed in on it in the WiiM Home app."));
+                        Described(ToggleRow("Use TIDAL in Wiim Control", toggle),
+                            "Adds a TIDAL page under Music Services in the menu. There you link your own TIDAL developer app, then search, browse " +
+                              "and play TIDAL on your WiiM devices. The device plays with the TIDAL account signed in on it in the WiiM Home app."),
+                        _tidalLinkedRow);
                 }
                 ApplyTidalLink();
                 return _tidalCard;
@@ -97,8 +97,8 @@ sealed partial class WiimController
                     var toggle = new ToggleSwitch { IsChecked = window._owner.DeezerEnabled };
                     toggle.IsCheckedChanged += (_, _) => window._owner.DeezerEnabled = toggle.IsChecked == true;
                     _deezerCard = Card("Wiim Control - Deezer",
-                        ToggleRow("Use Deezer in Wiim Control", toggle),
-                        Muted("Adds a Deezer page under Music Services in the menu, where you search and browse Deezer and play it on your WiiM devices. " +
+                        Described(ToggleRow("Use Deezer in Wiim Control", toggle),
+                            "Adds a Deezer page under Music Services in the menu, where you search and browse Deezer and play it on your WiiM devices. " +
                               "Nothing needs linking: the device plays with the Deezer account signed in on it in the WiiM Home app, and full songs need a paid Deezer plan. " +
                               "Your own Deezer favorites and playlists can't be shown, because Deezer doesn't give other programs access to them."));
                 }
@@ -114,8 +114,8 @@ sealed partial class WiimController
                     var toggle = new ToggleSwitch { IsChecked = window._owner.PlexEnabled };
                     toggle.IsCheckedChanged += (_, _) => window._owner.PlexEnabled = toggle.IsChecked == true;
                     _plexCard = Card("Wiim Control - Plex",
-                        ToggleRow("Use Plex in Wiim Control", toggle),
-                        Muted("Adds a Plex page under Music Services in the menu. There you sign in with your Plex account, then browse, search and play " +
+                        Described(ToggleRow("Use Plex in Wiim Control", toggle),
+                            "Adds a Plex page under Music Services in the menu. There you sign in with your Plex account, then browse, search and play " +
                               "the music on your Plex Media Server on your WiiM devices or on this computer. The device streams straight from your server."));
                 }
                 return _plexCard;
@@ -130,8 +130,8 @@ sealed partial class WiimController
                     var toggle = new ToggleSwitch { IsChecked = window._owner.EmbyMusicEnabled };
                     toggle.IsCheckedChanged += (_, _) => window._owner.EmbyMusicEnabled = toggle.IsChecked == true;
                     _embyCard = Card("Wiim Control - Emby / Jellyfin",
-                        ToggleRow("Use Emby and Jellyfin in Wiim Control", toggle),
-                        Muted("Adds a page under Music Services in the menu, named after your server: Emby or Jellyfin. There you add one or more servers, " +
+                        Described(ToggleRow("Use Emby and Jellyfin in Wiim Control", toggle),
+                            "Adds a page under Music Services in the menu, named after your server: Emby or Jellyfin. There you add one or more servers, " +
                               "then browse your favourites, artists, albums and playlists, make Instant Mixes and play them on your WiiM devices or on this computer."));
                 }
                 return _embyCard;
@@ -160,7 +160,7 @@ sealed partial class WiimController
                     ColumnDefinitions = new ColumnDefinitions("Auto,*"),
                     Children = { new TextBlock { Text = title, FontSize = 18, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center }, line }
                 };
-                return new StackPanel { Spacing = 2, Margin = new Thickness(0, first ? 0 : 16, 0, -4), Children = { heading, Muted(detail) } };
+                return new StackPanel { Spacing = 2, Margin = new Thickness(0, first ? 0 : 16, 0, -4), Children = { Described(heading, detail) } };
             }
 
             private void AddWiimControlCards()
@@ -234,7 +234,7 @@ sealed partial class WiimController
                     }
                 }
                 if (rows.Count == 0) rows.Add(Muted("This device has no streaming services that can be switched on or off."));
-                else rows.Insert(0, Muted("Enable services available for the WiiM device to play."));
+                else rows.Insert(0, new About("Enable services available for the WiiM device to play."));
                 _body.Children.Add(Card("Streaming services", rows.ToArray()));
                 if (castTask.Result is bool cast)
                     _body.Children.Add(Card("Google Cast",
@@ -262,7 +262,7 @@ sealed partial class WiimController
                     if (Flag(key) is not { } on) return;
                     var row = SettingToggle(text, on, wanted => window._owner.SetStreamServiceConfigAsync(ip, source, key, wanted),
                         () => window._owner.GetStreamServiceFlagAsync(ip, source, key));
-                    ToolTip.SetTip(row, tip);
+                    Described(row, tip);
                     rows.Add(row);
                 }
                 switch (source)
@@ -310,7 +310,7 @@ sealed partial class WiimController
                     await Dialogs.MessageAsync(window, "The device didn't accept the change.", window._scale);
                 };
                 var row = LabeledRow("TIDAL quality", box);
-                ToolTip.SetTip(row, "The quality the WiiM plays TIDAL in. Hi-Res needs a TIDAL plan that includes it, and Automatic isn't available in every country.");
+                Described(row, "The quality the WiiM plays TIDAL in. Hi-Res needs a TIDAL plan that includes it, and Automatic isn't available in every country.");
                 return row;
             }
 

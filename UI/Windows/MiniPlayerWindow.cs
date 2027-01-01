@@ -658,7 +658,7 @@ sealed partial class WiimController
 
         private void ShowStatus(string target, DeviceStatus? status)
         {
-            if (status != null) status = _owner.WithOnlineArtwork(_owner.WithComputerPlayback(status));
+            if (status != null) status = _owner.WithOnlineArtwork(_owner.WithComputerPlayback(target, status));
             _artworkNotice.IsVisible = status != null && _owner.ArtworkLookupLimited(status);
             SetDeviceName(_owner.DeviceNameOf(Ip));
             _target = target;
@@ -689,7 +689,7 @@ sealed partial class WiimController
             _previous.IsVisible = _next.IsVisible = !radio && status.Transport;
             _playPause.IsVisible = status.Transport;
             ShowLoop(status.Loop);
-            bool seekable = (network || _owner.PlaysFromComputer(status.Mode)) && status.DurationMs > 0 && status.Transport;
+            bool seekable = (network || _owner.PlaysFromComputer(target, status.Mode)) && status.DurationMs > 0 && status.Transport;
             _positionRow.IsVisible = seekable;
             if (seekable)
             {

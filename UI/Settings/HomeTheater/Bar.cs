@@ -75,7 +75,7 @@ sealed partial class WiimController
                 var delays = surrounds.Count > 0 ? await window._owner.GetBarDelaysAsync(aligned) : [];
                 if (version != _version) return;
                 _status.Text = !state.Supported ? "Not reachable" : state.Members.Count == 0 ? "Not set up" : state.Active ? "On" : "Off";
-                SetRows(_body, BuildCards(barIp, barName, state, levelsTask.Result, delays, aligned));
+                SetRows(_body, BuildCards(barIp, barName, state, levelsTask.Result, delays));
             }
 
             private static bool SameUuid(string a, string b) => SameDeviceId(a, b);
@@ -83,8 +83,7 @@ sealed partial class WiimController
             private static List<HomeTheaterMember> Members(HomeTheaterState state, params int[] channels) =>
                 state.Members.Where(m => channels.Contains(m.Channel)).ToList();
 
-            private List<Control> BuildCards(string barIp, string barName, HomeTheaterState state, BarLevels levels, List<BarDelay> delays,
-                List<(string Ip, string Name)> speakers)
+            private List<Control> BuildCards(string barIp, string barName, HomeTheaterState state, BarLevels levels, List<BarDelay> delays)
             {
                 if (!state.Supported) return [Card(null, Muted("The WiiM Bar didn't report its home theater settings. Check that it's switched on and reachable."))];
                 var cards = new List<Control> { SpeakersCard(barIp, state) };
@@ -94,7 +93,6 @@ sealed partial class WiimController
                 if (heights && levels.Height is double height) cards.Add(HeightAudioCard(barIp, height));
                 if (surrounds && !state.Active) cards.Add(Card("Align your home theater", Muted("Enable Home Theater to use Surround Time Alignment.")));
                 else if (surrounds && delays.Count > 0) cards.Add(AlignCard(barIp, barName, state, delays));
-                if (state.Members.Count > 0 && state.Active) cards.Add(Card("Connection check", window.ConnectionCheckSection(barIp, speakers, bar: true)));
                 return cards;
             }
 
@@ -104,14 +102,14 @@ sealed partial class WiimController
                     (CanBeTheaterSpeaker(d) || state.Members.Any(m => SameUuid(m.Uuid, d.Uuid)))).ToList();
                 var rows = new List<Control>
                 {
-                    Muted("Use other WiiM devices as surround and height speakers for your WiiM Bar.")
+                    new About("Use other WiiM devices as surround and height speakers for your WiiM Bar.")
                 };
                 if (state.Members.Count > 0)
                 {
                     var toggle = new ToggleSwitch { IsChecked = state.Active };
                     toggle.IsCheckedChanged += async (_, _) => await SwitchAsync(barIp, toggle.IsChecked == true);
                     var row = ToggleRow("Enable Home Theater", toggle);
-                    ToolTip.SetTip(row, "Turn the surround and height speakers on or off without removing them");
+                    Described(row, "Turn the surround and height speakers on or off without removing them");
                     rows.Add(row);
                 }
                 if (others.Count == 0)
@@ -137,8 +135,11 @@ sealed partial class WiimController
                 var surroundRight = Picker(surroundBoth ?? Member(SurroundRightChannel));
                 var heightLeft = Picker(heightBoth ?? Member(HeightLeftChannel));
                 var heightRight = Picker(heightBoth ?? Member(HeightRightChannel));
-                const string SurroundTip = "Pick the same device for left and right to let one device play both surround channels. A WiiM Sound plays one side only.";
-                const string HeightTip = "Speakers above you, in front of you or behind you. Pick the same device for left and right to let one device play both height channels.";
+                var playsBoth = PlaysBothSides(others);
+                LinkSpeakerSides(surroundLeft, surroundRight, playsBoth);
+                LinkSpeakerSides(heightLeft, heightRight, playsBoth);
+                const string SurroundTip = "An amp or streamer plays both surround channels, so picking it on one side fills in the other. A WiiM Sound plays one side only.";
+                const string HeightTip = "Speakers above you, in front of you or behind you. An amp or streamer plays both height channels, so picking it on one side fills in the other.";
                 foreach (var (label, box, tip) in new[]
                          {
                              ("Surround left", surroundLeft, SurroundTip), ("Surround right", surroundRight, SurroundTip),
@@ -146,7 +147,7 @@ sealed partial class WiimController
                          })
                 {
                     var row = LabeledRow(label, box);
-                    ToolTip.SetTip(row, tip);
+                    Described(row, tip);
                     rows.Add(row);
                 }
 
@@ -162,7 +163,7 @@ sealed partial class WiimController
                         await ChangeConnectionAsync(barIp, wanted);
                     };
                     var connectionRow = LabeledRow("Surround connection", connection);
-                    ToolTip.SetTip(connectionRow, "Directly to WiiM Bar: the surround speakers connect to the Bar's own Wi-Fi instead of your router, which can make " +
+                    Described(connectionRow, "Directly to WiiM Bar: the surround speakers connect to the Bar's own Wi-Fi instead of your router, which can make " +
                                                   "surround playback more reliable. Through your router: they stay on your home network. Needs the Bar's beta firmware. " +
                                                   "If the surround audio cuts out, try the other choice.");
                     rows.Add(connectionRow);
@@ -171,15 +172,15 @@ sealed partial class WiimController
                 var apply = Pill("Apply", accent: true);
                 apply.Click += async (_, _) =>
                 {
-                    string Uuid(ComboBox box) => (box.SelectedItem as ComboBoxItem)?.Tag as string ?? string.Empty;
                     HomeTheaterDevice? Device(string uuid) => others.FirstOrDefault(d => d.Uuid == uuid);
                     var members = new List<(HomeTheaterDevice, int)>();
-                    foreach (var (left, right, kind, leftChannel, rightChannel, bothChannel) in new[]
+                    foreach (var (pickedLeft, pickedRight, kind, leftChannel, rightChannel, bothChannel) in new[]
                              {
-                                 (Uuid(surroundLeft), Uuid(surroundRight), "surround", SurroundLeftChannel, SurroundRightChannel, SurroundBothChannel),
-                                 (Uuid(heightLeft), Uuid(heightRight), "height", HeightLeftChannel, HeightRightChannel, HeightBothChannel)
+                                 (PickedDevice(surroundLeft), PickedDevice(surroundRight), "surround", SurroundLeftChannel, SurroundRightChannel, SurroundBothChannel),
+                                 (PickedDevice(heightLeft), PickedDevice(heightRight), "height", HeightLeftChannel, HeightRightChannel, HeightBothChannel)
                              })
                     {
+                        var (left, right) = CompleteSpeakerSides(pickedLeft, pickedRight, playsBoth);
                         if (left.Length > 0 && left == right)
                         {
                             if (Device(left) is { } single && IsSingleSpeaker(single.Project))
@@ -214,7 +215,7 @@ sealed partial class WiimController
                     buttons.Children.Insert(0, remove);
                 }
                 rows.Add(buttons);
-                rows.Add(Muted("Applying takes a few seconds. The surround and height devices stop what they're playing and follow the WiiM Bar."));
+                buttons.Children.Insert(0, new InfoIcon("Applying takes a few seconds. The surround and height devices stop what they're playing and follow the WiiM Bar."));
                 return Card("Speakers", [.. rows]);
             }
 
@@ -234,21 +235,21 @@ sealed partial class WiimController
 
             private Border SurroundAudioCard(string barIp, BarLevels levels)
             {
-                var rows = new List<Control> { Muted("How loud the surround speakers play compared with the WiiM Bar.") };
+                var rows = new List<Control> { new About("How loud the surround speakers play compared with the WiiM Bar.") };
                 if (levels.SurroundTv is double tv) rows.Add(LevelRow("TV", tv, db => window._owner.SetSurroundLevelAsync(barIp, TvProfile, db)));
                 if (levels.SurroundMusic is double music) rows.Add(LevelRow("Music", music, db => window._owner.SetSurroundLevelAsync(barIp, MusicProfile, db)));
                 return Card("Surround audio", [.. rows]);
             }
 
             private Border HeightAudioCard(string barIp, double height) =>
-                Card("Height audio", Muted("How loud the height speakers play compared with the WiiM Bar."),
+                Card("Height audio", new About("How loud the height speakers play compared with the WiiM Bar."),
                     LevelRow("Height level", height, db => window._owner.SetHeightLevelAsync(barIp, db)));
 
             private Border AlignCard(string barIp, string barName, HomeTheaterState state, List<BarDelay> delays)
             {
                 var rows = new List<Control>
                 {
-                    Muted("Aligns your WiiM Bar and surrounds. Delay the speakers that are closer to you, so the sound from all of them reaches you at the same time.")
+                    new About("Aligns your WiiM Bar and surrounds. Delay the speakers that are closer to you, so the sound from all of them reaches you at the same time.")
                 };
                 foreach (var delay in delays)
                 {

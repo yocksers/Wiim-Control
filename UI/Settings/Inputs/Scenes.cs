@@ -18,7 +18,7 @@ sealed partial class WiimController
             {
                 var rows = new List<Control>
                 {
-                    Muted("A scene applies a group, a volume and a subwoofer setting when you switch to an input.")
+                    new About("A scene applies a group, a volume and a subwoofer setting when you switch to an input.")
                 };
                 foreach (var input in inputs)
                 {
@@ -92,8 +92,8 @@ sealed partial class WiimController
                     Text = set ? routine!["name"]?.ToString() ?? string.Empty : string.Empty
                 };
                 var content = new StackPanel { Width = 480, Spacing = 2 };
-                content.Children.Add(new TextBlock { Text = $"Input scene for {inputName}", Classes = { "heading" }, Margin = new Thickness(0, 0, 0, 4) });
-                content.Children.Add(Muted($"Applied automatically when {scenes.DeviceName} switches to {inputName}."));
+                content.Children.Add(WithInfo(new TextBlock { Text = $"Input scene for {inputName}", Classes = { "heading" }, Margin = new Thickness(0, 0, 0, 4) },
+                    $"Applied automatically when {scenes.DeviceName} switches to {inputName}."));
                 content.Children.Add(LabeledRow("Name", nameBox));
 
                 ToggleSwitch? enabled = null;

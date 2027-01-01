@@ -98,12 +98,12 @@ sealed partial class WiimController : IDisposable
         if (OperatingSystem.IsWindows())
         {
             MigrateEnabledOutputs();
-            try { _outputMonitor = new OutputDeviceMonitor(_disabledOutputIds); }
+            try { _outputMonitor = new OutputDeviceMonitor(DisabledOutputsOf(_deviceIp)); }
             catch (Exception) { _outputMonitor = null; }
         }
         else
         {
-            _outputMonitor = new SystemOutputMonitor(_disabledOutputIds);
+            _outputMonitor = new SystemOutputMonitor(DisabledOutputsOf(_deviceIp));
             _outputMonitor.DefaultDeviceChanged += () => Dispatcher.UIThread.Post(() =>
             {
                 OnDefaultOutputChanged();

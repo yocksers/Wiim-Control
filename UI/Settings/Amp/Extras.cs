@@ -98,7 +98,7 @@ sealed partial class WiimController
                     choices.AddRange(AutoUpdatePauseMonths.Select(m => (m, $"Paused for {m} months")));
                     if (!choices.Any(c => c.Value == auto.Months)) choices.Add((auto.Months, auto.Months < 0 ? "Off" : $"Paused for {auto.Months} months"));
                     var autoRow = AmpChoice("Automatic updates", choices, auto.Months, months => window._owner.SetAutoUpdateAsync(ip, months));
-                    ToolTip.SetTip(autoRow, "Whether the device installs firmware updates by itself, or pauses them for a while");
+                    Described(autoRow, "Whether the device installs firmware updates by itself, or pauses them for a while");
                     rows.Add(autoRow);
                     if (auto.Months > 0 && auto.PausedUntil is { } until)
                         rows.Add(Muted($"Automatic updates are paused until {until:d}. No periodic updates are installed before then."));
@@ -189,7 +189,7 @@ sealed partial class WiimController
                     if (value == 0 && config.Manual) await SwitchToAutomaticIpAsync(ip, net.Wired);
                 });
                 var modeRow = LabeledRow("IP settings", mode);
-                ToolTip.SetTip(modeRow, "Automatic lets the router give the device its address. Manual gives it a fixed address you choose.");
+                Described(modeRow, "Automatic lets the router give the device its address. Manual gives it a fixed address you choose.");
                 save.Click += async (_, _) =>
                 {
                     string address = addressBox.Text?.Trim() ?? string.Empty, mask = maskBox.Text?.Trim() ?? string.Empty;
@@ -257,7 +257,7 @@ sealed partial class WiimController
                     if (value == 0 && !automatic) await ChangeAmpAsync(() => window._owner.SetAutomaticDnsAsync(ip));
                 });
                 var modeRow = LabeledRow("DNS", mode);
-                ToolTip.SetTip(modeRow, "Automatic lets the device pick the DNS server itself. Manual uses the DNS server you choose.");
+                Described(modeRow, "Automatic lets the device pick the DNS server itself. Manual uses the DNS server you choose.");
                 return [modeRow, manualRows];
             }
 
@@ -315,7 +315,7 @@ sealed partial class WiimController
                     if (net.Noise is int noise)
                     {
                         var noiseRow = LabeledRow("Wi-Fi noise", Info($"{noise} dBm"));
-                        ToolTip.SetTip(noiseRow, "The background radio noise the device hears. Lower (more negative) is better.");
+                        Described(noiseRow, "The background radio noise the device hears. Lower (more negative) is better.");
                         rows.Add(noiseRow);
                     }
                     if (net.Frequency is int freq)
@@ -356,7 +356,7 @@ sealed partial class WiimController
                         Orientation = Orientation.Horizontal, Spacing = 8, Children = { box, save }
                     }));
                 }
-                rows.Add(Muted("Changing these can make the device reconnect to the network for a moment."));
+                rows.Add(new About("Changing these can make the device reconnect to the network for a moment."));
                 return Card("Network", rows.ToArray());
             }
 
@@ -373,7 +373,7 @@ sealed partial class WiimController
             {
                 var rows = new List<Control>
                 {
-                    Muted("An alarm starts playing a web address, such as an internet radio stream, every day at the chosen time. " +
+                    new About("An alarm starts playing a web address, such as an internet radio stream, every day at the chosen time. " +
                           "Alarms made in the WiiM Home app are shown here too.")
                 };
                 foreach (var alarm in alarms) rows.Add(BuildAlarmRow(ip, alarm));

@@ -179,7 +179,7 @@ sealed partial class WiimController
             try
             {
                 int mode = _statuses.TryGetValue(ip, out var status) ? status.Mode : -1;
-                if (status != null && _owner.ComputerAppShownOn(status) is { } app)
+                if (status != null && _owner.ComputerAppShownOn(ip, status) is { } app)
                 {
                     await RefreshComputerQueueAsync(ip, status, app, force || trackChanged);
                     return;
@@ -247,7 +247,7 @@ sealed partial class WiimController
             string why = ComputerQueueReason(name);
             if (name == "Spotify" || (name == WebBrowserApp && _owner.SpotifyLinked))
             {
-                await RefreshSpotifyQueueAsync(ip, _owner.WithComputerPlayback(status), now, name == WebBrowserApp ? why : null);
+                await RefreshSpotifyQueueAsync(ip, _owner.WithComputerPlayback(ip, status), now, name == WebBrowserApp ? why : null);
                 return;
             }
             _npQueueIp = ip;

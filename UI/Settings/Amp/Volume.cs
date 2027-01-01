@@ -81,7 +81,7 @@ sealed partial class WiimController
                     await RefreshAmpVolumeAsync();
                 };
                 _dynamicBassHost.Children.Add(Card("Dynamic Bass", LabeledRow("Bass boost", row),
-                    Muted("Extra bass from the device's own speakers. RoomFit switches it off while it measures and turns it back on afterwards.")));
+                    new About("Extra bass from the device's own speakers. RoomFit switches it off while it measures and turns it back on afterwards.")));
             }
 
             private List<Control> AmpVolumeRows(string ip, AmpSettings s)
@@ -98,7 +98,7 @@ sealed partial class WiimController
                     var slider = AmpSlider(1, 10, Math.Clamp(buttonStep, 1, 10), v => v.ToString(), false, out var row);
                     slider.ValueCommitted += async (_, _) => await ChangeAmpVolumeAsync(() => window._owner.SetButtonVolumeStepAsync(ip, slider.Value));
                     var label = LabeledRow("Volume step for the knob and buttons", row);
-                    ToolTip.SetTip(label, "How much the volume changes per click of the device's own volume knob or buttons");
+                    Described(label, "How much the volume changes per click of the device's own volume knob or buttons");
                     rows.Add(label);
                 }
                 if (s.AutoHeadroom is bool autoHeadroom)
@@ -106,7 +106,7 @@ sealed partial class WiimController
                     var toggle = new ToggleSwitch { IsChecked = autoHeadroom };
                     toggle.IsCheckedChanged += async (_, _) => await ChangeAmpVolumeAsync(() => window._owner.SetAutoHeadroomAsync(ip, toggle.IsChecked == true));
                     var row = ToggleRow("Auto headroom", toggle);
-                    ToolTip.SetTip(row, "Lowers the output level automatically, based on the volume, EQ and RoomFit, to prevent clipping");
+                    Described(row, "Lowers the output level automatically, based on the volume, EQ and RoomFit, to prevent clipping");
                     rows.Add(row);
                     if (s.HeadroomGain is double gain)
                         rows.Add(LabeledRow("Headroom adjustment", Info(gain.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " dB")));
@@ -116,7 +116,7 @@ sealed partial class WiimController
                     var toggle = new ToggleSwitch { IsChecked = loudness };
                     toggle.IsCheckedChanged += async (_, _) => await ChangeAmpVolumeAsync(() => window._owner.SetLoudnessAsync(ip, toggle.IsChecked == true));
                     var row = ToggleRow("Loudness", toggle);
-                    ToolTip.SetTip(row, "Adds bass and treble at low volume, so music still sounds full when it plays quietly");
+                    Described(row, "Adds bass and treble at low volume, so music still sounds full when it plays quietly");
                     rows.Add(row);
                 }
                 if (s.Channel is int channel)
@@ -128,7 +128,7 @@ sealed partial class WiimController
                     var channels = SegmentSwitch(choices, choices.Any(c => c.Item1 == channel) ? channel : ChannelStereo, FieldWidth,
                         chosen => ChangeAmpVolumeAsync(() => window._owner.SetChannelModeAsync(ip, chosen, mono)));
                     var row = LabeledRow("Audio channel", channels);
-                    ToolTip.SetTip(row, "Which channel the device plays when it plays on its own. In a group, use the LR button on the Devices page.");
+                    Described(row, "Which channel the device plays when it plays on its own. In a group, use the LR button on the Devices page.");
                     rows.Add(row);
                 }
                 if (s.Balance is double balance)
@@ -143,7 +143,7 @@ sealed partial class WiimController
                     var toggle = new ToggleSwitch { IsChecked = fade };
                     toggle.IsCheckedChanged += async (_, _) => await ChangeAmpVolumeAsync(() => window._owner.SetFadeAsync(ip, toggle.IsChecked == true));
                     var row = ToggleRow("Fade-in & fade-out effects", toggle);
-                    ToolTip.SetTip(row, "Smooth transitions between tracks, without clicks and pops.");
+                    Described(row, "Smooth transitions between tracks, without clicks and pops.");
                     rows.Add(row);
                 }
                 if (s.VirtualX is bool virtualX)
@@ -151,7 +151,7 @@ sealed partial class WiimController
                     var toggle = new ToggleSwitch { IsChecked = virtualX };
                     toggle.IsCheckedChanged += async (_, _) => await ChangeAmpVolumeAsync(() => window._owner.SetVirtualXAsync(ip, toggle.IsChecked == true));
                     var row = ToggleRow("DTS Virtual:X", toggle);
-                    ToolTip.SetTip(row, "Enhances virtual surround sound for a more immersive experience.");
+                    Described(row, "Enhances virtual surround sound for a more immersive experience.");
                     rows.Add(row);
                 }
                 return rows;
@@ -178,7 +178,7 @@ sealed partial class WiimController
                     await ChangeAmpVolumeAsync(() => window._owner.SetFixedVolumeAsync(ip, wanted));
                 };
                 var row = ToggleRow("Fixed volume output", toggle);
-                ToolTip.SetTip(row, "Keeps the device at volume 100 so an external amplifier, active speakers or a DAC controls the volume");
+                Described(row, "Keeps the device at volume 100 so an external amplifier, active speakers or a DAC controls the volume");
                 return row;
             }
 

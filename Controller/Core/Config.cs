@@ -137,6 +137,7 @@ sealed partial class WiimController
             _disabledOutputIds = IdSet(value);
             _legacyEnabledOutputIds = null;
         }),
+        Text("computerLinks", SerializeComputerLinks, ParseComputerLinks),
         Flag("onlineArtwork", () => _onlineArtwork, value => _onlineArtwork = value),
         Flag("artistPhotoFallback", () => _artistPhotoFallback, value => _artistPhotoFallback = value, onUnlessFalse: true),
         Flag("spotify", () => _spotifyEnabled, value => _spotifyEnabled = value),

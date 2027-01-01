@@ -161,15 +161,15 @@ sealed partial class WiimController
     private static int ExpectedPosition(ComputerTrack track, DateTime at) =>
         track.PositionMs + (track.Playing ? (int)Math.Max(0, (at - track.PositionAt).TotalMilliseconds) : 0);
 
-    private bool ShowsComputerPlayback(int mode) => _computerTrack != null && InputFromComputer(mode);
+    private bool ShowsComputerPlayback(string ip, int mode) => _computerTrack != null && InputFromComputer(ip, mode);
 
     private bool ControlsComputerPlayback(string ip) =>
         _computerTrack is { } track && (_pcAudioIp == ip && IsStreamed(track) ||
-            _lastInputs.TryGetValue(ip, out var input) && SoundReachesInput(input, _computerWired, OutputControlsWiim) && (input != "bluetooth" || IsBluetoothFromThisComputer(ip)));
+            _lastInputs.TryGetValue(ip, out var input) && SoundReachesInput(input, IsComputerWired(ip), OutputReaches(ip)) && (input != "bluetooth" || IsBluetoothFromThisComputer(ip)));
 
-    internal bool PlaysFromComputer(int mode) => ShowsComputerPlayback(mode);
+    internal bool PlaysFromComputer(string ip, int mode) => ShowsComputerPlayback(ip, mode);
 
-    internal bool InputFromComputer(int mode) => SoundReachesInput(InputOfMode(mode), _computerWired, OutputControlsWiim);
+    internal bool InputFromComputer(string ip, int mode) => SoundReachesInput(InputOfMode(mode), IsComputerWired(ip), OutputReaches(ip));
 
     internal string? ComputerSoundSource => _computerDefaultOutput;
 
@@ -220,24 +220,24 @@ sealed partial class WiimController
         return ok;
     }
 
-    private ComputerTrack? ComputerTrackShownOn(DeviceStatus status)
+    private ComputerTrack? ComputerTrackShownOn(string ip, DeviceStatus status)
     {
-        if (!(status.StreamFromComputer || ShowsComputerPlayback(status.Mode)) || _computerTrack is not { } track) return null;
+        if (!(status.StreamFromComputer || ShowsComputerPlayback(ip, status.Mode)) || _computerTrack is not { } track) return null;
         if (status.StreamFromComputer && !IsStreamed(track)) return null;
         if (InputOfMode(status.Mode) == "bluetooth" && !ThisComputer.Names.Contains(status.BluetoothName, StringComparer.OrdinalIgnoreCase)) return null;
         return track;
     }
 
-    internal string? ComputerAppShownOn(DeviceStatus status)
+    internal string? ComputerAppShownOn(string ip, DeviceStatus status)
     {
-        if (ComputerTrackShownOn(status) is not { } track) return null;
+        if (ComputerTrackShownOn(ip, status) is not { } track) return null;
         string app = track.Key.Split('\n')[0];
         return app == LocalIp ? null : app;
     }
 
-    internal DeviceStatus WithComputerPlayback(DeviceStatus status)
+    internal DeviceStatus WithComputerPlayback(string ip, DeviceStatus status)
     {
-        if (ComputerTrackShownOn(status) is not { } track) return status;
+        if (ComputerTrackShownOn(ip, status) is not { } track) return status;
         return status with
         {
             PlayState = track.Playing ? "play" : "pause", Title = track.Title, Artist = track.Artist, Album = track.Album,

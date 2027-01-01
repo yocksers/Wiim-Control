@@ -25,9 +25,6 @@ sealed partial class WiimController
                 Classes = { "accent" }, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0), IsVisible = false
             };
             private HotkeyAction? _recording;
-            private readonly StackPanel _outputList = new();
-            private readonly StackPanel _outputBody = new();
-            private readonly ToggleSwitch _wired = new();
             private readonly ToggleSwitch _chkVolumeKeys = new();
             private readonly ToggleSwitch _chkForwardMedia = new();
 
@@ -49,51 +46,15 @@ sealed partial class WiimController
                 RebuildHotkeys();
                 _chkVolumeKeys.IsChecked = window._owner._volumeKeys;
                 _chkForwardMedia.IsChecked = window._owner._forwardMediaKeys;
-                _wired.IsChecked = window._owner.ComputerWired;
-                RefreshOutputList();
             }
 
             public Control Build()
             {
                 var cards = new StackPanel();
                 cards.Children.Add(BuildVolumeKeysCard());
-                cards.Children.Add(BuildOutputCard());
                 cards.Children.Add(BuildVolumeOverlayCard());
                 cards.Children.Add(BuildShortcutsCard());
-                var refresh = Pill("Refresh");
-                ToolTip.SetTip(refresh, "Reads the list of output devices again, for example after plugging in headphones or a USB sound card");
-                refresh.Click += async (_, _) => await RefreshOutputsAsync();
-                var page = window.Page("Media keys", null, [refresh], cards);
-                page.PropertyChanged += async (_, e) =>
-                {
-                    if (e.Property != IsVisibleProperty || !page.IsVisible) return;
-                    await RefreshOutputsAsync();
-                };
-                return page;
-            }
-
-            private Border BuildOutputCard()
-            {
-                var btnClear = Pill("Allow all outputs");
-                btnClear.Margin = new Thickness(0, 8, 0, 0);
-                btnClear.HorizontalAlignment = HorizontalAlignment.Left;
-                btnClear.Click += (_, _) => { window._owner.ClearOutputDevices(); window.LoadFromOwner(); };
-                _outputBody.Children.Add(Muted(OperatingSystem.IsWindows()
-                    ? "While this computer plays through one of these outputs, Wiim Control controls the WiiM: the " +
-                      "keyboard's volume keys change the WiiM's volume, and a WiiM on a cable input (optical, line in, " +
-                      "HDMI, USB…) shows and controls what this computer plays, with artwork, VU meters and visualizers."
-                    : "Turn on the outputs that are connected to your WiiM. While this computer plays through one of them, a WiiM on a cable " +
-                      "input (optical, line in, HDMI, USB…) shows and controls what this computer plays, with artwork, VU meters and visualizers."));
-                if (OperatingSystem.IsLinux())
-                    _outputBody.Children.Add(Muted("With the desktop's global shortcuts turned on, the volume and media keys control the WiiM while one of " +
-                                                   "these outputs is used, and this computer when another one is."));
-                _outputBody.Children.Add(_outputList);
-                _wired.IsCheckedChanged += (_, _) => { if (!window._loading) window._owner.ComputerWired = _wired.IsChecked == true; };
-                var wiredRow = ToggleRow("This computer is connected to the WiiM with a cable", _wired);
-                ToolTip.SetTip(wiredRow, "Turn this off if it isn't. A WiiM on a cable input then never shows what this computer plays.");
-                _outputBody.Children.Insert(0, wiredRow);
-                _outputBody.Children.Add(btnClear);
-                return Card("Output devices", _outputBody);
+                return window.Page("Media keys", null, [], cards);
             }
 
             private Control[] BuildKeyToggles()
@@ -105,7 +66,8 @@ sealed partial class WiimController
                     window._owner.SetVolumeKeys(_chkVolumeKeys.IsChecked == true);
                 };
                 var volumeKeysRow = ToggleRow("Volume keys control the WiiM device", _chkVolumeKeys);
-                ToolTip.SetTip(volumeKeysRow, "When this is off, the keyboard's volume and mute keys change this computer's volume as usual. " +
+                Described(volumeKeysRow, "Allow keyboard volume keys to control connected Wiim products directly on the Wiim.");
+                Described(volumeKeysRow, "When this is off, the keyboard's volume and mute keys change this computer's volume as usual. " +
                                               "Hotkeys you set below keep working.");
                 _chkForwardMedia.IsCheckedChanged += (_, _) =>
                 {
@@ -115,31 +77,8 @@ sealed partial class WiimController
                 return
                 [
                     volumeKeysRow,
-                    Muted("Allow keyboard volume keys to control connected Wiim products directly on the Wiim."),
                     ToggleRow("Forward media keys (play/pause/next/prev) to Wiim", _chkForwardMedia)
                 ];
-            }
-
-            private async Task RefreshOutputsAsync()
-            {
-                RefreshOutputList();
-                if (OperatingSystem.IsWindows()) return;
-                await window._owner.RefreshOutputDevicesAsync();
-                RefreshOutputList();
-            }
-
-            private void RefreshOutputList()
-            {
-                var toggles = new List<Control>();
-                foreach (var (id, name) in window._owner.ActiveOutputDevices())
-                {
-                    var toggle = new ToggleSwitch { IsChecked = window._owner.IsOutputEnabled(id) };
-                    string deviceId = id;
-                    toggle.IsCheckedChanged += (_, _) => { if (!window._loading) window._owner.SetOutputDeviceEnabled(deviceId, toggle.IsChecked == true); };
-                    toggles.Add(ToggleRow(name, toggle));
-                }
-                if (toggles.Count == 0) toggles.Add(Muted("No playback devices found"));
-                SetRows(_outputList, toggles);
             }
 
             private Border BuildVolumeKeysCard()
@@ -189,7 +128,7 @@ sealed partial class WiimController
                     if (_recording != null) _ = window._owner.ApplyHotkeysAsync();
                 };
                 return Card("Shortcuts",
-                    Muted($"Click a shortcut and press a key with Ctrl, Alt, Shift or {Hotkey.MetaName}, or an F-key on its own (Esc cancels). " +
+                    new About($"Click a shortcut and press a key with Ctrl, Alt, Shift or {Hotkey.MetaName}, or an F-key on its own (Esc cancels). " +
                           "They work in every program, also when this window is closed."),
                     _lblHotkeyNote, _hotkeyList);
             }

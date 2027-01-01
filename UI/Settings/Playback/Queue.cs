@@ -134,24 +134,33 @@ sealed partial class WiimController
                 string source = view.Kind is QueueKind.Lyrion or QueueKind.Roon ? $" · {view.Name}" : string.Empty;
                 _status.Text = (count == 1 ? "1 track" : $"{count} tracks") + source;
 
+                string? help = view.Kind == QueueKind.Roon
+                    ? "Click a track to play it. Roon doesn't let other apps reorder or remove tracks, so change the queue in Roon."
+                    : "Click a track to play it. Use the arrows to change the order, or ✕ to remove a track.";
+                Control Title(string text)
+                {
+                    var title = Section(text);
+                    if (help == null) return title;
+                    var described = WithInfo(title, help);
+                    help = null;
+                    return described;
+                }
+
                 if (view.Current > 0)
                 {
-                    _rows.Children.Add(Section("Played"));
+                    _rows.Children.Add(Title("Played"));
                     for (int i = 0; i < view.Current && i < count; i++) _rows.Children.Add(Row(view, i));
                 }
                 if (view.Current >= 0 && view.Current < count)
                 {
-                    _rows.Children.Add(Section("Now playing"));
+                    _rows.Children.Add(Title("Now playing"));
                     _rows.Children.Add(Row(view, view.Current));
                 }
                 if (view.Current < count - 1)
                 {
-                    _rows.Children.Add(Section("Up next"));
+                    _rows.Children.Add(Title("Up next"));
                     for (int i = Math.Max(0, view.Current + 1); i < count; i++) _rows.Children.Add(Row(view, i));
                 }
-                _rows.Children.Add(Muted(view.Kind == QueueKind.Roon
-                    ? "Click a track to play it. Roon doesn't let other apps reorder or remove tracks, so change the queue in Roon."
-                    : "Click a track to play it. Use the arrows to change the order, or ✕ to remove a track."));
                 if (resetScroll && _rows.FindAncestorOfType<ScrollViewer>() is { } scroll) scroll.Offset = default;
             }
 

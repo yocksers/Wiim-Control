@@ -187,11 +187,11 @@ sealed partial class WiimController
                 }
 
                 var bypass = SubToggle("Subwoofer bypass mode", sub.Bypass, on => window._owner.SetSubwooferAsync(ip, "sub_filter", on ? 0 : 1));
-                ToolTip.SetTip(bypass, "Sends the sound to the subwoofer without the crossover, so it gets the full frequency range");
+                Described(bypass, "Sends the sound to the subwoofer without the crossover, so it gets the full frequency range");
                 rows.Add(bypass);
 
                 var mainBass = SubToggle("Main speakers output bass", !sub.MainHighPass, on => window._owner.SetSubwooferAsync(ip, "main_filter", on ? 0 : 1));
-                ToolTip.SetTip(mainBass, "Lets the main speakers also play bass while the subwoofer is active");
+                Described(mainBass, "Lets the main speakers also play bass while the subwoofer is active");
                 rows.Add(mainBass);
                 return Card("Subwoofer", rows.ToArray());
             }
@@ -200,9 +200,9 @@ sealed partial class WiimController
             {
                 var rows = new List<Control>
                 {
-                    Muted(subwooferActive
-                        ? "A subwoofer is connected, so the subwoofer crossover filters the bass for the main speakers instead."
-                        : "Stops the amplifier sending the deepest bass to the main speakers, which they can't play anyway. They play cleaner and " +
+                    subwooferActive
+                        ? Muted("A subwoofer is connected, so the subwoofer crossover filters the bass for the main speakers instead.")
+                        : new About("Stops the amplifier sending the deepest bass to the main speakers, which they can't play anyway. They play cleaner and " +
                           "stay better controlled when the music gets loud.")
                 };
                 var toggle = SubToggle("High-pass filter", filter.Enabled, on => window._owner.SetHighPassEnabledAsync(ip, on));
@@ -226,7 +226,7 @@ sealed partial class WiimController
                     if (hz != Custom && hz != filter.Frequency) await ChangeSubAsync(() => window._owner.SetHighPassFrequencyAsync(ip, hz));
                 };
                 var frequencyRow = LabeledRow("Cut-off frequency", frequency);
-                ToolTip.SetTip(frequencyRow, "Sound below this frequency is filtered out of the main speakers");
+                Described(frequencyRow, "Sound below this frequency is filtered out of the main speakers");
                 var frequencyRows = new StackPanel { Children = { frequencyRow, customRow } };
                 frequencyRows.IsEnabled = filter.Enabled && !subwooferActive;
                 frequencyRows.Opacity = frequencyRows.IsEnabled ? 1 : 0.45;

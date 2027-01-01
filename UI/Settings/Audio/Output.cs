@@ -36,17 +36,12 @@ sealed partial class WiimController
                     await ChangeOutputAsync(() => window._owner.SetOutputLevelAsync(ip, level, choice.Index));
                 };
                 var row = LabeledRow(name, combo);
-                ToolTip.SetTip(row, level.Mode == HeadphoneOutputMode
+                Described(row, level.Mode == HeadphoneOutputMode
                     ? "How strong the signal from the headphone output is. Choose a lower level for sensitive headphones."
                     : "How strong the signal from the line out is. Match it to the input of your amplifier or active speakers: 2 Vrms is the " +
                       "usual full line level, lower levels suit inputs that distort or are too loud.");
                 if (level.Mode == HeadphoneOutputMode) return row;
-                var note = new TextBlock
-                {
-                    Text = "If you hear some noise and distortion from your audio system, please select a lower level to resolve it.",
-                    Classes = { "muted", "small" }, TextWrapping = Avalonia.Media.TextWrapping.Wrap
-                };
-                return new StackPanel { Spacing = 4, Children = { row, note } };
+                return Described(row, "If you hear some noise and distortion from your audio system, please select a lower level to resolve it.");
             }
 
             private Border? BuildOutputSettingsCard(string ip, OutputState state)
@@ -72,14 +67,14 @@ sealed partial class WiimController
                     rate.SelectionChanged += async (_, _) => await Apply();
                     depth.SelectionChanged += async (_, _) => await Apply();
                     var usbRow = LabeledRow("USB output resolution", new StackPanel { Orientation = Orientation.Horizontal, Spacing = FieldGap, Children = { rate, depth } });
-                    ToolTip.SetTip(usbRow, "The highest sample rate and bit depth sent to the USB DAC. The choices are what the DAC reports it supports.");
+                    Described(usbRow, "The highest sample rate and bit depth sent to the USB DAC. The choices are what the DAC reports it supports.");
                     rows.Add(usbRow);
                 }
 
                 if (state.LineOut is { } lineOut)
                 {
                     var simultaneous = OutputToggle("Simultaneous line out", lineOut.Enabled, on => window._owner.SetSimultaneousLineOutAsync(ip, lineOut.Mode, on));
-                    ToolTip.SetTip(simultaneous, "Also plays the sound on the line out. The audio format then stays fixed to match the digital output.");
+                    Described(simultaneous, "Also plays the sound on the line out. The audio format then stays fixed to match the digital output.");
                     rows.Add(simultaneous);
                 }
                 if (state.SwitchDelay is int switchDelay)
@@ -87,7 +82,7 @@ sealed partial class WiimController
                     var slider = AmpSlider(0, Math.Max(1000, switchDelay), switchDelay, v => $"{v} ms", false, out var sliderRow);
                     slider.ValueCommitted += async (_, _) => await ChangeOutputAsync(() => window._owner.SetSwitchDelayAsync(ip, slider.Value));
                     var delayRow = LabeledRow("Sample rate switch latency", sliderRow);
-                    ToolTip.SetTip(delayRow, "A short pause when the sample rate changes, which prevents a pop on some DACs");
+                    Described(delayRow, "A short pause when the sample rate changes, which prevents a pop on some DACs");
                     rows.Add(delayRow);
                 }
 
@@ -96,7 +91,7 @@ sealed partial class WiimController
                     var profile = new FitComboBox();
                     foreach (var p in CastProfiles) profile.Items.Add(ComboItem(p, p.Name));
                     profile.SelectedIndex = Array.FindIndex(CastProfiles, p => p.Key == state.CastProfileKey);
-                    ToolTip.SetTip(profile, "The format the sound is sent to the DLNA speaker in. It's used the next time casting starts.");
+                    Described(profile, "The format the sound is sent to the DLNA speaker in. It's used the next time casting starts.");
                     profile.SelectionChanged += async (_, _) =>
                     {
                         if ((profile.SelectedItem as ComboBoxItem)?.Tag is CastProfile chosen && chosen.Key != state.CastProfileKey)
@@ -106,7 +101,7 @@ sealed partial class WiimController
                     var latency = new FitComboBox();
                     foreach (var (ms, name) in CastLatencies) latency.Items.Add(ComboItem(ms, name));
                     latency.SelectedIndex = Array.FindIndex(CastLatencies, l => l.Milliseconds == state.CastLatency);
-                    ToolTip.SetTip(latency, "Higher latency gives fewer interruptions, but the sound starts later");
+                    Described(latency, "Higher latency gives fewer interruptions, but the sound starts later");
                     latency.SelectionChanged += async (_, _) =>
                     {
                         if ((latency.SelectedItem as ComboBoxItem)?.Tag is int ms && ms != state.CastLatency)

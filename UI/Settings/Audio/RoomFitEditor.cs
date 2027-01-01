@@ -63,8 +63,7 @@ sealed partial class WiimController
                 var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _btnRfUndo, _btnRfSaveAs, _btnRfSave } };
                 Grid.SetColumn(buttons, 1);
                 heading.Children.Add(buttons);
-                content.Children.Add(heading);
-                content.Children.Add(Muted("Scroll over a graph to zoom in, hold Shift while scrolling to move along, and double-click it to see the whole range."));
+                content.Children.Add(Described(heading, "Scroll over a graph to zoom in, hold Shift while scrolling to move along, and double-click it to see the whole range."));
                 foreach (var (channel, label, _) in channels)
                 {
                     if (label.Length > 0)

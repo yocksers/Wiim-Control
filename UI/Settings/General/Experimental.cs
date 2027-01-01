@@ -38,7 +38,7 @@ sealed partial class WiimController
                 return Card("Dynamic-EQ timing",
                     LabeledRow("Wait after turning up", upRow),
                     LabeledRow("Wait after turning down", downRow),
-                    Muted("Dynamic-EQ waits until the volume has been still this long before it changes the PEQ."));
+                    new About("Dynamic-EQ waits until the volume has been still this long before it changes the PEQ."));
             }
 
             private Grid TextChoice(string text, List<string> values, string? current, Func<string, string> name, Func<string, Task<bool>> apply)
@@ -105,7 +105,7 @@ sealed partial class WiimController
                 if (x.HideSsid is bool hideSsid)
                 {
                     var row = AmpToggle("Hide the device's own Wi-Fi network", hideSsid, on => window._owner.SetHideSsidAsync(ip, on));
-                    ToolTip.SetTip(row, "Hides the device's setup network name (SSID) from other devices");
+                    Described(row, "Hides the device's setup network name (SSID) from other devices");
                     network.Add(row);
                 }
                 if (x.DnsSpeedCheck is bool speedCheck)

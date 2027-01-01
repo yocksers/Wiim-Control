@@ -41,7 +41,7 @@ sealed partial class WiimController
                 wake.IsCheckedChanged += async (_, _) => await ChangeAmpAsync(ApplyScreen);
                 rows.Add(ToggleRow("Screen on", screenOn));
                 var autoRow = ToggleRow("Adaptive brightness", autoBrightness);
-                ToolTip.SetTip(autoRow, "Adjusts the screen brightness to the light in the room");
+                Described(autoRow, "Adjusts the screen brightness to the light in the room");
                 rows.Add(autoRow);
                 var brightnessLabel = LabeledRow("Screen brightness", brightnessRow);
                 brightnessLabel.IsEnabled = !screen.AutoBrightness;
@@ -50,7 +50,7 @@ sealed partial class WiimController
                 if (screen.WakeByTouch != null)
                 {
                     var wakeRow = ToggleRow("Tap to wake the screen", wake);
-                    ToolTip.SetTip(wakeRow, "Touching the screen turns it on when it's off");
+                    Described(wakeRow, "Touching the screen turns it on when it's off");
                     rows.Add(wakeRow);
                 }
                 if (ui != null) rows.AddRange(BuildScreenUiRows(ip, ui, wallpapers));
@@ -141,21 +141,21 @@ sealed partial class WiimController
                 {
                     var vuRow = LabeledRow("VU meter mode", SegmentSwitch([(1, "Output amplitude"), (0, "Original signal")], vuMode, WideFieldWidth,
                         mode => ChangeAmpAsync(() => window._owner.SetVuMeterModeAsync(ip, mode))));
-                    ToolTip.SetTip(vuRow, "Output amplitude shows the effect of the device's volume on the VU meter. " +
+                    Described(vuRow, "Output amplitude shows the effect of the device's volume on the VU meter. " +
                         "Original signal shows the track's own level, unaffected by the volume.");
                     playbackTab.Add(vuRow);
                 }
                 if (showsSecond && second!.Value == VuMeterPage && ui.HideVuMeterTitle is bool hideTitle)
                 {
                     var titleRow = AmpToggle("Hide the title on the VU meter", hideTitle, on => window._owner.SetVuMeterTitleHiddenAsync(ip, ui, on));
-                    ToolTip.SetTip(titleRow, "Hides the song title and artist on the VU meter page");
+                    Described(titleRow, "Hides the song title and artist on the VU meter page");
                     playbackTab.Add(titleRow);
                 }
                 if (ui.HideCoverIcon is bool hideIcon)
                 {
                     var row = AmpToggle("Hide the icon on the cover art page", hideIcon,
                         on => window._owner.SetScreenBehaviorAsync(ip, ui, "hidden_sub_cover_view_icon", on ? 1 : 0, false));
-                    ToolTip.SetTip(row, "Hides the source icon shown on the cover art page");
+                    Described(row, "Hides the source icon shown on the cover art page");
                     playbackTab.Add(row);
                 }
                 if (ui.InputKey != null && ui.InputKey != ui.PlayingInputKey)
@@ -291,7 +291,7 @@ sealed partial class WiimController
                     await ChangeAmpAsync(() => window._owner.SetClockColorAsync(ip, ui, clockView, hex));
                 };
                 var row = LabeledRow("Clock colour", combo);
-                ToolTip.SetTip(row, "The colour of the clock for the current clock style");
+                Described(row, "The colour of the clock for the current clock style");
                 return row;
             }
         }

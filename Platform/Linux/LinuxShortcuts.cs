@@ -218,8 +218,8 @@ sealed class LinuxShortcuts : IDisposable
             },
             (Notification<(uint Code, Dictionary<string, VariantValue> Results)> notification) =>
             {
-                if (notification.Exception != null) response.TrySetException(notification.Exception);
-                else if (notification.HasValue) response.TrySetResult(notification.Value);
+                if (notification.HasValue) response.TrySetResult(notification.Value);
+                else if (notification.IsCompletion) response.TrySetException(notification.CompletionReason);
             },
             false, ObserverFlags.None, null);
 

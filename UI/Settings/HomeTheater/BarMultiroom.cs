@@ -43,7 +43,7 @@ sealed partial class WiimController
         {
             var rows = new List<Control>
             {
-                Muted("Managed on the Home Theater page. Changing these devices here would break the home theater."),
+                new About("Managed on the Home Theater page. Changing these devices here would break the home theater."),
                 LabeledRow(DeviceName(barIp), Info("WiiM Bar"))
             };
             foreach (var member in theater.Members.OrderBy(m => m.Channel))

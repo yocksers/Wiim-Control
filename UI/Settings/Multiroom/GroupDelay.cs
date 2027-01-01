@@ -16,12 +16,14 @@ sealed partial class WiimController
             private readonly StackPanel _syncRows = new();
             private Border? _syncCard;
 
+            private const string GroupDelayAbout = "How much each input is delayed when the device plays in a group, so all devices stay in sync. " +
+                          "A lower delay keeps the sound in step with the picture, but too low can make some devices lose sound.";
+
             private Border GroupDelayCard()
             {
                 if (_delayCard != null) return _delayCard;
                 _delayCard = Card("Group audio delay",
-                    Muted("How much each input is delayed when the device plays in a group, so all devices stay in sync. " +
-                          "A lower delay keeps the sound in step with the picture, but too low can make some devices lose sound."),
+                    new About(GroupDelayAbout),
                     _delayRows);
                 return _delayCard;
             }
@@ -29,7 +31,7 @@ sealed partial class WiimController
             private Border SyncAudioCard()
             {
                 _syncCard ??= Card("Sync audio",
-                    Muted("Fine-tunes this device's timing when it plays in a group, so it lines up with the other rooms."), _syncRows);
+                    new About("Fine-tunes this device's timing when it plays in a group, so it lines up with the other rooms."), _syncRows);
                 _syncCard.IsVisible = false;
                 return _syncCard;
             }
@@ -51,6 +53,10 @@ sealed partial class WiimController
                 SetRows(_delayRows, delays is { Count: > 0 } ? GroupDelayRows(ip, delays, inputs, measured)
                     : sync.LegacyGroupDelay is int legacy ? [LegacyGroupDelayRow(ip, legacy)]
                     : [Muted("This device has no group audio delay settings, or it couldn't be reached.")]);
+                if (_delayCard != null && InfoOf(_delayCard) is { } about)
+                    about.Show(measured != null && delays is { Count: > 0 }
+                        ? [GroupDelayAbout, "Low, Medium and High are based on the latest network check of this device's group, like in the WiiM Home app."]
+                        : [GroupDelayAbout]);
                 if (_syncCard != null) _syncCard.IsVisible = sync.ExtraDelayMs != null;
                 SetRows(_syncRows, sync.ExtraDelayMs is double extra ? [SyncDelayRow(ip, extra, sync.MicroDelay)] : []);
             }
@@ -118,7 +124,7 @@ sealed partial class WiimController
                 reset.Click += async (_, _) => await Apply(0);
                 var field = new StackPanel { Width = FieldWidth, Spacing = 6, Children = { steps, slider, range, reset } };
                 var row = LabeledRow("Extra delay", field);
-                ToolTip.SetTip(row, "A positive value plays this device later, a negative value plays it earlier. " +
+                Described(row, "A positive value plays this device later, a negative value plays it earlier. " +
                                      $"From {-limit} to {limit} ms; use the arrow keys to nudge it.");
                 return row;
             }
@@ -147,8 +153,6 @@ sealed partial class WiimController
                     };
                     rows.Add(LabeledRow(window._owner.InputName(ip, input), combo));
                 }
-                if (measured != null)
-                    rows.Add(Muted("Low, Medium and High are based on the latest network check of this device's group, like in the WiiM Home app."));
                 return rows;
             }
         }

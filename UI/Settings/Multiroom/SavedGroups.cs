@@ -28,7 +28,7 @@ sealed partial class WiimController
                 _btnSaveGroup.Click += async (_, _) => await SaveNewGroupAsync();
                 _cboGroupLeader.SelectionChanged += (_, _) => { if (!_groupFormFilling) FillGroupMembers(); };
                 _makeGroupCard = Card("Saved groups",
-                    Muted("Groups are saved on their leader, so they also show up in the WiiM Home app. Switch one on from Groups on the Devices page."),
+                    new About("Groups are saved on their leader, so they also show up in the WiiM Home app. Switch a group on to link its devices."),
                     _savedGroupRows,
                     new TextBlock { Text = "New group", FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 12, 0, 6) },
                     LabeledRow("Name", _txtGroupName),
@@ -58,6 +58,15 @@ sealed partial class WiimController
                 ToolTip.SetTip(delete, $"Delete {g.Name}");
                 delete.Click += async (_, _) => await DeleteSavedGroupAsync(g);
                 DockPanel.SetDock(delete, Dock.Right);
+                bool on = _multiroom is { } snapshot && ActiveSavedGroup(snapshot, g.LeaderIp)?.Id == g.Id;
+                var toggle = new ToggleSwitch
+                {
+                    IsChecked = on, IsEnabled = _multiroom?.Online.Contains(g.LeaderIp) == true, OnContent = null, OffContent = null, MinWidth = 0,
+                    VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 8, 0)
+                };
+                toggle.IsCheckedChanged += async (_, _) =>
+                    await ChangeGroupAsync(() => toggle.IsChecked == true ? _owner.SwitchOnSavedGroupAsync(g) : _owner.SwitchOffSavedGroupAsync(g));
+                DockPanel.SetDock(toggle, Dock.Right);
                 string members = g.Members.Count == 0 ? "no other devices" : string.Join(", ", g.Members.Select(m => m.Name));
                 rows.Add(new DockPanel
                 {
@@ -65,8 +74,10 @@ sealed partial class WiimController
                     Children =
                     {
                         delete,
+                        toggle,
                         new StackPanel
                         {
+                            VerticalAlignment = VerticalAlignment.Center,
                             Children =
                             {
                                 new TextBlock { Text = g.Name },

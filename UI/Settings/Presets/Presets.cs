@@ -52,12 +52,12 @@ sealed partial class WiimController
                     Children =
                     {
                         _presetHint,
-                        _presetTiles,
-                        Muted("Click a preset to play it, or to run a routine (for example switching the output and EQ). Use the buttons under " +
-                              "a preset to save what's playing to it, rename it, make or edit a routine, or clear it.")
+                        _presetTiles
                     }
                 };
-                var page = window.Page("Presets", _lblPresetStatus, [_cboPresetAmp, btnRefresh], body);
+                var page = window.Page("Presets", _lblPresetStatus, [_cboPresetAmp, btnRefresh], body,
+                    about: "Click a preset to play it, or to run a routine (for example switching the output and EQ). Use the buttons under " +
+                              "a preset to save what's playing to it, rename it, make or edit a routine, or clear it.");
                 page.PropertyChanged += async (_, e) =>
                 {
                     if (e.Property == Visual.IsVisibleProperty && page.IsVisible && _presetTiles.IsEnabled) await RefreshPresetsAsync();

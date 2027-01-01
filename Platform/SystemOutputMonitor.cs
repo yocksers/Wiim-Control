@@ -33,9 +33,10 @@ sealed class SystemOutputMonitor : IOutputDeviceMonitor
         if (watch) _ = Task.Run(WatchAsync);
     }
 
-    public bool IsCurrentDeviceEnabled() => IsEnabled(_last.DefaultId);
+    public bool IsCurrentDeviceEnabled() => DefaultOutputIsAllowed(_disabled);
 
-    private bool IsEnabled(string? id) => string.IsNullOrEmpty(id) || !_disabled.Contains(id);
+    public bool DefaultOutputIsAllowed(IReadOnlySet<string> disabledDeviceIds) =>
+        _last.DefaultId is not { Length: > 0 } id || !disabledDeviceIds.Contains(id);
 
     public void SetDisabledDevices(IEnumerable<string> deviceIds)
     {

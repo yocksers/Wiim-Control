@@ -50,7 +50,7 @@ sealed partial class WiimController
         {
             _owner.NowPlayingStationLogo = show;
             if (_npIp is { } ip && _statuses.TryGetValue(ip, out var status))
-                UpdateStationLogo(_owner.WithOnlineArtwork(_owner.WithComputerPlayback(status)));
+                UpdateStationLogo(_owner.WithOnlineArtwork(_owner.WithComputerPlayback(ip, status)));
             else UpdateStationLogo(null);
             return Task.CompletedTask;
         }

@@ -8,6 +8,12 @@ enum LinkVerdict { Excellent, Good, Weak, Unreachable }
 
 sealed record LinkResult(string Name, string Ip, LinkVerdict Verdict, bool? Wired, int? Rssi, double? DelayMs, double? VariationMs, double LostPercent);
 
+enum ConnectedKind { Linked, Group, Theater, BarTheater }
+
+sealed record ConnectedSet(ConnectedKind Kind, string HostIp, string? GroupName, List<(string Ip, string Name)> Devices);
+
+sealed record ConnectionPlan(List<ConnectedSet> Sets, List<string> SwitchedOff);
+
 sealed record TheaterLink(string FrontIp, bool Bar, List<(string Ip, string Name)> Speakers);
 
 sealed partial class WiimController
@@ -17,8 +23,6 @@ sealed partial class WiimController
     private const int WeakSignalRssi = -75;
     private static readonly TimeSpan LinkSampleGap = TimeSpan.FromMilliseconds(100);
     private static readonly TimeSpan LinkAnswerLimit = TimeSpan.FromSeconds(1);
-
-    internal int KnownDeviceCount => _knownDevices.Count;
 
     internal async Task<List<LinkResult>> TestConnectionsAsync() =>
         [.. await Task.WhenAll(_knownDevices.ToList().Select(d => TestConnectionAsync(d.Name, d.Ip))).ConfigureAwait(false)];
@@ -86,6 +90,31 @@ sealed partial class WiimController
             : lost == 0 && delay <= 10 && variation <= 5 ? LinkVerdict.Excellent
             : LinkVerdict.Good;
         return new LinkResult(name, ip, verdict, wired, rssi, delay, variation, lost);
+    }
+
+    internal async Task<ConnectionPlan> FindConnectedSetsAsync()
+    {
+        var groups = GetSavedGroupsAsync();
+        var theaters = GetTheaterLinksAsync();
+        var snapshot = await GetMultiroomSnapshotAsync().ConfigureAwait(false);
+        return PlanConnectionTest(snapshot, await groups.ConfigureAwait(false), await theaters.ConfigureAwait(false), DeviceNameOf);
+    }
+
+    internal static ConnectionPlan PlanConnectionTest(MultiroomSnapshot snapshot, List<SavedGroup> groups, List<TheaterLink> theaters, Func<string, string> nameOf)
+    {
+        var sets = theaters.Select(t => new ConnectedSet(t.Bar ? ConnectedKind.BarTheater : ConnectedKind.Theater, t.FrontIp, null, t.Speakers)).ToList();
+        var inTheater = theaters.SelectMany(t => t.Speakers).Select(s => s.Ip).ToHashSet();
+        var active = new List<SavedGroup>();
+        foreach (string leader in snapshot.LeaderOf.Values.Concat(snapshot.OtherFollowers?.Where(o => o.Value.Count > 0).Select(o => o.Key) ?? []).Distinct())
+        {
+            if (inTheater.Contains(leader)) continue;
+            var group = groups.FirstOrDefault(g => g.LeaderIp == leader && g.Current);
+            if (group != null) active.Add(group);
+            sets.Add(new ConnectedSet(group != null ? ConnectedKind.Group : ConnectedKind.Linked, leader, group?.Name,
+                [(leader, nameOf(leader)), .. snapshot.LeaderOf.Where(l => l.Value == leader).Select(l => (l.Key, nameOf(l.Key))),
+                    .. snapshot.OthersOf(leader).Select(o => (o.Address, o.Name))]));
+        }
+        return new ConnectionPlan(sets, groups.Except(active).Select(g => g.Name).Distinct().ToList());
     }
 
     internal async Task<List<TheaterLink>> GetTheaterLinksAsync()

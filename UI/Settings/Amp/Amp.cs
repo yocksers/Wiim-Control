@@ -97,7 +97,7 @@ sealed partial class WiimController
             }
 
             private List<Control> UnreachableRows() => _ampSection == SectionNetwork
-                ? [Card("Network", Muted("Couldn't reach this device.")), ConnectionDelayCards()]
+                ? [Card("Network", Muted("Couldn't reach this device."))]
                 : [Muted("Couldn't reach this device.")];
 
             private DateTime _lastOwnChange;
@@ -191,8 +191,7 @@ sealed partial class WiimController
                     Margin = new Thickness(0, 12, 0, 0),
                     Children =
                     {
-                        header,
-                        Muted(info.MaxNumber > 1
+                        Described(header, info.MaxNumber > 1
                             ? $"Click a background to use it. Ctrl+click to choose more than one (up to {info.MaxNumber}); they take turns on the screen."
                             : "Click a background to use it."),
                         tiles
@@ -306,7 +305,6 @@ sealed partial class WiimController
                 {
                     case SectionNetwork:
                         cards.Add(s.Network is { } network ? BuildNetworkCard(ip, network) : Card("Network", Muted("This device didn't report its network settings.")));
-                        cards.Add(ConnectionDelayCards());
                         empty = string.Empty;
                         break;
                     case SectionStandby:
@@ -345,17 +343,16 @@ sealed partial class WiimController
                 if (s.TriggerOn is bool triggerOn)
                 {
                     var row = AmpToggle("12V trigger", triggerOn, on => window._owner.SetTriggerAsync(ip, on));
-                    ToolTip.SetTip(row, "Turns external amplifiers on and off together with the device");
                     rows.Add(row);
                 }
                 if (s.TriggerOnReboot is bool onReboot)
                 {
                     var row = AmpToggle("Put the amplifier in standby after a restart", onReboot, value => window._owner.SetTriggerOnRebootAsync(ip, value));
-                    ToolTip.SetTip(row, "Turn this on if the amplifier stays on after the device restarts. It then goes to standby once the restart " +
+                    Described(row, "Turn this on if the amplifier stays on after the device restarts. It then goes to standby once the restart " +
                                         "is complete. The amplifier may switch on briefly while the device restarts.");
                     rows.Add(row);
                 }
-                return rows.Count == 0 ? null : Card("12V trigger", [Muted("Switches external amplifiers on and off together with the device."), .. rows]);
+                return rows.Count == 0 ? null : Card("12V trigger", [new About("Switches external amplifiers on and off together with the device."), .. rows]);
             }
 
             private Border BuildHardwareCard(string ip, AmpSettings s)
@@ -366,13 +363,13 @@ sealed partial class WiimController
                 if (s.ButtonsLocked is bool locked)
                 {
                     var buttonLock = AmpToggle("Lock the buttons on the device", locked, on => window._owner.SetButtonsLockedAsync(ip, on));
-                    ToolTip.SetTip(buttonLock, "Stops the buttons and controls on the device itself from working, for example so children can't change anything. Wiim Control and the WiiM Home app still work.");
+                    Described(buttonLock, "Stops the buttons and controls on the device itself from working, for example so children can't change anything. Wiim Control and the WiiM Home app still work.");
                     rows.Add(buttonLock);
                 }
                 if (s.PromptSounds is bool promptSounds)
                 {
                     var prompts = AmpToggle("Prompt sounds", promptSounds, on => window._owner.SetPromptSoundsAsync(ip, on));
-                    ToolTip.SetTip(prompts, "The device's sounds and voice prompts, for example when Bluetooth connects. Important prompts always play.");
+                    Described(prompts, "The device's sounds and voice prompts, for example when Bluetooth connects. Important prompts always play.");
                     rows.Add(prompts);
                 }
                 if (s.PromptLanguages is { Count: > 1 } languages)
@@ -380,7 +377,7 @@ sealed partial class WiimController
                     var codes = languages.Select(l => l.Code).ToList();
                     var language = TextChoice("Voice prompt language", codes, s.PromptLanguage, code => languages.First(l => l.Code == code).Name,
                         code => window._owner.SetPromptLanguageAsync(ip, code));
-                    ToolTip.SetTip(language, "The language of the spoken messages the device plays");
+                    Described(language, "The language of the spoken messages the device plays");
                     rows.Add(language);
                 }
                 if (s.VolumeLightMode is int volumeLightMode)

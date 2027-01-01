@@ -64,10 +64,9 @@ sealed partial class WiimController
                 {
                     Children =
                     {
-                        Muted("Calculates a version of the EQ chosen above (PEQ for the input that's playing, or RoomFit) with fewer bands, " +
+                        new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0), Children = { _fitCalculate, new InfoIcon("Calculates a version of the EQ chosen above (PEQ for the input that's playing, or RoomFit) with fewer bands, " +
                               "so the bands Dynamic-EQ uses are free and none of your correction is lost while Dynamic-EQ is on. You see a preview first; " +
-                              "nothing changes on the device until you press Apply."),
-                        new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0), Children = { _fitCalculate } },
+                              "nothing changes on the device until you press Apply.") } },
                         _fitStatus, _fitPreview
                     }
                 };

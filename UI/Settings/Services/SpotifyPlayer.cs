@@ -574,9 +574,9 @@ sealed partial class WiimController
                 isPublic.IsCheckedChanged += (_, _) => { if (isPublic.IsChecked == true) collaborative.IsChecked = false; };
                 collaborative.IsCheckedChanged += (_, _) => { if (collaborative.IsChecked == true) isPublic.IsChecked = false; };
                 var publicRow = ToggleRow("Public", isPublic);
-                ToolTip.SetTip(publicRow, "Anyone can find and play a public playlist. A private one is only shown to you and the people you share it with.");
+                Described(publicRow, "Anyone can find and play a public playlist. A private one is only shown to you and the people you share it with.");
                 var collaborativeRow = ToggleRow("Collaborative", collaborative);
-                ToolTip.SetTip(collaborativeRow, "People you share the playlist with can add and remove songs. Only private playlists can be collaborative.");
+                Described(collaborativeRow, "People you share the playlist with can add and remove songs. Only private playlists can be collaborative.");
                 var content = new StackPanel
                 {
                     Spacing = 6, Width = 380,

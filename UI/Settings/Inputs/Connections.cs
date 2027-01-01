@@ -51,7 +51,7 @@ sealed partial class WiimController
                     if (ArcMissing(c)) rows.Add(Muted(ArcHelp(window._owner.ArcName(ip))));
                 }
                 if (rows.Count == 0) return null;
-                rows.Add(Muted("Shows which inputs have a cable plugged in, and whether sound is arriving on the inputs the device is listening to."));
+                rows.Add(new About("Shows which inputs have a cable plugged in, and whether sound is arriving on the inputs the device is listening to."));
                 return Card("Connections", rows.ToArray());
             }
         }

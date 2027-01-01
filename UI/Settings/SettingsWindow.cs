@@ -327,6 +327,7 @@ sealed partial class WiimController
             Grid.SetColumn(field, 1);
             field.VerticalAlignment = VerticalAlignment.Center;
             row.Children.Add(field);
+            DescribeField(row, field);
             return row;
         }
 
@@ -342,15 +343,20 @@ sealed partial class WiimController
             row.Children.Add(label);
             Grid.SetColumn(toggle, 1);
             row.Children.Add(toggle);
+            DescribeField(row, toggle);
             return row;
         }
 
         private static Border Card(string? heading, params Control[] rows)
         {
             var stack = new StackPanel();
+            string[] about = [.. rows.OfType<About>().Select(a => a.Text)];
             if (heading != null)
-                stack.Children.Add(new TextBlock { Text = heading, Classes = { "heading" }, Margin = new Thickness(0, 0, 0, 10) });
-            foreach (var r in rows) stack.Children.Add(r);
+            {
+                var title = new TextBlock { Text = heading, Classes = { "heading" }, Margin = new Thickness(0, 0, 0, 10) };
+                stack.Children.Add(about.Length > 0 ? WithInfo(title, about) : title);
+            }
+            foreach (var r in rows.Where(r => r is not About)) stack.Children.Add(r);
             var card = new Border { Child = stack };
             card.Classes.Add("card");
             return card;
@@ -365,11 +371,12 @@ sealed partial class WiimController
         private const double HeaderButtonGap = 16, HeaderSearchGap = 24, HeaderSearchWidth = 330, HeaderSearchMinWidth = 190;
 
         private Control Page(string title, TextBlock? subtitle, Control[] actions, Control body, bool scroll = true, bool subtitleBelow = false,
-            Control[]? secondRow = null, TextBox? search = null)
+            Control[]? secondRow = null, TextBox? search = null, string? about = null)
         {
             var titleRow = new StackPanel { Orientation = Orientation.Horizontal };
             var titleText = new TextBlock { Text = title, Classes = { "title" } };
             titleRow.Children.Add(titleText);
+            if (about != null) titleRow.Children.Add(new InfoIcon(about));
             if (subtitle != null && !subtitleBelow) titleRow.Children.Add(subtitle);
             if (search != null)
             {

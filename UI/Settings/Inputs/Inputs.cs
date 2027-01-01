@@ -47,10 +47,12 @@ sealed partial class WiimController
                 var scenesTask = window._owner.GetInputScenesAsync(ip);
                 var namesTask = window._owner.ReadInputNamesAsync(ip);
                 var connectionsTask = window._owner.GetInputConnectionsAsync(ip);
+                var outputsTask = window._owner.RefreshOutputDevicesAsync();
                 var page = await window._owner.GetInputsPageAsync(ip);
                 var scenes = await scenesTask;
                 var names = await namesTask;
                 var connections = await connectionsTask;
+                await outputsTask;
                 if (version != _inputsVersion) return;
                 _lblInputsStatus.Text = page.Reachable ? string.Empty : "Not reachable";
                 var cards = new List<Control>();
@@ -64,6 +66,7 @@ sealed partial class WiimController
                     if (page.Options is { } options && BuildInputSettingsCard(ip, options, page.Inputs) is { } settingsCard) cards.Add(settingsCard);
                     if (cards.Count == 0) cards.Add(Muted("This device has no input settings."));
                 }
+                cards.Add(BuildComputerCard(ip));
                 SetRows(_inputsRows, cards);
             }
 
@@ -71,7 +74,7 @@ sealed partial class WiimController
             {
                 var rows = new List<Control>
                 {
-                    Muted("Choose which inputs are shown when you pick an input or an EQ input. This is saved on the device, " +
+                    new About("Choose which inputs are shown when you pick an input or an EQ input. This is saved on the device, " +
                           "so the WiiM Home app shows the same inputs.")
                 };
                 foreach (var input in inputs)
@@ -92,7 +95,7 @@ sealed partial class WiimController
             {
                 var rows = new List<Control>
                 {
-                    Muted("Rename source inputs")
+                    new About("Rename source inputs")
                 };
                 foreach (var input in inputs)
                 {

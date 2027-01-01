@@ -181,12 +181,7 @@ sealed partial class WiimController
                 }
                 if (_btSearching) content.Children.Add(Muted("Looking for speakers… Put the speaker in pairing mode."));
                 else if (_btSearched && others.Count == 0) content.Children.Add(Muted("No new speakers found. Put the speaker in pairing mode and search again."));
-                content.Children.Add(new TextBlock
-                {
-                    Text = "Put a speaker in pairing mode, then press Search.",
-                    Classes = { "muted", "small" }, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0)
-                });
-                _btCard = Card("Bluetooth", content);
+                _btCard = Card("Bluetooth", new About("Put a speaker in pairing mode, then press Search."), content);
                 return _btCard;
             }
 

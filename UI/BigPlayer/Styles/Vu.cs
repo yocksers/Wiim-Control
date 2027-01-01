@@ -53,9 +53,9 @@ sealed partial class WiimController
         private bool StyleAvailable(NowPlayingStyle style) =>
             !UsesComputerSound(style) || VuMetersAvailable;
 
-        private bool VuMetersAvailable => AudioSamples.Supported && VuInputMode() is { } mode && _owner.InputFromComputer(mode);
+        private bool VuMetersAvailable => AudioSamples.Supported && VuInputMode() is { } mode && _npIp is { } ip && _owner.InputFromComputer(TargetOf(ip), mode);
 
-        private bool ParecMissing => OperatingSystem.IsLinux() && !PulseMonitorCapture.Available && VuInputMode() is { } mode && _owner.InputFromComputer(mode);
+        private bool ParecMissing => OperatingSystem.IsLinux() && !PulseMonitorCapture.Available && VuInputMode() is { } mode && _npIp is { } ip && _owner.InputFromComputer(TargetOf(ip), mode);
 
         private int? VuInputMode() => _npIp is { } ip && _statuses.TryGetValue(TargetOf(ip), out var status) ? status.Mode : null;
 

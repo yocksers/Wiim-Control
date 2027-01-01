@@ -21,7 +21,7 @@ sealed partial class WiimController
             ToolTip.SetTip(_cboHtFront, "The WiiM device connected to your TV");
             _cboHtFront.SelectionChanged += async (_, _) => { if (!_htFilling) await RefreshHomeTheaterAsync(reloadDevices: false); };
             _htCard = Card("Home theater",
-                Muted("Use other WiiM devices as the center and surround speakers of a WiiM Ultra, Amp Pro or Amp Ultra that's connected to your TV. " +
+                new About("Use other WiiM devices as the center and surround speakers of a WiiM Ultra, Amp Pro or Amp Ultra that's connected to your TV. " +
                       "A WiiM Bar has its own Home Theater page."),
                 LabeledRow("Front device", _cboHtFront),
                 _htRows);
@@ -87,10 +87,12 @@ sealed partial class WiimController
             var centerBox = Picker(center, others);
             var leftBox = Picker(left, others);
             var rightBox = Picker(right, others);
+            var playsBoth = PlaysBothSides(others);
+            LinkSpeakerSides(leftBox, rightBox, playsBoth);
             var surroundLeftRow = LabeledRow("Surround left", leftBox);
-            ToolTip.SetTip(surroundLeftRow, "Pick the same device for left and right to let one device play both surround channels. A WiiM Sound plays one side only.");
+            Described(surroundLeftRow, "An amp or streamer plays both surround channels, so picking it on one side fills in the other. A WiiM Sound plays one side only.");
             var surroundRightRow = LabeledRow("Surround right", rightBox);
-            ToolTip.SetTip(surroundRightRow, "Pick the same device for left and right to let one device play both surround channels. A WiiM Sound plays one side only.");
+            Described(surroundRightRow, "An amp or streamer plays both surround channels, so picking it on one side fills in the other. A WiiM Sound plays one side only.");
 
             string status = state.Members.Count == 0 ? "Not set up" : state.Active ? "Active" : "Set up, not active";
             var rows = new List<Control>
@@ -100,15 +102,15 @@ sealed partial class WiimController
                 surroundRightRow
             };
             var centerRow = LabeledRow("Center", centerBox);
-            ToolTip.SetTip(centerRow, "The device that plays the center channel, mostly dialogue. A WiiM Bar can be used as the center speaker too.");
+            Described(centerRow, "The device that plays the center channel, mostly dialogue. A WiiM Bar can be used as the center speaker too.");
             rows.Insert(1, centerRow);
 
             var apply = Pill("Apply", accent: true);
             apply.Click += async (_, _) =>
             {
-                string Uuid(ComboBox box) => (box.SelectedItem as ComboBoxItem)?.Tag as string ?? string.Empty;
                 HomeTheaterDevice? Device(string uuid) => others.FirstOrDefault(d => d.Uuid == uuid);
-                string c = Uuid(centerBox), l = Uuid(leftBox), r = Uuid(rightBox);
+                string c = PickedDevice(centerBox);
+                var (l, r) = CompleteSpeakerSides(PickedDevice(leftBox), PickedDevice(rightBox), playsBoth);
                 var members = new List<(HomeTheaterDevice, int)>();
                 if (Device(c) is { } centerDevice) members.Add((centerDevice, CenterChannel));
                 if (l.Length > 0 && l == r) members.Add((Device(l)!, SurroundBothChannel));
@@ -143,16 +145,7 @@ sealed partial class WiimController
                 buttons.Children.Insert(0, remove);
             }
             rows.Add(buttons);
-            rows.Add(Muted("Applying takes a few seconds. The center and surround devices stop what they're playing and follow the front device."));
-            if (state.Members.Count > 0 && state.Active)
-            {
-                var speakers = new List<(string Ip, string Name)>();
-                if (state.Devices.FirstOrDefault(d => d.Ip == frontIp) is { } front) speakers.Add((front.Ip, front.Name));
-                speakers.AddRange(state.Members.Select(m => state.Devices.FirstOrDefault(d => SameDeviceId(d.Uuid, m.Uuid)))
-                    .OfType<HomeTheaterDevice>().DistinctBy(d => d.Ip).Select(d => (d.Ip, d.Name)));
-                rows.Add(new TextBlock { Text = "Connection check", Classes = { "heading" }, Margin = new Avalonia.Thickness(0, 12, 0, 0) });
-                rows.Add(ConnectionCheckSection(frontIp, speakers, bar: false));
-            }
+            buttons.Children.Insert(0, new InfoIcon("Applying takes a few seconds. The center and surround devices stop what they're playing and follow the front device."));
             return rows;
         }
 

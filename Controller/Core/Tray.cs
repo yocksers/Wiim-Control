@@ -251,7 +251,7 @@ sealed partial class WiimController
 
     private string OutputStatusText() =>
         _outputMonitor is null                                                ? "Output: monitor unavailable" :
-        _disabledOutputIds.Count == 0 || _outputMonitor.IsEnabledOutputActive ? $"Controlling {DeviceNameOf(_deviceIp)}" :
+        DisabledOutputsOf(_deviceIp).Count == 0 || _outputMonitor.IsEnabledOutputActive ? $"Controlling {DeviceNameOf(_deviceIp)}" :
                                                                                 $"Not controlling {DeviceNameOf(_deviceIp)} (sound output not selected)";
 
     private void UpdateTrayStatus()
@@ -377,7 +377,12 @@ sealed partial class WiimController
     {
         if (_mnuOutputs == null) return;
         _mnuOutputs.Items.Clear();
-        _mnuOutputs.Add(Disabled("Check outputs the Wiim should take over:"));
+        if (_deviceIp.Length == 0)
+        {
+            _mnuOutputs.Add(Disabled("Add a WiiM device on the Devices page first."));
+            return;
+        }
+        _mnuOutputs.Add(Disabled($"Check outputs {DeviceNameOf(_deviceIp)} should take over:"));
         if (!OperatingSystem.IsMacOS()) _mnuOutputs.Add(Disabled("(none checked = the volume keys are left alone)"));
         _mnuOutputs.Add(new NativeMenuItemSeparator());
 
@@ -391,15 +396,11 @@ sealed partial class WiimController
         foreach (var (id, name) in devices)
         {
             string deviceId = id;
-            _mnuOutputs.Add(Check(name, IsOutputEnabled(id), on => SetOutputDeviceEnabled(deviceId, on)));
+            _mnuOutputs.Add(Check(name, IsOutputEnabled(_deviceIp, id), on => SetOutputEnabled(_deviceIp, deviceId, on)));
         }
 
         _mnuOutputs.Add(new NativeMenuItemSeparator());
-        _mnuOutputs.Add(MenuAction("Allow all outputs", () =>
-        {
-            ClearOutputDevices();
-            BuildOutputDevicesMenu();
-        }));
+        _mnuOutputs.Add(MenuAction("Allow all outputs", () => AllowAllOutputs(_deviceIp)));
     }
 
     private readonly List<(int Minutes, NativeMenuItem Item)> _sleepItems = [];

@@ -43,12 +43,13 @@ sealed partial class WiimController
                 artistPhoto.IsCheckedChanged += (_, _) => window._owner.ArtistPhotoFallback = artistPhoto.IsChecked == true;
                 UpdateComputerProblem();
                 return Card("Artwork",
-                    ToggleRow("Look up artwork online", onlineArtwork),
-                    Muted("Finds a cover for any track that comes without one, and for internet radio, including stations started in WiiM Home, " +
-                          "it replaces the station logo with the song's cover. Warning: when this is on, the artist, title and album of those tracks, " +
+                    Described(ToggleRow("Look up artwork online", onlineArtwork),
+                        "Finds a cover for any track that comes without one, and for internet radio, including stations started in WiiM Home, " +
+                          "it replaces the station logo with the song's cover."),
+                    Muted("Warning: when this is on, the artist, title and album of those tracks, " +
                           "or the channel and title of a video, are sent to Deezer and Apple to find the cover, and to MusicBrainz when those two have none."),
-                    ToggleRow("Use the artist's photo when no cover is found", artistPhoto),
-                    Muted("Shows a photo of the artist from Deezer when no album cover can be found."),
+                    Described(ToggleRow("Use the artist's photo when no cover is found", artistPhoto),
+                        "Shows a photo of the artist from Deezer when no album cover can be found."),
                     _computerProblem);
             }
 
@@ -57,8 +58,7 @@ sealed partial class WiimController
                 var tablet = new ToggleSwitch { IsChecked = window._owner.TabletMode };
                 var rows = new List<Control>
                 {
-                    ToggleRow("Tablet mode", tablet),
-                    Muted(OperatingSystem.IsWindows()
+                    Described(ToggleRow("Tablet mode", tablet), OperatingSystem.IsWindows()
                         ? "For touchscreens: the touch keyboard opens whenever you press a text field, and closes again when you leave it."
                         : "For touchscreens: the Onboard on-screen keyboard opens whenever you press a text field, and closes again when you leave it.")
                 };
@@ -106,9 +106,6 @@ sealed partial class WiimController
                     window._owner.SetStartMinimized(_chkStartMinimized.IsChecked == true);
                     if (_chkStartMinimized.IsChecked == true) _chkStartFullScreen.IsChecked = false;
                 };
-                ToolTip.SetTip(_chkStartMinimized, OperatingSystem.IsMacOS()
-                    ? "Start in the menu bar without opening this window. Starting Wiim Control again while it runs opens the window."
-                    : "Start in the tray without opening this window. Starting Wiim Control again while it runs opens the window.");
                 string startMinimizedLabel = OperatingSystem.IsMacOS() ? "Start minimized (in the menu bar)" : "Start minimized (in the tray)";
                 _chkStartFullScreen.IsCheckedChanged += (_, _) =>
                 {
@@ -134,7 +131,7 @@ sealed partial class WiimController
                     window.UpdateTaskbar();
                 };
                 var taskbarRow = ToggleRow("Show the cover and player buttons in the taskbar", taskbarPlayer);
-                ToolTip.SetTip(taskbarRow, "When you point at Wiim Control in the taskbar, the preview shows the active device's album cover, " +
+                Described(taskbarRow, "When you point at Wiim Control in the taskbar, the preview shows the active device's album cover, " +
                                            "with previous, play/pause and next buttons underneath.");
                 _chkForwardMedia.IsCheckedChanged += async (_, _) =>
                 {
@@ -166,7 +163,7 @@ sealed partial class WiimController
                     cards.Children.Add(Card("Behavior", ToggleRow(AutoStart.Label, _chkAutoStart), ToggleRow(startMinimizedLabel, _chkStartMinimized),
                         startFullScreenRow, mediaControlsRow));
                     cards.Children.Add(Card("Volume and media keys",
-                        Muted("macOS doesn't let apps take over the volume keys. Set your own shortcuts on the Media keys page, " +
+                        new About("macOS doesn't let apps take over the volume keys. Set your own shortcuts on the Media keys page, " +
                               "or run these commands from the Shortcuts app or Automator:"),
                         CommandList()));
                 }
@@ -186,14 +183,12 @@ sealed partial class WiimController
                     window._owner.SetUiScale(percent);
                     window.ApplyScale(percent);
                 };
-                cards.Children.Add(Card("Appearance", LabeledRow("Scale", scale), Muted("Makes this window bigger or smaller.")));
+                cards.Children.Add(Card("Appearance", Described(LabeledRow("Scale", scale), "Makes this window bigger or smaller.")));
                 if (TouchKeyboard.Supported) cards.Children.Add(BuildTabletCard());
                 var holidays = new ToggleSwitch { IsChecked = window._owner.MascotHolidays };
                 holidays.IsCheckedChanged += (_, _) => window._owner.MascotHolidays = holidays.IsChecked == true;
                 cards.Children.Add(Card("Holidays",
-                    ToggleRow("Celebrate holidays in the Mr. Speaksy style", holidays),
-                    Muted("From 1 to 30 December Mr. Speaksy wears a Santa hat in the big player and snow falls. On 31 December Mr. Speaksy " +
-                          "wears a party hat and sets off fireworks.")));
+                    ToggleRow("Enable holidays in the Mr. Speaksy big screen player", holidays)));
                 var miniAuto = new ToggleSwitch { IsChecked = window._owner.MiniPlayerAuto };
                 miniAuto.IsCheckedChanged += (_, _) => window._owner.MiniPlayerAuto = miniAuto.IsChecked == true;
                 var miniOnTop = new ToggleSwitch { IsChecked = window._owner.MiniPlayerOnTop };
@@ -207,19 +202,15 @@ sealed partial class WiimController
                     ToggleRow("Open the mini player when the active device switches to Wi-Fi", miniAuto),
                     ToggleRow("Keep the mini player on top of other windows", miniOnTop),
                     ToggleRow("Keep the compact mini player on top of other windows", compactOnTop),
-                    LabeledRow("Window positions and sizes", miniReset),
-                    Muted("Open a mini player for any device with the mini player button on its card on the Devices page. You can have one open " +
-                          "for each device. The button at the top of a mini player switches it between the full and the compact layout.")));
+                    LabeledRow("Window positions and sizes", miniReset)));
                 var trackToasts = new ToggleSwitch { IsChecked = window._owner.TrackToasts };
                 trackToasts.IsCheckedChanged += (_, _) => window._owner.TrackToasts = trackToasts.IsChecked == true;
                 cards.Children.Add(Card("Song notifications",
-                    ToggleRow("Show a notification when the song changes", trackToasts),
-                    Muted("Shows the cover, title and artist of what the active device plays for a few seconds, in the same corner and size as " +
-                          "the volume overlay (set on the Media keys page). Click it to open the mini player.")));
+                    ToggleRow("Show a notification when the song changes", trackToasts)));
                 var instantUpdates = new ToggleSwitch { IsChecked = window._owner.InstantUpdates };
                 instantUpdates.IsCheckedChanged += (_, _) => window._owner.InstantUpdates = instantUpdates.IsChecked == true;
                 var instantRow = ToggleRow("Instant updates from the devices", instantUpdates);
-                ToolTip.SetTip(instantRow, "The devices tell Wiim Control right away when the track, playback or volume changes, instead of " +
+                Described(instantRow, "The devices tell Wiim Control right away when the track, playback or volume changes, instead of " +
                                            "Wiim Control asking every few seconds. Wiim Control listens on a network port for this, so your " +
                                            "firewall or macOS may ask for permission the first time.");
                 cards.Children.Add(BuildArtworkCard());
@@ -243,8 +234,8 @@ sealed partial class WiimController
                 var otherDevices = new ToggleSwitch { IsChecked = window._owner.AllowOtherDevices };
                 otherDevices.IsCheckedChanged += (_, _) => window._owner.AllowOtherDevices = otherDevices.IsChecked == true;
                 return Card("Other devices",
-                    ToggleRow("Allow adding other UPnP devices", otherDevices),
-                    Muted("Discover also lists other network players, such as AV receivers and TVs. They're controlled with UPnP: volume, " +
+                    Described(ToggleRow("Allow adding other UPnP devices", otherDevices),
+                        "Discover also lists other network players, such as AV receivers and TVs. They're controlled with UPnP: volume, " +
                           "playback and what's playing. Turning this off removes the ones already added, so only WiiM devices are left."));
             }
 
@@ -275,7 +266,7 @@ sealed partial class WiimController
                     ToggleRow("Use the desktop's global shortcuts for the volume keys", _chkPortal),
                     _lblPortalStatus,
                     ToggleRow("Include the media keys (play/pause, next, previous)", _chkForwardMedia),
-                    Muted("You can also set your own shortcuts on the Media keys page. If your desktop doesn't support global shortcuts, " +
+                    new About("You can also set your own shortcuts on the Media keys page. If your desktop doesn't support global shortcuts, " +
                           "bind these commands to the keys in its keyboard settings instead:"),
                     CommandList());
             }

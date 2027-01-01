@@ -41,6 +41,7 @@ sealed partial class WiimController
             private Task _searching;
 
             private bool? _wired;
+            private string? _answerFor;
             private HashSet<string>? _chosenOutputs;
             private bool _testing;
 
@@ -51,7 +52,6 @@ sealed partial class WiimController
                 _owner = owner;
                 _firstRun = firstRun;
                 _mainIp = owner._deviceIp;
-                if (!firstRun) _wired = owner.ComputerWired;
                 _steps = [WelcomeStep, DeviceStep, ComputerStep, ArtworkStep, MusicStep, FinishStep];
 
                 Title = "Wiim Control";
@@ -286,10 +286,19 @@ sealed partial class WiimController
             {
                 if (_devices.FirstOrDefault(d => d.Ip == _mainIp) is not { Ip: not null } main) return;
                 _owner.UseSetupDevices(main, _firstRun ? _devices : [main]);
+                if (!_firstRun || _answerFor == null || _answerFor == _mainIp) return;
+                _answerFor = _mainIp;
+                SaveComputer();
             }
 
             private (string Title, Control Body) ComputerStep()
             {
+                if (_answerFor != _mainIp)
+                {
+                    _answerFor = _mainIp;
+                    _chosenOutputs = null;
+                    if (!_firstRun) _wired = _owner.IsComputerWired(_mainIp);
+                }
                 var details = new StackPanel();
                 var yes = new RadioButton { GroupName = "SetupWired", IsChecked = _wired == true, VerticalAlignment = VerticalAlignment.Center };
                 var no = new RadioButton { GroupName = "SetupWired", IsChecked = _wired == false, VerticalAlignment = VerticalAlignment.Center };
@@ -305,7 +314,9 @@ sealed partial class WiimController
                 {
                     Children =
                     {
-                        Lead("Is this computer connected to your WiiM with a cable, for example optical, USB, HDMI or line in?"),
+                        Lead(_mainIp.Length == 0
+                            ? "Is this computer connected to your WiiM with a cable, for example optical, USB, HDMI or line in?"
+                            : Loc.F("Is this computer connected to {0} with a cable, for example optical, USB, HDMI or line in?", _owner.DeviceNameOf(_mainIp))),
                         Card(null,
                             ChoiceRow(yes, new TextBlock { Text = "Yes, with a cable" }, Small("The WiiM shows and controls what this computer plays while it's on that input.")),
                             ChoiceRow(no, new TextBlock { Text = "No" }, Small("The WiiM plays from the network, a TV or something else.")),
@@ -316,8 +327,8 @@ sealed partial class WiimController
                 {
                     var keys = new ToggleSwitch { IsChecked = _owner._volumeKeys };
                     keys.IsCheckedChanged += (_, _) => _owner.SetVolumeKeys(keys.IsChecked == true);
-                    body.Children.Add(Card("Volume keys", ToggleRow("Volume keys control the WiiM device", keys),
-                        Muted("When this is off, the keyboard's volume and mute keys change this computer's volume as usual.")));
+                    body.Children.Add(Card("Volume keys", Described(ToggleRow("Volume keys control the WiiM device", keys),
+                        "When this is off, the keyboard's volume and mute keys change this computer's volume as usual.")));
                 }
                 else if (OperatingSystem.IsLinux())
                 {
@@ -336,8 +347,8 @@ sealed partial class WiimController
                         setting = false;
                         await Dialogs.MessageAsync(this, "Your desktop didn't allow this. You can set your own shortcuts on the Media keys page instead.", _scaler.Scale);
                     };
-                    body.Children.Add(Card("Volume keys", ToggleRow("Use the desktop's global shortcuts for the volume keys", portal),
-                        Muted("The keyboard's volume keys then change the WiiM's volume.")));
+                    body.Children.Add(Card("Volume keys", Described(ToggleRow("Use the desktop's global shortcuts for the volume keys", portal),
+                        "The keyboard's volume keys then change the WiiM's volume.")));
                 }
                 else
                 {
@@ -350,7 +361,7 @@ sealed partial class WiimController
             private void ShowOutputs(StackPanel details)
             {
                 var outputs = _owner.ActiveOutputDevices();
-                _chosenOutputs ??= InitialOutputs(outputs.Select(o => o.Id).ToList(), _owner._disabledOutputIds, ComputerOutputs.DefaultId());
+                _chosenOutputs ??= InitialOutputs(outputs.Select(o => o.Id).ToList(), _owner.DisabledOutputsOf(_mainIp), ComputerOutputs.DefaultId());
                 var rows = new List<Control>
                 {
                     new TextBlock { Text = "Which output is the cable plugged into?", FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 14, 0, 4) }
@@ -392,10 +403,14 @@ sealed partial class WiimController
             private void SaveComputer()
             {
                 if (_wired is not { } wired) return;
-                _owner.ComputerWired = wired;
-                if (!wired || _chosenOutputs is not { Count: > 0 } chosen) return;
-                foreach (var (id, _) in _owner.ActiveOutputDevices())
-                    if (_owner.IsOutputEnabled(id) != chosen.Contains(id)) _owner.SetOutputDeviceEnabled(id, chosen.Contains(id));
+                IEnumerable<string> disabled = _owner.DisabledOutputsOf(_mainIp);
+                if (wired && _chosenOutputs is { Count: > 0 } chosen)
+                {
+                    var outputs = _owner.ActiveOutputDevices().Select(o => o.Id).ToList();
+                    disabled = disabled.Except(outputs, StringComparer.OrdinalIgnoreCase).Concat(outputs.Where(id => !chosen.Contains(id))).ToList();
+                }
+                if (_firstRun) _owner.UseSetupComputerLink(_mainIp, wired, disabled.ToList());
+                else _owner.SetComputerLink(_mainIp, wired, disabled.ToList());
             }
 
             private (string Title, Control Body) ArtworkStep()
@@ -417,8 +432,8 @@ sealed partial class WiimController
                             ToggleRow("Look up artwork online", online),
                             Muted("The artist, title and album of songs without a cover, or the channel and title of a video, are then sent to Deezer and " +
                                   "Apple, and to MusicBrainz when those two have no cover."),
-                            ToggleRow("Use the artist's photo when no cover is found", artist),
-                            Muted("Shows a photo of the artist from Deezer when no album cover can be found."))
+                            Described(ToggleRow("Use the artist's photo when no cover is found", artist),
+                                "Shows a photo of the artist from Deezer when no album cover can be found."))
                     }
                 });
             }
@@ -462,8 +477,8 @@ sealed partial class WiimController
                     Children =
                     {
                         Lead("Do you have music files on this computer? Add the folders and turn on the DLNA server to play them on your WiiM. Skip this if you only stream."),
-                        Card("Folders", rows, add, ToggleRow("DLNA server", server),
-                            Muted("Shares the music in these folders on your home network, and you find it under Browse. Your firewall may ask for permission."))
+                        Card("Folders", rows, add, Described(ToggleRow("DLNA server", server),
+                            "Shares the music in these folders on your home network, and you find it under Browse. Your firewall may ask for permission."))
                     }
                 });
             }

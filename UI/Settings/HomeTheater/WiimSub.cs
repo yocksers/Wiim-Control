@@ -14,7 +14,7 @@ sealed partial class WiimController
             {
                 var rows = new List<Control>
                 {
-                    Muted(paired.Count > 0 ? "The WiiM Sub Pro connected to this device."
+                    new About(paired.Count > 0 ? "The WiiM Sub Pro connected to this device."
                         : hasSubOutput ? "Connect a WiiM Sub Pro to this device, wired with an RCA cable or wireless over Wi-Fi."
                         : "Connect a WiiM Sub Pro to this device, wireless over Wi-Fi.")
                 };
